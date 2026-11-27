@@ -25,7 +25,7 @@ jobs:
             ~/.cache/pip
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
       - name: PlatformIO installieren
-        run: pip install platformio
+        run: pip install platformio esptool
       - name: Bauen
         run: pio run -e ${{ matrix.env }}
       - name: Ein Image zum Flashen ab 0x0 erzeugen
