@@ -1,0 +1,1164 @@
+// Oberfläche des N8-WalkiTalki (LVGL 9).
+//
+// Aufbau wie im N8-Client: Kopfzeile mit Logo, Seiten-Knöpfen und Ein/Aus, darunter die Statusleiste,
+// dann das Funkgerät (LED-Leiste, Raum, Display mit Sprecher, Laufzeit und Pegel) und die PTT-Taste.
+// Das Layout richtet sich nach der Displaygröße (hochkant, quer, sehr flach). Gezeichnet wird nur, was
+// sich ändert – so bleiben Pegel und Laufzeit auch über SPI flüssig.
+
+#include "n8_ui.h"
+
+#include <stdio.h>
+#include <string.h>
+
+#include "n8_fonts.h"
+
+/* ------------------------------------------------------------------ Zustand */
+
+typedef struct {
+    bool big;               /* kürzere Seite ≥ 300 px */
+    int pad, gap, radius;
+    int header_h, nav, strip_h;
+    int ptt_d;
+    int seg_n, seg_h;
+    const lv_font_t *f_small, *f_body, *f_bold, *f_bold_l, *f_mono_s, *f_room, *f_call, *f_time, *f_seg;
+    const lv_font_t *f_icon_s, *f_icon, *f_icon_ptt;
+    const lv_image_dsc_t *logo;
+} metrics_t;
+
+#define MAX_SEG 24
+#define MAX_CHAT 40
+
+static struct {
+    n8_ui_config_t cfg;
+    n8_ui_callbacks_t cb;
+    n8_look_t look;
+    metrics_t m;
+    n8_layout_t layout;
+    n8_page_t page;
+    bool chat_enabled;
+    lv_group_t *group;
+
+    /* Kopfzeile */
+    lv_obj_t *header, *nav_btn[N8_PAGE_COUNT], *badge, *badge_lbl, *power;
+    /* Statusleiste */
+    lv_obj_t *strip, *st_dot_net, *st_net, *st_dot_room, *st_room, *st_count;
+    /* Seiten */
+    lv_obj_t *pages[N8_PAGE_COUNT];
+    /* Funkgerät */
+    lv_obj_t *radio, *led[4], *led_lbl[4], *clock;
+    lv_obj_t *room, *count, *bat_icon, *bat;
+    lv_obj_t *lcd, *arrow, *call, *timer, *info, *seg[MAX_SEG];
+    lv_obj_t *ptt, *ptt_icon, *ptt_lbl, *chip, *chip_icon, *chip_lbl;
+    /* Chat */
+    lv_obj_t *chat_list, *chat_ta, *chat_title;
+    int chat_count;
+    /* Stationen */
+    lv_obj_t *st_list, *st_title;
+
+    n8_model_t cur;
+    bool have_cur;
+    int lit;               /* leuchtende Pegelsegmente */
+    bool ptt_tx;           /* PTT-Taste zeigt „Sendet“ */
+} ui;
+
+/* ------------------------------------------------------------------ Hilfen */
+
+static lv_obj_t *box(lv_obj_t *parent) {
+    lv_obj_t *o = lv_obj_create(parent);
+    lv_obj_remove_style_all(o);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_set_size(o, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    return o;
+}
+
+static lv_obj_t *row(lv_obj_t *parent, int gap) {
+    lv_obj_t *o = box(parent);
+    lv_obj_set_size(o, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(o, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(o, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(o, gap, 0);
+    return o;
+}
+
+static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *f, lv_color_t c, const char *txt) {
+    lv_obj_t *l = lv_label_create(parent);
+    lv_obj_set_style_text_font(l, f, 0);
+    lv_obj_set_style_text_color(l, c, 0);
+    lv_label_set_text(l, txt);
+    return l;
+}
+
+static void set_text(lv_obj_t *l, const char *txt) {
+    if (!l) return;
+    const char *old = lv_label_get_text(l);
+    if (old && strcmp(old, txt) == 0) return;  /* nichts neu zeichnen */
+    lv_label_set_text(l, txt);
+}
+
+static void set_color(lv_obj_t *o, lv_color_t c) {
+    if (!o) return;
+    lv_color_t old = lv_obj_get_style_text_color(o, 0);
+    if (lv_color_eq(old, c)) return;
+    lv_obj_set_style_text_color(o, c, 0);
+}
+
+static void glass(lv_obj_t *o, int radius) {
+    const n8_look_t *l = &ui.look;
+    lv_obj_set_style_radius(o, radius, 0);
+    lv_obj_set_style_bg_color(o, l->glass, 0);
+    lv_obj_set_style_bg_opa(o, ui.cfg.monochrome ? LV_OPA_TRANSP : l->glass_opa, 0);
+    lv_obj_set_style_border_color(o, ui.cfg.monochrome ? lv_color_black() : l->glass_border, 0);
+    lv_obj_set_style_border_opa(o, ui.cfg.monochrome ? LV_OPA_COVER : l->glass_border_opa, 0);
+    lv_obj_set_style_border_width(o, 1, 0);
+}
+
+static void focus_style(lv_obj_t *o) {
+    lv_obj_set_style_outline_color(o, ui.look.accent, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_outline_width(o, 2, LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_outline_pad(o, 1, LV_STATE_FOCUS_KEY);
+}
+
+static void grad(lv_obj_t *o, uint32_t top, uint32_t bottom) {
+    lv_obj_set_style_bg_color(o, n8_rgb(top), 0);
+    if (ui.cfg.monochrome) {
+        lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+        return;
+    }
+    lv_obj_set_style_bg_grad_color(o, n8_rgb(bottom), 0);
+    lv_obj_set_style_bg_grad_dir(o, LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_opa(o, n8_alpha(top) ? n8_alpha(top) : LV_OPA_COVER, 0);
+}
+
+static lv_color_t alpha_on(lv_color_t c, lv_color_t base, lv_opa_t a) { return lv_color_mix(c, base, a); }
+
+/* ------------------------------------------------------------------ Maße */
+
+static void metrics(void) {
+    int w = ui.cfg.width, h = ui.cfg.height;
+    int mn = w < h ? w : h;
+    metrics_t *m = &ui.m;
+    memset(m, 0, sizeof(*m));
+    ui.layout = h < 200 ? N8_LAYOUT_STRIP : (h > w ? N8_LAYOUT_PORTRAIT : N8_LAYOUT_LANDSCAPE);
+    m->big = mn >= 300;
+    m->pad = m->big ? 8 : 4;
+    m->gap = m->big ? 6 : 4;
+    m->radius = m->big ? 16 : 12;
+    m->header_h = ui.layout == N8_LAYOUT_STRIP ? 28 : (m->big ? 44 : 36);
+    m->nav = m->header_h - (m->big ? 10 : 8);
+    m->strip_h = ui.layout == N8_LAYOUT_STRIP ? 0 : (m->big ? 20 : 16);
+    m->seg_n = m->big ? 20 : 16;
+    m->seg_h = m->big ? 9 : 7;
+    m->f_small = &n8_sans_12;
+    m->f_body = m->big ? &n8_sans_14 : &n8_sans_12;
+    m->f_bold = m->big ? &n8_sans_bold_14 : &n8_sans_bold_12;
+    m->f_bold_l = m->big ? &n8_sans_bold_20 : &n8_sans_bold_16;
+    m->f_mono_s = m->big ? &n8_mono_14 : &n8_mono_12;
+    m->f_room = m->big ? &n8_mono_14 : &n8_mono_12;
+    m->f_call = m->big ? &n8_mono_28 : &n8_mono_20;
+    m->f_time = m->big ? &n8_mono_20 : &n8_mono_14;
+    m->f_seg = m->big ? &n8_seg_28 : &n8_seg_20;
+    m->f_icon_s = &n8_icons_14;
+    m->f_icon = m->big ? &n8_icons_24 : &n8_icons_18;
+    m->f_icon_ptt = m->big ? &n8_icons_40 : &n8_icons_24;
+    m->logo = m->big ? &n8_logo_36 : &n8_logo_26;
+}
+
+/* ------------------------------------------------------------------ Kopfzeile */
+
+static void show_page(n8_page_t p);
+
+static void nav_cb(lv_event_t *e) {
+    show_page((n8_page_t)(intptr_t)lv_event_get_user_data(e));
+}
+
+static void power_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.cb.power) ui.cb.power();
+}
+
+static lv_obj_t *round_btn(lv_obj_t *parent, int d, const char *icon, const lv_font_t *f) {
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_size(b, d, d);
+    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_bg_color(b, ui.look.accent, LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(b, 60, LV_STATE_PRESSED);
+    focus_style(b);
+    lv_obj_t *l = label(b, f, ui.look.text, icon);
+    lv_obj_center(l);
+    lv_group_add_obj(ui.group, b);
+    return b;
+}
+
+static void build_header(lv_obj_t *scr) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *h = ui.header = box(scr);
+    lv_obj_set_size(h, ui.cfg.width - 2 * m->pad, m->header_h);
+    lv_obj_set_pos(h, m->pad, m->pad);
+    glass(h, m->header_h / 2);
+    lv_obj_set_style_bg_color(h, l->header, 0);
+    lv_obj_set_style_bg_opa(h, ui.cfg.monochrome ? LV_OPA_TRANSP : l->header_opa, 0);
+    lv_obj_set_style_pad_hor(h, 4, 0);
+    lv_obj_set_flex_flow(h, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(h, LV_FLEX_ALIGN_SPACE_BETWEEN, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    /* Logo */
+    lv_obj_t *logo = lv_image_create(h);
+    lv_image_set_src(logo, m->logo);
+    if (ui.layout == N8_LAYOUT_STRIP) lv_image_set_scale(logo, 256 * 22 / 26);
+
+    /* Seiten */
+    lv_obj_t *nav = box(h);
+    lv_obj_set_size(nav, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(nav, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(nav, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(nav, m->big ? 8 : 4, 0);
+    static const char *icons[N8_PAGE_COUNT] = {N8_ICON_TOWER, N8_ICON_CHAT, N8_ICON_USERS, N8_ICON_GEAR};
+    const lv_font_t *fi = m->big ? &n8_icons_18 : &n8_icons_14;
+    for (int i = 0; i < N8_PAGE_COUNT; i++) {
+        lv_obj_t *b = ui.nav_btn[i] = round_btn(nav, m->nav, icons[i], fi);
+        lv_obj_add_event_cb(b, nav_cb, LV_EVENT_CLICKED, (void *)(intptr_t)i);
+        if (i == N8_PAGE_CHAT && !ui.chat_enabled) lv_obj_add_flag(b, LV_OBJ_FLAG_HIDDEN);
+    }
+    /* Zähler ungelesener Nachrichten am Chat-Knopf */
+    ui.badge = box(nav);
+    lv_obj_add_flag(ui.badge, LV_OBJ_FLAG_IGNORE_LAYOUT | LV_OBJ_FLAG_HIDDEN);
+    lv_obj_set_size(ui.badge, 14, 14);
+    lv_obj_set_style_radius(ui.badge, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_color(ui.badge, lv_color_hex(N8_RED), 0);
+    lv_obj_set_style_bg_opa(ui.badge, LV_OPA_COVER, 0);
+    ui.badge_lbl = label(ui.badge, &n8_sans_bold_12, lv_color_white(), "");
+    lv_obj_center(ui.badge_lbl);
+
+    /* Ein/Aus */
+    lv_obj_t *p = ui.power = round_btn(h, m->nav, N8_ICON_POWER, fi);
+    lv_obj_set_style_bg_color(p, lv_color_hex(N8_RED), 0);
+    lv_obj_set_style_bg_opa(p, 60, 0);
+    lv_obj_set_style_border_color(p, lv_color_hex(N8_RED), 0);
+    lv_obj_set_style_border_opa(p, 110, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(p, 0), lv_color_hex(0xFFB4AE), 0);
+    lv_obj_add_event_cb(p, power_cb, LV_EVENT_CLICKED, NULL);
+}
+
+static void update_nav(void) {
+    for (int i = 0; i < N8_PAGE_COUNT; i++) {
+        lv_obj_t *b = ui.nav_btn[i];
+        bool on = (int)ui.page == i;
+        lv_obj_set_style_bg_color(b, ui.look.accent, 0);
+        lv_obj_set_style_bg_opa(b, on ? 46 : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_border_color(b, ui.look.accent, 0);
+        lv_obj_set_style_border_opa(b, on ? 102 : LV_OPA_TRANSP, 0);
+        lv_obj_set_style_text_color(lv_obj_get_child(b, 0), on ? ui.look.accent : ui.look.text, 0);
+    }
+}
+
+static void update_badge(uint16_t unread) {
+    if (!ui.badge) return;
+    if (!unread || !ui.chat_enabled || ui.page == N8_PAGE_CHAT) {
+        lv_obj_add_flag(ui.badge, LV_OBJ_FLAG_HIDDEN);
+        return;
+    }
+    char b[6];
+    snprintf(b, sizeof b, "%u", unread > 9 ? 9 : unread);
+    set_text(ui.badge_lbl, b);
+    lv_obj_remove_flag(ui.badge, LV_OBJ_FLAG_HIDDEN);
+    lv_obj_t *chat = ui.nav_btn[N8_PAGE_CHAT];
+    lv_obj_update_layout(chat);
+    lv_obj_set_pos(ui.badge, lv_obj_get_x(chat) + ui.m.nav - 10, lv_obj_get_y(chat) - 2);
+}
+
+/* ------------------------------------------------------------------ Statusleiste */
+
+static lv_obj_t *dot(lv_obj_t *parent, int d) {
+    lv_obj_t *o = box(parent);
+    lv_obj_set_size(o, d, d);
+    lv_obj_set_style_radius(o, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(o, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(o, lv_color_hex(N8_GREY), 0);
+    return o;
+}
+
+static void build_strip(lv_obj_t *scr) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    if (!m->strip_h) return;
+    lv_obj_t *s = ui.strip = box(scr);
+    lv_obj_set_size(s, ui.cfg.width - 2 * m->pad - 2 * m->radius, m->strip_h);
+    lv_obj_set_pos(s, m->pad + m->radius, m->pad + m->header_h);
+    lv_obj_set_style_bg_color(s, l->strip, 0);
+    lv_obj_set_style_bg_opa(s, ui.cfg.monochrome ? LV_OPA_TRANSP : l->strip_opa, 0);
+    lv_obj_set_style_radius(s, 0, 0);
+    lv_obj_set_style_pad_hor(s, 6, 0);
+    lv_obj_set_flex_flow(s, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(s, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(s, 4, 0);
+
+    ui.st_dot_net = dot(s, 6);
+    label(s, &n8_sans_bold_12, l->text, "FRN");
+    ui.st_net = label(s, &n8_sans_bold_12, l->accent, "Getrennt");
+    lv_obj_set_style_margin_right(ui.st_net, 6, 0);
+    ui.st_dot_room = dot(s, 6);
+    lv_obj_set_style_bg_color(ui.st_dot_room, lv_color_hex(N8_BLUE), 0);
+    label(s, &n8_sans_12, l->text_dim, "Raum");
+    ui.st_room = label(s, &n8_sans_bold_12, l->accent, "–");
+    lv_label_set_long_mode(ui.st_room, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_max_width(ui.st_room, ui.cfg.width / 3, 0);
+    lv_obj_set_style_margin_right(ui.st_room, 6, 0);
+    if (ui.cfg.width >= 400) {
+        label(s, &n8_sans_12, l->text_dim, "Stationen");
+        ui.st_count = label(s, &n8_sans_bold_12, l->accent, "0");
+    }
+}
+
+/* ------------------------------------------------------------------ Funkgerät */
+
+static void mode_cb(lv_event_t *e) {
+    (void)e;
+    n8_model_t next = ui.cur;
+    next.mode = (n8_mode_t)((ui.cur.mode + 1) % 3);
+    if (ui.cb.mode) ui.cb.mode(next.mode);
+    n8_ui_update(&next);
+}
+
+static void ptt_cb(lv_event_t *e) {
+    lv_event_code_t c = lv_event_get_code(e);
+    if (ui.cur.mode != N8_MODE_QRV) return;
+    if (c == LV_EVENT_PRESSED) {
+        if (ui.cb.ptt) ui.cb.ptt(true);
+    } else if (c == LV_EVENT_RELEASED || c == LV_EVENT_PRESS_LOST) {
+        if (ui.cb.ptt) ui.cb.ptt(false);
+    }
+}
+
+static lv_obj_t *build_chip(lv_obj_t *parent) {
+    const metrics_t *m = &ui.m;
+    lv_obj_t *c = ui.chip = lv_button_create(parent);
+    lv_obj_remove_style_all(c);
+    lv_obj_set_size(c, LV_SIZE_CONTENT, m->big ? 30 : 24);
+    lv_obj_set_style_radius(c, 10, 0);
+    lv_obj_set_style_border_width(c, 1, 0);
+    lv_obj_set_style_bg_opa(c, 40, 0);
+    lv_obj_set_style_pad_hor(c, m->big ? 10 : 7, 0);
+    lv_obj_set_flex_flow(c, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(c, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(c, 5, 0);
+    focus_style(c);
+    ui.chip_icon = label(c, &n8_icons_14, lv_color_hex(N8_GREEN), N8_ICON_RADIO);
+    ui.chip_lbl = label(c, m->f_mono_s, lv_color_hex(N8_GREEN), "QRV");
+    label(c, &n8_icons_14, lv_color_hex(N8_GREEN), N8_ICON_CARET_DOWN);
+    lv_obj_add_event_cb(c, mode_cb, LV_EVENT_CLICKED, NULL);
+    lv_group_add_obj(ui.group, c);
+    return c;
+}
+
+static void build_ptt(lv_obj_t *parent, int d) {
+    lv_obj_t *b = ui.ptt = lv_button_create(parent);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_size(b, d, d);
+    lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
+    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    lv_obj_set_style_border_width(b, 2, 0);
+    lv_obj_set_style_border_color(b, lv_color_white(), 0);
+    lv_obj_set_style_border_opa(b, 60, 0);
+    if (!ui.cfg.monochrome) {
+        lv_obj_set_style_shadow_width(b, d / 5, 0);
+        lv_obj_set_style_shadow_opa(b, 90, 0);
+    }
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_row(b, d > 110 ? 4 : 1, 0);
+    focus_style(b);
+    ui.ptt_icon = label(b, d > 110 ? &n8_icons_40 : (d > 70 ? &n8_icons_24 : &n8_icons_18), lv_color_white(), N8_ICON_MIC);
+    ui.ptt_lbl = label(b, d > 110 ? &n8_sans_bold_20 : (d > 70 ? &n8_sans_bold_14 : &n8_sans_bold_12), lv_color_white(), "PTT");
+    lv_obj_set_style_text_letter_space(ui.ptt_lbl, 2, 0);
+    lv_obj_add_event_cb(b, ptt_cb, LV_EVENT_PRESSED, NULL);
+    lv_obj_add_event_cb(b, ptt_cb, LV_EVENT_RELEASED, NULL);
+    lv_obj_add_event_cb(b, ptt_cb, LV_EVENT_PRESS_LOST, NULL);
+    lv_group_add_obj(ui.group, b);
+}
+
+static void style_ptt(bool tx, n8_mode_t mode) {
+    if (!ui.ptt) return;
+    uint32_t top, bottom;
+    const char *txt;
+    if (mode == N8_MODE_QRL) {
+        top = 0x8A8F9C; bottom = 0x4B505C; txt = "HÖREN";
+    } else if (mode == N8_MODE_QRT) {
+        top = 0x6B4A4E; bottom = 0x3A2629; txt = "STUMM";
+    } else if (tx) {
+        top = 0xFF5FDF; bottom = 0xB0189A; txt = "SENDET";
+    } else {
+        uint32_t a = ui.look.preset->accent & 0xFFFFFF;
+        top = a; bottom = 0x2A6FD8; txt = "PTT";
+        if (ui.look.light) bottom = 0x1F5FD6;
+    }
+    lv_obj_set_style_bg_color(ui.ptt, lv_color_hex(top), 0);
+    lv_obj_set_style_bg_grad_color(ui.ptt, lv_color_hex(bottom), 0);
+    lv_obj_set_style_bg_grad_dir(ui.ptt, ui.cfg.monochrome ? LV_GRAD_DIR_NONE : LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_shadow_color(ui.ptt, lv_color_hex(tx ? N8_TX : top), 0);
+    lv_label_set_text(ui.ptt_icon, mode == N8_MODE_QRL ? N8_ICON_EAR : (mode == N8_MODE_QRT ? N8_ICON_MUTE : N8_ICON_MIC));
+    set_text(ui.ptt_lbl, txt);
+    if (ui.cfg.monochrome) {
+        lv_obj_set_style_bg_color(ui.ptt, tx ? lv_color_black() : lv_color_white(), 0);
+        lv_obj_set_style_border_color(ui.ptt, lv_color_black(), 0);
+        lv_obj_set_style_border_opa(ui.ptt, LV_OPA_COVER, 0);
+        lv_obj_set_style_text_color(ui.ptt_icon, tx ? lv_color_white() : lv_color_black(), 0);
+        lv_obj_set_style_text_color(ui.ptt_lbl, tx ? lv_color_white() : lv_color_black(), 0);
+    }
+}
+
+static void style_chip(n8_mode_t mode) {
+    if (!ui.chip) return;
+    static const char *names[] = {"QRV", "QRL", "QRT"};
+    static const uint32_t cols[] = {N8_GREEN, N8_AMBER, N8_RED};
+    lv_color_t c = ui.cfg.monochrome ? lv_color_black() : lv_color_hex(cols[mode]);
+    lv_obj_set_style_bg_color(ui.chip, c, 0);
+    lv_obj_set_style_border_color(ui.chip, c, 0);
+    lv_obj_set_style_border_opa(ui.chip, 140, 0);
+    uint32_t n = lv_obj_get_child_count(ui.chip);
+    for (uint32_t i = 0; i < n; i++) lv_obj_set_style_text_color(lv_obj_get_child(ui.chip, i), c, 0);
+    set_text(ui.chip_lbl, names[mode]);
+}
+
+static void build_led(lv_obj_t *parent, int i, const char *name) {
+    const n8_skin_t *s = ui.look.skin;
+    lv_obj_t *r = box(parent);
+    lv_obj_set_size(r, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(r, ui.m.big ? 4 : 3, 0);
+    ui.led[i] = dot(r, ui.m.big ? 10 : 8);
+    lv_obj_set_style_bg_color(ui.led[i], lv_color_hex(s->light_body ? 0xC3CBD5 : 0x262B38), 0);
+    lv_obj_set_style_border_width(ui.led[i], 1, 0);
+    lv_obj_set_style_border_color(ui.led[i], lv_color_black(), 0);
+    lv_obj_set_style_border_opa(ui.led[i], 60, 0);
+    ui.led_lbl[i] = label(r, ui.m.f_mono_s, n8_rgb(s->light_body ? 0xFF17202B : 0xFFFFFFFF), name);
+}
+
+static void set_led(int i, bool on, uint32_t color) {
+    const n8_skin_t *s = ui.look.skin;
+    lv_color_t off = ui.cfg.monochrome ? lv_color_white() : lv_color_hex(s->light_body ? 0xC3CBD5 : 0x262B38);
+    if (on && ui.cfg.monochrome) color = 0x000000;
+    lv_color_t c = on ? lv_color_hex(color) : off;
+    if (!lv_color_eq(lv_obj_get_style_bg_color(ui.led[i], 0), c)) {
+        lv_obj_set_style_bg_color(ui.led[i], c, 0);
+        if (!ui.cfg.monochrome) {
+            lv_obj_set_style_shadow_color(ui.led[i], c, 0);
+            lv_obj_set_style_shadow_width(ui.led[i], on ? 8 : 0, 0);
+            lv_obj_set_style_shadow_opa(ui.led[i], on ? 150 : 0, 0);
+        }
+    }
+    lv_color_t body_bg = n8_rgb(s->body_bottom);
+    lv_color_t strong = n8_rgb(s->light_body ? 0xFF17202B : 0xFFF5F7FB);
+    set_color(ui.led_lbl[i], on ? strong : alpha_on(strong, body_bg, ui.cfg.monochrome ? 120 : 100));
+}
+
+static void build_radio(lv_obj_t *parent) {
+    const metrics_t *m = &ui.m;
+    const n8_skin_t *s = ui.look.skin;
+    lv_color_t strong = n8_rgb(s->light_body ? 0xFF17202B : 0xFFFFFFFF);
+    lv_color_t lcd_tint = strcmp(s->id, "n8") == 0 ? ui.look.accent : n8_rgb(s->light_lcd ? s->badge_top : s->accent);
+
+    lv_obj_t *r = ui.radio = box(parent);
+    lv_obj_set_style_radius(r, m->big ? (s->radius > 18 ? 18 : s->radius) : 12, 0);
+    grad(r, s->body_top, s->body_bottom);
+    lv_obj_set_style_border_width(r, 1, 0);
+    lv_obj_set_style_border_color(r, n8_rgb(s->body_border), 0);
+    lv_obj_set_style_border_opa(r, n8_alpha(s->body_border), 0);
+    if (ui.cfg.monochrome) {
+        lv_obj_set_style_bg_color(r, lv_color_white(), 0);
+        lv_obj_set_style_border_color(r, lv_color_black(), 0);
+        lv_obj_set_style_border_opa(r, LV_OPA_COVER, 0);
+    }
+    lv_obj_set_style_pad_all(r, m->big ? 10 : 6, 0);
+    lv_obj_set_style_pad_row(r, m->big ? 8 : 5, 0);
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
+
+    /* LED-Leiste und Uhr */
+    lv_obj_t *r1 = row(r, m->big ? 12 : 5);
+    build_led(r1, 0, "RX");
+    build_led(r1, 1, "TX");
+    build_led(r1, 2, "NET");
+    build_led(r1, 3, "BT");
+    lv_obj_t *sp = box(r1);
+    lv_obj_set_height(sp, 1);
+    lv_obj_set_flex_grow(sp, 1);
+    ui.clock = label(r1, m->f_time, strong, "--:--");
+
+    /* Raum, Stationen, Akku */
+    lv_obj_t *r2 = row(r, 4);
+    ui.room = label(r2, m->f_room, lcd_tint, "–");
+    lv_obj_set_style_text_letter_space(ui.room, m->big ? 1 : 0, 0);
+    lv_label_set_long_mode(ui.room, LV_LABEL_LONG_CLIP);
+    lv_obj_set_style_max_width(ui.room, lv_pct(m->big ? 55 : 50), 0);
+    label(r2, &n8_icons_14, lcd_tint, N8_ICON_CARET_DOWN);
+    lv_obj_t *sp2 = box(r2);
+    lv_obj_set_height(sp2, 1);
+    lv_obj_set_flex_grow(sp2, 1);
+    ui.count = label(r2, m->f_mono_s, alpha_on(strong, n8_rgb(s->body_bottom), 190), "");
+    lv_obj_set_style_margin_right(ui.count, m->big ? 6 : 2, 0);
+    ui.bat_icon = label(r2, &n8_icons_14, alpha_on(strong, n8_rgb(s->body_bottom), 190), "");
+    ui.bat = label(r2, m->f_mono_s, alpha_on(strong, n8_rgb(s->body_bottom), 190), "");
+    if (!ui.cfg.has_battery) {
+        lv_obj_add_flag(ui.bat_icon, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ui.bat, LV_OBJ_FLAG_HIDDEN);
+    }
+
+    /* Display */
+    lv_obj_t *lcd = ui.lcd = box(r);
+    lv_obj_set_size(lcd, lv_pct(100), LV_SIZE_CONTENT);
+    lv_obj_set_style_radius(lcd, m->big ? 10 : 8, 0);
+    grad(lcd, s->lcd_top, s->lcd_bottom);
+    lv_obj_set_style_border_width(lcd, 1, 0);
+    lv_obj_set_style_border_color(lcd, n8_rgb(s->lcd_border), 0);
+    lv_obj_set_style_border_opa(lcd, n8_alpha(s->lcd_border), 0);
+    if (ui.cfg.monochrome) {
+        lv_obj_set_style_bg_color(lcd, lv_color_white(), 0);
+        lv_obj_set_style_border_color(lcd, lv_color_black(), 0);
+        lv_obj_set_style_border_opa(lcd, LV_OPA_COVER, 0);
+    }
+    lv_obj_set_style_pad_hor(lcd, m->big ? 10 : 6, 0);
+    lv_obj_set_style_pad_ver(lcd, m->big ? 8 : 5, 0);
+    lv_obj_set_style_pad_row(lcd, m->big ? 4 : 2, 0);
+    lv_obj_set_flex_flow(lcd, LV_FLEX_FLOW_COLUMN);
+
+    lv_obj_t *l1 = row(lcd, m->big ? 6 : 4);
+    ui.arrow = label(l1, m->f_icon, n8_rgb(s->text), "");
+    ui.call = label(l1, m->f_call, n8_rgb(s->bright), "");
+    lv_obj_set_style_text_letter_space(ui.call, 1, 0);
+    lv_label_set_long_mode(ui.call, LV_LABEL_LONG_DOT);
+    lv_obj_set_flex_grow(ui.call, 1);
+    ui.timer = label(l1, s->segment ? m->f_seg : m->f_call, n8_rgb(s->bright), "");
+
+    ui.info = label(lcd, m->f_body, alpha_on(n8_rgb(s->text), n8_rgb(s->lcd_bottom), 180), "");
+    lv_obj_set_width(ui.info, lv_pct(100));
+    lv_label_set_long_mode(ui.info, LV_LABEL_LONG_DOT);
+
+    lv_obj_t *meter = row(lcd, 2);
+    lv_obj_set_style_pad_top(meter, 2, 0);
+    for (int i = 0; i < m->seg_n; i++) {
+        lv_obj_t *sg = ui.seg[i] = box(meter);
+        lv_obj_set_height(sg, m->seg_h);
+        lv_obj_set_flex_grow(sg, 1);
+        lv_obj_set_style_radius(sg, 2, 0);
+        lv_obj_set_style_bg_opa(sg, LV_OPA_COVER, 0);
+        int pct = i * 100 / m->seg_n;
+        uint32_t col = pct < 70 ? N8_GREEN : (pct < 88 ? N8_AMBER : N8_RED);
+        /* unbeleuchtet: Farbe schwach auf dem Displaygrund */
+        lv_obj_set_style_bg_color(sg, ui.cfg.monochrome ? lv_color_hex(0xDDDDDD)
+                                                     : lv_color_mix(lv_color_hex(col), n8_rgb(s->lcd_bottom), s->light_lcd ? 50 : 34), 0);
+        lv_obj_set_user_data(sg, (void *)(uintptr_t)col);
+    }
+    ui.lit = 0;
+}
+
+static void set_level(int lit) {
+    if (lit == ui.lit) return;
+    const n8_skin_t *s = ui.look.skin;
+    int lo = lit < ui.lit ? lit : ui.lit, hi = lit < ui.lit ? ui.lit : lit;
+    for (int i = lo; i < hi && i < ui.m.seg_n; i++) {
+        uint32_t col = (uint32_t)(uintptr_t)lv_obj_get_user_data(ui.seg[i]);
+        bool on = i < lit;
+        lv_color_t c = on ? lv_color_hex(col) : lv_color_mix(lv_color_hex(col), n8_rgb(s->lcd_bottom), s->light_lcd ? 50 : 34);
+        if (ui.cfg.monochrome) c = on ? lv_color_black() : lv_color_hex(0xDDDDDD);
+        lv_obj_set_style_bg_color(ui.seg[i], c, 0);
+    }
+    ui.lit = lit;
+}
+
+static void build_radio_page(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    int pw = lv_obj_get_width(page), ph = lv_obj_get_height(page);
+    bool show_ptt = !(ui.layout == N8_LAYOUT_STRIP && ui.cfg.has_ptt_key);
+
+    if (ui.layout == N8_LAYOUT_PORTRAIT) {
+        lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_style_pad_row(page, m->gap, 0);
+        build_radio(page);
+        lv_obj_set_width(ui.radio, lv_pct(100));
+        lv_obj_set_height(ui.radio, LV_SIZE_CONTENT);
+        lv_obj_t *area = box(page);
+        lv_obj_set_width(area, lv_pct(100));
+        lv_obj_set_flex_grow(area, 1);
+        lv_obj_update_layout(page);
+        int ah = lv_obj_get_height(area);
+        lv_obj_t *chip = build_chip(area);
+        lv_obj_align(chip, LV_ALIGN_TOP_RIGHT, -2, 2);
+        int chip_h = m->big ? 30 : 24;
+        int d = ah - chip_h - m->gap * 2;
+        if (d > pw - 40) d = pw - 40;
+        if (d > 200) d = 200;
+        if (d < 56) d = 56;
+        build_ptt(area, d);
+        lv_obj_align(ui.ptt, LV_ALIGN_BOTTOM_MID, 0, -m->gap);
+    } else {
+        lv_obj_set_flex_flow(page, LV_FLEX_FLOW_ROW);
+        lv_obj_set_style_pad_column(page, m->gap, 0);
+        build_radio(page);
+        int rw = show_ptt ? pw * (pw >= 400 ? 64 : 66) / 100 : pw;
+        lv_obj_set_width(ui.radio, rw);
+        lv_obj_set_height(ui.radio, ui.layout == N8_LAYOUT_STRIP ? lv_pct(100) : LV_SIZE_CONTENT);
+        if (show_ptt) {
+            lv_obj_t *area = box(page);
+            lv_obj_set_height(area, lv_pct(100));
+            lv_obj_set_flex_grow(area, 1);
+            lv_obj_update_layout(page);
+            int aw = lv_obj_get_width(area), ah = lv_obj_get_height(area);
+            lv_obj_t *chip = build_chip(area);
+            lv_obj_align(chip, LV_ALIGN_TOP_MID, 0, 0);
+            int chip_h = m->big ? 30 : 24;
+            int d = ah - chip_h - m->gap;
+            if (d > aw - 4) d = aw - 4;
+            if (d < 48) d = 48;
+            build_ptt(area, d);
+            lv_obj_align(ui.ptt, LV_ALIGN_CENTER, 0, (chip_h + m->gap) / 2);
+        } else {
+            /* PTT über die Taste am Gerät: Betriebsart im Funkgerät oben rechts */
+            lv_obj_t *chip = build_chip(ui.radio);
+            lv_obj_add_flag(chip, LV_OBJ_FLAG_IGNORE_LAYOUT);
+            lv_obj_align(chip, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
+            lv_obj_add_flag(chip, LV_OBJ_FLAG_HIDDEN);  /* Platz reicht nicht: Betriebsart über Einstellungen */
+            ui.chip = NULL;
+        }
+    }
+    (void)ph;
+}
+
+/* ------------------------------------------------------------------ Chat */
+
+static void chat_send_cb(lv_event_t *e) {
+    (void)e;
+    const char *t = lv_textarea_get_text(ui.chat_ta);
+    if (!t || !*t) return;
+    if (ui.cb.send_text) ui.cb.send_text(t);
+    lv_textarea_set_text(ui.chat_ta, "");
+}
+
+static void build_chat_page(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    glass(page, m->radius);
+    lv_obj_set_style_pad_all(page, m->big ? 8 : 5, 0);
+    lv_obj_set_style_pad_row(page, m->gap, 0);
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+
+    lv_obj_t *hd = row(page, 6);
+    label(hd, &n8_icons_14, l->text_dim, N8_ICON_CHAT);
+    label(hd, m->f_bold, l->text_dim, "CHAT");
+    ui.chat_title = label(hd, m->f_bold, l->accent, "");
+
+    lv_obj_t *list = ui.chat_list = box(page);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_width(list, lv_pct(100));
+    lv_obj_set_flex_grow(list, 1);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, m->gap, 0);
+    ui.chat_count = 0;
+
+    lv_obj_t *in = row(page, 6);
+    lv_obj_t *ta = ui.chat_ta = lv_textarea_create(in);
+    lv_textarea_set_one_line(ta, true);
+    lv_textarea_set_placeholder_text(ta, "Nachricht an den Raum …");
+    lv_obj_set_flex_grow(ta, 1);
+    lv_obj_set_style_text_font(ta, m->f_body, 0);
+    lv_obj_set_style_text_color(ta, l->text, 0);
+    lv_obj_set_style_bg_color(ta, l->input, 0);
+    lv_obj_set_style_bg_opa(ta, l->input_opa, 0);
+    lv_obj_set_style_border_color(ta, l->glass_border, 0);
+    lv_obj_set_style_border_opa(ta, l->glass_border_opa, 0);
+    lv_obj_set_style_border_color(ta, l->accent, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_opa(ta, 140, LV_STATE_FOCUSED);
+    lv_obj_set_style_radius(ta, 16, 0);
+    lv_obj_set_style_pad_ver(ta, m->big ? 7 : 4, 0);
+    lv_obj_set_style_pad_hor(ta, 10, 0);
+    lv_obj_set_style_text_color(ta, l->text_faint, LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_add_event_cb(ta, chat_send_cb, LV_EVENT_READY, NULL);
+    lv_group_add_obj(ui.group, ta);
+
+    lv_obj_t *send = round_btn(in, m->big ? 34 : 28, N8_ICON_SEND, &n8_icons_14);
+    lv_obj_set_style_bg_color(send, l->accent, 0);
+    lv_obj_set_style_bg_opa(send, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(send, 0), lv_color_hex(0x0B1224), 0);
+    lv_obj_add_event_cb(send, chat_send_cb, LV_EVENT_CLICKED, NULL);
+}
+
+void n8_ui_chat_add(const char *from, const char *time, const char *text, bool own, bool system) {
+    if (!ui.chat_list) return;
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    if (ui.chat_count >= MAX_CHAT) {
+        lv_obj_delete(lv_obj_get_child(ui.chat_list, 0));
+        ui.chat_count--;
+    }
+    /* Zeile über die volle Breite, damit eigene Nachrichten rechts stehen */
+    lv_obj_t *line = row(ui.chat_list, 0);
+    if (own) lv_obj_set_flex_align(line, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+    lv_obj_t *b = box(line);
+    lv_obj_set_size(b, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(b, lv_pct(system ? 100 : 88), 0);
+    glass(b, 12);
+    lv_obj_set_style_pad_hor(b, 8, 0);
+    lv_obj_set_style_pad_ver(b, 5, 0);
+    lv_obj_set_style_pad_row(b, 2, 0);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
+    if (own) {
+        lv_obj_set_style_bg_color(b, l->accent, 0);
+        lv_obj_set_style_bg_opa(b, 46, 0);
+    } else if (system) {
+        lv_obj_set_style_border_color(b, l->accent, 0);
+        lv_obj_set_style_border_opa(b, 102, 0);
+        lv_obj_set_style_bg_color(b, l->accent, 0);
+        lv_obj_set_style_bg_opa(b, 26, 0);
+        lv_obj_set_width(b, lv_pct(100));
+    }
+    if (!system) {
+        lv_obj_t *hd = row(b, 6);
+        lv_obj_set_width(hd, LV_SIZE_CONTENT);
+        label(hd, &n8_sans_bold_12, own ? l->text : l->accent, own ? "Ich" : from);
+        label(hd, &n8_mono_12, l->text_dim, time ? time : "");
+    }
+    lv_obj_t *t = label(b, m->f_body, l->text, text);
+    lv_label_set_long_mode(t, LV_LABEL_LONG_WRAP);
+    lv_obj_update_layout(ui.chat_list);
+    int maxw = lv_obj_get_width(ui.chat_list) * (system ? 100 : 88) / 100 - 18;
+    if (lv_obj_get_width(t) > maxw) lv_obj_set_width(t, maxw);
+    if (system) {
+        lv_obj_set_width(t, lv_pct(100));
+        lv_obj_set_style_text_align(t, LV_TEXT_ALIGN_CENTER, 0);
+    }
+    ui.chat_count++;
+    lv_obj_scroll_to_view(line, LV_ANIM_OFF);
+}
+
+/* ------------------------------------------------------------------ Stationen */
+
+static void build_stations_page(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    glass(page, m->radius);
+    lv_obj_set_style_pad_all(page, m->big ? 8 : 5, 0);
+    lv_obj_set_style_pad_row(page, m->gap, 0);
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *hd = row(page, 6);
+    label(hd, &n8_icons_14, l->text_dim, N8_ICON_USERS);
+    label(hd, m->f_bold, l->text_dim, "STATIONEN");
+    ui.st_title = label(hd, m->f_bold, l->accent, "");
+    lv_obj_t *list = ui.st_list = box(page);
+    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scroll_dir(list, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_width(list, lv_pct(100));
+    lv_obj_set_flex_grow(list, 1);
+    lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
+    lv_obj_set_style_pad_row(list, 4, 0);
+}
+
+static n8_station_t s_stations[N8_MAX_STATIONS];
+static int s_station_count;
+
+void n8_ui_set_stations(const n8_station_t *list, int count) {
+    if (count > N8_MAX_STATIONS) count = N8_MAX_STATIONS;
+    if (list != s_stations) memcpy(s_stations, list, sizeof(n8_station_t) * count);
+    s_station_count = count;
+    if (!ui.st_list) return;
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_clean(ui.st_list);
+    char b[64];
+    snprintf(b, sizeof b, "%d", count);
+    set_text(ui.st_title, b);
+    int av = m->big ? 32 : 26;
+    for (int i = 0; i < count; i++) {
+        const n8_station_t *s = &list[i];
+        lv_obj_t *r = row(ui.st_list, 8);
+        glass(r, 10);
+        lv_obj_set_style_pad_all(r, m->big ? 6 : 4, 0);
+        if (s->talking) {
+            lv_obj_set_style_border_color(r, lv_color_hex(N8_RX), 0);
+            lv_obj_set_style_border_opa(r, 160, 0);
+        }
+        lv_obj_t *a = box(r);
+        lv_obj_set_size(a, av, av);
+        lv_obj_set_style_radius(a, LV_RADIUS_CIRCLE, 0);
+        lv_obj_set_style_bg_opa(a, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(a, lv_color_hex(0x5AB0FF), 0);
+        lv_obj_set_style_bg_grad_color(a, lv_color_hex(0x1F5FD6), 0);
+        lv_obj_set_style_bg_grad_dir(a, LV_GRAD_DIR_VER, 0);
+        char ini[3] = {s->callsign[0], s->callsign[1] ? s->callsign[1] : 0, 0};
+        lv_obj_center(label(a, &n8_sans_bold_12, lv_color_white(), ini));
+        lv_obj_t *col = box(r);
+        lv_obj_set_flex_grow(col, 1);
+        lv_obj_set_height(col, LV_SIZE_CONTENT);
+        lv_obj_set_flex_flow(col, LV_FLEX_FLOW_COLUMN);
+        label(col, m->f_mono_s, l->text, s->callsign);
+        snprintf(b, sizeof b, "%s%s%s", s->name, (s->name[0] && s->city[0]) ? " · " : "", s->city);
+        lv_obj_t *sub = label(col, &n8_sans_12, l->text_dim, b);
+        lv_label_set_long_mode(sub, LV_LABEL_LONG_DOT);
+        lv_obj_set_width(sub, lv_pct(100));
+        const char *icon = s->talking ? N8_ICON_SPEAKER : (s->muted ? N8_ICON_MUTE : N8_ICON_CIRCLE);
+        uint32_t ic = s->talking ? N8_RX : (s->muted ? N8_RED : (s->away ? N8_AMBER : N8_GREEN));
+        label(r, &n8_icons_14, lv_color_hex(ic), icon);
+    }
+}
+
+/* ------------------------------------------------------------------ Einstellungen */
+
+static void rebuild(void);
+
+static void settings_cb(lv_event_t *e) {
+    lv_obj_t *t = lv_event_get_target(e);
+    intptr_t which = (intptr_t)lv_event_get_user_data(e);
+    switch (which) {
+        case 0: ui.cfg.preset = (int)lv_dropdown_get_selected(t); break;
+        case 1: ui.cfg.skin = (int)lv_dropdown_get_selected(t); break;
+        case 2: ui.cfg.chat_mode = (n8_chat_mode_t)lv_dropdown_get_selected(t); break;
+        case 3: ui.cfg.brightness = (uint8_t)lv_slider_get_value(t); break;
+    }
+    if (ui.cb.settings_changed) ui.cb.settings_changed(&ui.cfg);
+    if (which != 3) rebuild();
+}
+
+static lv_obj_t *setting_row(lv_obj_t *page, const char *icon, const char *name) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *r = row(page, 8);
+    lv_obj_set_style_pad_ver(r, 2, 0);
+    lv_obj_t *ic = label(r, &n8_icons_14, l->accent, icon);
+    lv_obj_set_width(ic, 18);
+    lv_obj_t *n = label(r, m->f_bold, l->text, name);
+    lv_obj_set_flex_grow(n, 1);
+    return r;
+}
+
+static lv_obj_t *dropdown(lv_obj_t *parent, const char *opts, int sel, intptr_t which) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *d = lv_dropdown_create(parent);
+    lv_dropdown_set_options(d, opts);
+    lv_dropdown_set_selected(d, sel);
+    lv_obj_set_width(d, m->big ? 170 : 130);
+    lv_obj_set_style_text_font(d, m->f_body, 0);
+    lv_obj_set_style_text_color(d, l->text, 0);
+    lv_obj_set_style_bg_color(d, l->input, 0);
+    lv_obj_set_style_bg_opa(d, l->input_opa, 0);
+    lv_obj_set_style_border_color(d, l->glass_border, 0);
+    lv_obj_set_style_border_opa(d, l->glass_border_opa, 0);
+    lv_obj_set_style_radius(d, 10, 0);
+    lv_obj_set_style_pad_ver(d, m->big ? 6 : 3, 0);
+    lv_obj_set_style_pad_hor(d, 8, 0);
+    lv_dropdown_set_symbol(d, N8_ICON_CARET_DOWN);
+    lv_obj_set_style_text_font(d, &n8_icons_14, LV_PART_INDICATOR);
+    lv_obj_t *list = lv_dropdown_get_list(d);
+    lv_obj_set_style_bg_color(list, l->popup, 0);
+    lv_obj_set_style_text_color(list, l->text, 0);
+    lv_obj_set_style_text_font(list, m->f_body, 0);
+    lv_obj_set_style_border_color(list, l->glass_border, 0);
+    lv_obj_set_style_bg_color(list, l->accent, LV_PART_SELECTED | LV_STATE_CHECKED);
+    lv_obj_add_event_cb(d, settings_cb, LV_EVENT_VALUE_CHANGED, (void *)which);
+    lv_group_add_obj(ui.group, d);
+    return d;
+}
+
+static void build_settings_page(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    glass(page, m->radius);
+    lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_scrollbar_mode(page, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_style_pad_all(page, m->big ? 10 : 6, 0);
+    lv_obj_set_style_pad_row(page, m->big ? 8 : 4, 0);
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+
+    lv_obj_t *hd = row(page, 6);
+    label(hd, &n8_icons_14, l->text_dim, N8_ICON_GEAR);
+    label(hd, m->f_bold, l->text_dim, "EINSTELLUNGEN");
+
+    char opts[256];
+    opts[0] = 0;
+    for (int i = 0; i < N8_PRESET_COUNT; i++) {
+        strcat(opts, n8_presets[i].name);
+        if (i < N8_PRESET_COUNT - 1) strcat(opts, "\n");
+    }
+    dropdown(setting_row(page, N8_ICON_PALETTE, "Farbprofil"), opts, ui.cfg.preset, 0);
+    opts[0] = 0;
+    for (int i = 0; i < N8_SKIN_COUNT; i++) {
+        strcat(opts, n8_skins[i].name);
+        if (i < N8_SKIN_COUNT - 1) strcat(opts, "\n");
+    }
+    dropdown(setting_row(page, N8_ICON_WALKIE, "Funkgerät"), opts, ui.cfg.skin, 1);
+    dropdown(setting_row(page, N8_ICON_CHAT, "Chat"), "Automatisch\nImmer an\nAus", ui.cfg.chat_mode, 2);
+
+    lv_obj_t *r = setting_row(page, N8_ICON_SUN, "Helligkeit");
+    lv_obj_t *s = lv_slider_create(r);
+    lv_slider_set_range(s, 5, 100);
+    lv_slider_set_value(s, ui.cfg.brightness, LV_ANIM_OFF);
+    lv_obj_set_width(s, m->big ? 160 : 120);
+    lv_obj_set_height(s, 6);
+    lv_obj_set_style_bg_color(s, l->glass_border, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s, 80, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s, l->accent, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(s, 4, LV_PART_KNOB);
+    lv_obj_add_event_cb(s, settings_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)3);
+    lv_group_add_obj(ui.group, s);
+
+    char info[96];
+    snprintf(info, sizeof info, "%s · %u×%u · Tastatur: %s", ui.cfg.device_name ? ui.cfg.device_name : "Gerät",
+             ui.cfg.width, ui.cfg.height, ui.cfg.has_keyboard ? "ja" : "nein");
+    lv_obj_t *il = label(page, &n8_sans_12, l->text_dim, info);
+    lv_label_set_long_mode(il, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(il, lv_pct(100));
+}
+
+/* ------------------------------------------------------------------ Aufbau */
+
+static void show_page(n8_page_t p) {
+    if (p == N8_PAGE_CHAT && !ui.chat_enabled) p = N8_PAGE_RADIO;
+    ui.page = p;
+    for (int i = 0; i < N8_PAGE_COUNT; i++) {
+        if (!ui.pages[i]) continue;
+        if (i == (int)p) lv_obj_remove_flag(ui.pages[i], LV_OBJ_FLAG_HIDDEN);
+        else lv_obj_add_flag(ui.pages[i], LV_OBJ_FLAG_HIDDEN);
+    }
+    update_nav();
+    if (p == N8_PAGE_RADIO && ui.ptt) lv_group_focus_obj(ui.ptt);
+    if (p == N8_PAGE_CHAT && ui.chat_ta) {
+        lv_group_focus_obj(ui.chat_ta);
+        ui.cur.unread = 0;
+    }
+    update_badge(ui.cur.unread);
+}
+
+static void build(void) {
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_clean(scr);
+    if (ui.group) lv_group_delete(ui.group);
+    ui.group = lv_group_create();
+    lv_group_set_default(ui.group);
+    /* Tastatur und Trackball/Drehgeber an die neue Gruppe hängen */
+    for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) {
+        lv_indev_type_t t = lv_indev_get_type(in);
+        if (t == LV_INDEV_TYPE_KEYPAD || t == LV_INDEV_TYPE_ENCODER) lv_indev_set_group(in, ui.group);
+    }
+    memset(ui.nav_btn, 0, sizeof ui.nav_btn);
+    memset(ui.pages, 0, sizeof ui.pages);
+    ui.strip = ui.st_count = NULL;
+    ui.chip = ui.ptt = NULL;
+    ui.chat_list = ui.chat_ta = NULL;
+    ui.st_list = NULL;
+
+    n8_look_build(&ui.look, ui.cfg.preset, ui.cfg.skin);
+    if (ui.cfg.monochrome) {
+        /* E-Paper: eigenes schwarz-weißes „Design“ */
+        static n8_skin_t mono;
+        mono = n8_skins[5];
+        mono.id = "mono";
+        mono.body_top = mono.body_bottom = mono.lcd_top = mono.lcd_bottom = 0xFFFFFFFF;
+        mono.body_border = mono.lcd_border = mono.label = 0xFF000000;
+        mono.text = mono.bright = mono.accent = 0xFF000000;
+        mono.badge_top = 0xFF000000;
+        mono.segment = false;
+        ui.look.skin = &mono;
+        ui.look.text = lv_color_black();
+        ui.look.text_dim = lv_color_hex(0x444444);
+        ui.look.text_faint = lv_color_hex(0x777777);
+        ui.look.accent = lv_color_black();
+        ui.look.bg = lv_color_white();
+        ui.look.bg_glow = lv_color_white();
+        ui.look.light = true;
+    }
+    metrics();
+    ui.chat_enabled = ui.cfg.chat_mode == N8_CHAT_ON || (ui.cfg.chat_mode == N8_CHAT_AUTO && ui.cfg.has_keyboard);
+
+    lv_display_t *disp = lv_display_get_default();
+    lv_theme_t *th = lv_theme_default_init(disp, ui.look.accent, ui.look.accent2, !ui.look.light, ui.m.f_body);
+    lv_display_set_theme(disp, th);
+
+    lv_obj_set_style_bg_color(scr, ui.look.bg_glow, 0);
+    lv_obj_set_style_bg_grad_color(scr, ui.look.bg, 0);
+    lv_obj_set_style_bg_grad_dir(scr, ui.cfg.monochrome ? LV_GRAD_DIR_NONE : LV_GRAD_DIR_VER, 0);
+    lv_obj_set_style_bg_main_stop(scr, 0, 0);
+    lv_obj_set_style_bg_grad_stop(scr, 170, 0);
+    lv_obj_set_style_bg_opa(scr, LV_OPA_COVER, 0);
+    lv_obj_set_style_text_font(scr, ui.m.f_body, 0);
+    lv_obj_set_style_text_color(scr, ui.look.text, 0);
+    lv_obj_remove_flag(scr, LV_OBJ_FLAG_SCROLLABLE);
+
+    build_header(scr);
+    build_strip(scr);
+
+    const metrics_t *m = &ui.m;
+    int y0 = m->pad + m->header_h + (m->strip_h ? m->strip_h : 0) + m->gap;
+    int bw = ui.cfg.width - 2 * m->pad, bh = ui.cfg.height - y0 - m->pad;
+    for (int i = 0; i < N8_PAGE_COUNT; i++) {
+        if (i == N8_PAGE_CHAT && !ui.chat_enabled) continue;
+        lv_obj_t *p = ui.pages[i] = box(scr);
+        lv_obj_set_pos(p, m->pad, y0);
+        lv_obj_set_size(p, bw, bh);
+        lv_obj_update_layout(p);
+        switch (i) {
+            case N8_PAGE_RADIO: build_radio_page(p); break;
+            case N8_PAGE_CHAT: build_chat_page(p); break;
+            case N8_PAGE_STATIONS: build_stations_page(p); break;
+            case N8_PAGE_SETTINGS: build_settings_page(p); break;
+        }
+    }
+    ui.have_cur = false;
+    ui.ptt_tx = false;
+    style_ptt(false, ui.cur.mode);
+    style_chip(ui.cur.mode);
+    show_page(ui.page);
+}
+
+static void rebuild(void) {
+    n8_model_t keep = ui.cur;
+    build();
+    n8_ui_set_stations(s_stations, s_station_count);
+    n8_ui_update(&keep);
+    show_page(N8_PAGE_SETTINGS);
+}
+
+void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb) {
+    memset(&ui, 0, sizeof ui);
+    ui.cfg = *cfg;
+    if (cb) ui.cb = *cb;
+    ui.page = N8_PAGE_RADIO;
+    build();
+}
+
+/* ------------------------------------------------------------------ Zustand anzeigen */
+
+static void fmt_dur(char *b, size_t n, uint32_t ms) {
+    uint32_t s = ms / 1000;
+    if (s >= 3600) snprintf(b, n, "%lu:%02lu:%02lu", (unsigned long)(s / 3600), (unsigned long)(s / 60 % 60), (unsigned long)(s % 60));
+    else snprintf(b, n, "%lu:%02lu", (unsigned long)(s / 60), (unsigned long)(s % 60));
+}
+
+static const char *bat_icon(int p) {
+    return p >= 88 ? N8_ICON_BAT_FULL : p >= 63 ? N8_ICON_BAT_3 : p >= 38 ? N8_ICON_BAT_2 : p >= 13 ? N8_ICON_BAT_1 : N8_ICON_BAT_0;
+}
+
+void n8_ui_update(const n8_model_t *m) {
+    n8_model_t *c = &ui.cur;
+    bool all = !ui.have_cur;
+    const n8_skin_t *s = ui.look.skin;
+    char b[64];
+
+    /* Verbindung */
+    if (all || m->net != c->net) {
+        static const char *t[] = {"Getrennt", "Verbinde …", "Verbunden", "Fehler"};
+        static const uint32_t col[] = {N8_GREY, N8_AMBER, N8_GREEN, N8_RED};
+        if (ui.st_net) {
+            set_text(ui.st_net, t[m->net]);
+            lv_obj_set_style_bg_color(ui.st_dot_net, lv_color_hex(col[m->net]), 0);
+        }
+    }
+    if (all || strcmp(m->room, c->room) || m->stations != c->stations) {
+        if (ui.st_room) set_text(ui.st_room, m->room[0] ? m->room : "–");
+        snprintf(b, sizeof b, "%u", m->stations);
+        if (ui.st_count) set_text(ui.st_count, b);
+        /* Raumname in Großbuchstaben mit Pfeil wie im Client */
+        char up[40];
+        size_t i = 0;
+        for (; m->room[i] && i < sizeof(up) - 1; i++) {
+            char ch = m->room[i];
+            up[i] = (ch >= 'a' && ch <= 'z') ? (char)(ch - 32) : ch;
+        }
+        up[i] = 0;
+        set_text(ui.room, i ? up : "–");
+        snprintf(b, sizeof b, "%u ST", m->stations);
+        set_text(ui.count, b);
+    }
+    /* LEDs */
+    if (all || m->rx != c->rx || m->tx != c->tx || m->net != c->net || m->bt != c->bt) {
+        set_led(0, m->rx, N8_RX);
+        set_led(1, m->tx, N8_TX);
+        set_led(2, m->net == N8_NET_ONLINE || m->net == N8_NET_CONNECTING,
+                m->net == N8_NET_ONLINE ? N8_GREEN : N8_AMBER);
+        set_led(3, m->bt, N8_GREEN);
+    }
+    if (all || strcmp(m->clock, c->clock)) {
+        set_text(ui.clock, m->clock[0] ? m->clock : "--:--");
+        if (s->segment) lv_obj_set_style_text_font(ui.clock, ui.m.big ? &n8_seg_20 : &n8_seg_16, 0);
+    }
+    if (all || m->battery != c->battery || m->charging != c->charging) {
+        if (m->battery >= 0) {
+            snprintf(b, sizeof b, "%d%%", m->battery);
+            set_text(ui.bat, b);
+            set_text(ui.bat_icon, bat_icon(m->battery));
+            set_color(ui.bat_icon, m->battery < 15 ? lv_color_hex(N8_RED) : lv_obj_get_style_text_color(ui.bat, 0));
+        }
+    }
+
+    /* Display: Sprecher oder Senden */
+    bool active = m->rx || m->tx;
+    lv_color_t rx_text = ui.cfg.monochrome ? lv_color_black() : n8_rgb(s->light_lcd ? 0xFF0B4F9E : 0xFF8CC4FF);
+    lv_color_t tx_text = ui.cfg.monochrome ? lv_color_black() : n8_rgb(s->light_lcd ? 0xFF8E0D72 : 0xFFFF7AE4);
+    if (all || m->rx != c->rx || m->tx != c->tx || strcmp(m->callsign, c->callsign) || strcmp(m->info, c->info) ||
+        strcmp(m->last, c->last)) {
+        if (active) {
+            set_text(ui.arrow, m->tx ? N8_ICON_CARET_UP : N8_ICON_CARET_DOWN);
+            set_color(ui.arrow, m->tx ? tx_text : rx_text);
+            set_text(ui.call, m->callsign);
+            set_color(ui.call, n8_rgb(s->bright));
+            set_text(ui.info, m->tx ? "Du sendest" : m->info);
+        } else {
+            set_text(ui.arrow, "");
+            set_text(ui.call, m->net == N8_NET_ONLINE ? "BEREIT" : (m->net == N8_NET_CONNECTING ? "VERBINDE" : "OFFLINE"));
+            set_color(ui.call, alpha_on(n8_rgb(s->text), n8_rgb(s->lcd_bottom), 150));
+            set_text(ui.info, m->last[0] ? m->last : "Noch nichts gehört");
+            set_text(ui.timer, "");
+        }
+    }
+    if (active && (all || m->talk_ms / 1000 != c->talk_ms / 1000 || m->rx != c->rx || m->tx != c->tx)) {
+        fmt_dur(b, sizeof b, m->talk_ms);
+        set_text(ui.timer, b);
+    }
+    set_level(active ? (m->level * ui.m.seg_n + 50) / 100 : 0);
+
+    /* PTT und Betriebsart */
+    if (all || m->tx != c->tx || m->mode != c->mode) {
+        style_ptt(m->tx, m->mode);
+        style_chip(m->mode);
+        ui.ptt_tx = m->tx;
+    }
+    if (all || m->unread != c->unread) update_badge(m->unread);
+    if (ui.chat_title && (all || m->unread != c->unread)) {
+        if (m->unread) snprintf(b, sizeof b, "%u neu", m->unread);
+        else b[0] = 0;
+        set_text(ui.chat_title, b);
+    }
+
+    *c = *m;
+    if (ui.page == N8_PAGE_CHAT) c->unread = 0;
+    ui.have_cur = true;
+}
+
+void n8_ui_set_keyboard(bool present) {
+    if (ui.cfg.has_keyboard == present) return;
+    ui.cfg.has_keyboard = present;
+    n8_model_t keep = ui.cur;
+    n8_page_t p = ui.page;
+    build();
+    n8_ui_set_stations(s_stations, s_station_count);
+    n8_ui_update(&keep);
+    show_page(p);
+}
+
+void n8_ui_show_page(n8_page_t page) { show_page(page); }
+n8_page_t n8_ui_page(void) { return ui.page; }
+n8_layout_t n8_ui_layout(void) { return ui.layout; }
+const n8_ui_config_t *n8_ui_config(void) { return &ui.cfg; }
+lv_group_t *n8_ui_group(void) { return ui.group; }
+
+void n8_ui_set_ptt_visual(bool tx) {
+    if (!ui.ptt) return;
+    style_ptt(tx, ui.cur.mode);
+}

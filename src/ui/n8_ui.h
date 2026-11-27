@@ -1,0 +1,74 @@
+// Oberfläche des N8-WalkiTalki – sieht aus wie der N8-Client und passt sich der Displaygröße an.
+#pragma once
+
+#include <stdbool.h>
+#include <stdint.h>
+
+#include "lvgl.h"
+#include "n8_model.h"
+#include "n8_theme.h"
+
+#ifdef __cplusplus
+extern "C" {
+#endif
+
+/* Seiten oben in der Kopfzeile */
+typedef enum { N8_PAGE_RADIO, N8_PAGE_CHAT, N8_PAGE_STATIONS, N8_PAGE_SETTINGS, N8_PAGE_COUNT } n8_page_t;
+
+/* Layout, das aus der Displaygröße folgt */
+typedef enum {
+    N8_LAYOUT_STRIP,      /* sehr flach, z. B. T-Embed 320×170: nur Funkdisplay, PTT über Taste */
+    N8_LAYOUT_PORTRAIT,   /* hochkant, z. B. CYD 240×320, 320×480 */
+    N8_LAYOUT_LANDSCAPE,  /* quer, z. B. T-Deck 320×240, CYD 480×320 */
+} n8_layout_t;
+
+typedef struct {
+    uint16_t width, height;
+    bool has_touch;
+    bool has_keyboard;     /* Tastatur erkannt → Chat bei „Automatisch“ sichtbar */
+    bool has_ptt_key;      /* PTT über eine Taste am Gerät (Bildschirm-PTT bleibt zusätzlich) */
+    bool has_battery;
+    bool monochrome;       /* E-Paper: keine Verläufe, keine Animation */
+    n8_chat_mode_t chat_mode;
+    int preset;            /* Farbprofil */
+    int skin;              /* Funkgerät-Design */
+    uint8_t brightness;    /* 0..100 */
+    const char *device_name;
+} n8_ui_config_t;
+
+typedef struct {
+    void (*ptt)(bool pressed);
+    void (*mode)(n8_mode_t mode);
+    void (*send_text)(const char *text);
+    void (*settings_changed)(const n8_ui_config_t *cfg);
+    void (*power)(void);
+} n8_ui_callbacks_t;
+
+void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
+
+/* Neuen Zustand anzeigen; nur geänderte Teile werden neu gezeichnet. */
+void n8_ui_update(const n8_model_t *m);
+
+/* Stationsliste ersetzen */
+void n8_ui_set_stations(const n8_station_t *list, int count);
+
+/* Chat-Nachricht anhängen (own = selbst gesendet, system = Server-Meldung) */
+void n8_ui_chat_add(const char *from, const char *time, const char *text, bool own, bool system);
+
+/* Tastatur wurde (ab-)gesteckt oder Einstellung geändert */
+void n8_ui_set_keyboard(bool present);
+
+void n8_ui_show_page(n8_page_t page);
+n8_page_t n8_ui_page(void);
+n8_layout_t n8_ui_layout(void);
+const n8_ui_config_t *n8_ui_config(void);
+
+/* Eingabegruppe für Tastatur/Trackball/Drehgeber */
+lv_group_t *n8_ui_group(void);
+
+/* Für die Bildschirmfotos im Simulator: Bedienelemente direkt ansteuern */
+void n8_ui_set_ptt_visual(bool tx);
+
+#ifdef __cplusplus
+}
+#endif

@@ -1,0 +1,82 @@
+<p align="center">
+  <img src="assets/brand/n8-client-256.png" width="120" alt="N8 Logo">
+</p>
+
+<h1 align="center">N8-WalkiTalki</h1>
+<p align="center"><b>FreeRadioNetwork (FRN) als Handfunkgerät – auf ESP32-Geräten wie T-Deck, CYD und T-Embed.</b><br>
+Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</a>.</p>
+
+<p align="center">
+  <a href="docs/anleitung/de/README.md">📘 Anleitung</a> ·
+  <a href="docs/plan.md">🗺️ Plan</a> ·
+  <a href="CHANGELOG.md">📝 Änderungen</a>
+</p>
+
+<p align="center"><img src="docs/screenshots/geraete.png" alt="Funk-Ansicht auf T-Deck, CYD 2,8&quot;, T-Embed, CYD 3,5&quot; und T-Deck Pro"></p>
+
+> **Stand: Schritt 1 von 4.** Die Oberfläche ist fertig und läuft mit **Demo-Daten**. Die Verbindung zum
+> FRN-Server und der Ton kommen in Schritt 2. Siehe [Plan](docs/plan.md).
+
+## Was es kann (Schritt 1)
+
+| | |
+|---|---|
+| 📻 **Funk-Ansicht wie im N8-Client** | LED-Leiste (RX blau, TX magenta, NET, BT), Uhr, Raum, Stationszahl, Akku, Display mit Sprecher, Laufzeit und Pegel als LED-Kette |
+| 🎙️ **PTT** | Große PTT-Taste auf dem Touchscreen; am T-Deck zusätzlich **Trackball drücken und halten**. Betriebsart **QRV / QRL (nur hören) / QRT (stumm)** am Chip über der Taste |
+| 📐 **Passt sich dem Display an** | Hochkant (240×320, 320×480), quer (320×240, 480×320) und sehr flach (320×170). Schriften und Abstände wachsen mit dem Display |
+| 💬 **Chat nur mit Tastatur** | Der Chat erscheint, wenn eine Tastatur gefunden wird (T-Deck) – oder wenn er in den Einstellungen eingeschaltet ist. Steckt man die Tastatur ab, verschwindet er wieder |
+| 👥 **Stationen** | Liste mit Rufzeichen, Name, Ort; wer spricht, ist markiert |
+| 🎨 **Farbprofile und Designs** | Die 7 Farbprofile der N8-Portale und die 7 Funkgerät-Designs des N8-Client (N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz) |
+| ⚡ **Flüssig** | LVGL 9 mit Bildwiederholung alle 16 ms (Ziel 60 fps). Neu gezeichnet wird nur, was sich ändert; am T-Deck läuft die Übertragung per DMA mit zwei Puffern |
+
+<p align="center"><img src="docs/screenshots/designs.png" alt="Funkgerät-Designs"></p>
+
+## Geräte
+
+| Gerät | Display | Stand |
+|---|---|---|
+| LilyGO **T-Deck Plus** | 320×240, Touch, Tastatur, Trackball | Schritt 1 (Oberfläche) |
+| LilyGO **T-Deck** | 320×240, Touch, Tastatur, Trackball | Schritt 1 (Oberfläche) |
+| LilyGO **T-Deck Pro** | E-Paper 240×320 | Schritt 3 (Layout im Simulator fertig) |
+| **CYD** (Cheap Yellow Display) 2,8" / 3,5" | 240×320 / 320×480 | Schritt 3 (Layout im Simulator fertig) |
+| LilyGO **T-Embed** | 320×170, Drehknopf | Schritt 3 (Layout im Simulator fertig) |
+
+## Selbst bauen
+
+**Firmware** mit [PlatformIO](https://platformio.org):
+
+```bash
+pio run -e tdeck-plus            # bauen
+pio run -e tdeck-plus -t upload  # flashen (T-Deck per USB-C)
+```
+
+Fertige Images baut GitHub bei jedem Push mit (Reiter *Actions* → *Build* → *Artifacts*).
+`n8-walkitalki-tdeck-plus.bin` wird ab Adresse `0x0` geflasht, z. B. mit dem
+[ESP Web Flasher](https://espressif.github.io/esptool-js/).
+
+**Simulator** (Bildschirmfotos ohne Hardware, Linux/macOS):
+
+```bash
+cmake -S sim -B build/sim && cmake --build build/sim -j
+build/sim/n8sim docs/screenshots
+```
+
+Mehr dazu in der [Anleitung](docs/anleitung/de/README.md).
+
+## Aufbau
+
+```
+src/
+  main.cpp            Start, Einstellungen, Hauptschleife
+  board/              Geräte-Schicht: je Gerät eine Datei (Display, Touch, Tastatur, Tasten, Akku)
+  ui/                 Oberfläche (LVGL): Farbprofile, Designs, Layout, Seiten
+  ui/fonts/           Schriften (IBM Plex Sans, JetBrains Mono, DSEG7, Font Awesome) – erzeugt
+  app/demo.c          Demo-Daten bis zur FRN-Verbindung
+sim/                  PC-Simulator für Bildschirmfotos
+include/lv_conf.h     LVGL-Einstellungen
+tools/                Skripte für Schriften und Bilder
+```
+
+## Lizenz
+
+GNU GPL v3 wie der N8-Client (siehe [LICENSE](LICENSE)). Fremde Bestandteile: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).

@@ -1,0 +1,164 @@
+// PC-Simulator: baut die Oberfläche für verschiedene Geräte und Displaygrößen auf und speichert
+// Bildschirmfotos. So lässt sich das Aussehen ohne Hardware prüfen (und die Doku aktuell halten).
+//
+//   n8sim <Ausgabeordner>
+
+#include <png.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+#include "lvgl.h"
+#include "../src/app/demo.h"
+#include "../src/ui/n8_ui.h"
+
+static uint32_t now_ms;
+static uint32_t tick_cb(void) { return now_ms; }
+
+static uint16_t *fb;
+static int fb_w, fb_h;
+
+static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
+    (void)a; (void)px;
+    lv_display_flush_ready(d);
+}
+
+static int save_png(const char *path) {
+    FILE *f = fopen(path, "wb");
+    if (!f) return -1;
+    png_structp p = png_create_write_struct(PNG_LIBPNG_VER_STRING, NULL, NULL, NULL);
+    png_infop info = png_create_info_struct(p);
+    png_init_io(p, f);
+    png_set_IHDR(p, info, fb_w, fb_h, 8, PNG_COLOR_TYPE_RGB, PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
+                 PNG_FILTER_TYPE_DEFAULT);
+    png_write_info(p, info);
+    uint8_t *rowb = malloc(fb_w * 3);
+    for (int y = 0; y < fb_h; y++) {
+        for (int x = 0; x < fb_w; x++) {
+            uint16_t c = fb[y * fb_w + x];
+            uint8_t r = (c >> 11) & 0x1F, g = (c >> 5) & 0x3F, b = c & 0x1F;
+            rowb[x * 3] = (r << 3) | (r >> 2);
+            rowb[x * 3 + 1] = (g << 2) | (g >> 4);
+            rowb[x * 3 + 2] = (b << 3) | (b >> 2);
+        }
+        png_write_row(p, rowb);
+    }
+    png_write_end(p, NULL);
+    png_destroy_write_struct(&p, &info);
+    free(rowb);
+    fclose(f);
+    return 0;
+}
+
+typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
+
+typedef struct {
+    const char *file, *device;
+    int w, h;
+    bool keyboard, ptt_key, battery, mono;
+    int preset, skin;
+    n8_page_t page;
+    scene_state_t state;
+    n8_mode_t mode;
+} shot_t;
+
+static void fill_chat(void) {
+    n8_ui_chat_add("", "", "Willkommen auf der NachtSchicht – Runde jeden Abend ab 21 Uhr.", false, true);
+    n8_ui_chat_add("DG9ABC · Jürgen", "18:56", "n'Abend in die Runde! Wer ist heute alles dabei?", false, false);
+    n8_ui_chat_add("", "18:57", "Moin Jürgen, ich höre dich 5/9 hier in Minden.", true, false);
+    n8_ui_chat_add("DL2XYZ · Anke", "18:59", "Bin auch da – komme gleich über das Relais rein.", false, false);
+}
+
+static lv_display_t *disp;
+
+static void render(const shot_t *s, const char *dir) {
+    if (disp) lv_display_delete(disp);
+    fb_w = s->w;
+    fb_h = s->h;
+    free(fb);
+    fb = calloc(fb_w * fb_h, 2);
+    disp = lv_display_create(fb_w, fb_h);
+    lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(disp, fb, NULL, fb_w * fb_h * 2, LV_DISPLAY_RENDER_MODE_DIRECT);
+    lv_display_set_flush_cb(disp, flush_cb);
+    lv_display_set_default(disp);
+
+    n8_ui_config_t cfg = {
+        .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
+        .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
+        .skin = s->skin, .brightness = 80, .device_name = s->device,
+    };
+    n8_ui_init(&cfg, NULL);
+
+    n8_model_t m;
+    demo_init(&m);
+    m.mode = s->mode;
+    if (!s->battery) m.battery = -1;
+    int n;
+    const n8_station_t *st = demo_stations(&n);
+    n8_station_t list[16];
+    memcpy(list, st, sizeof(n8_station_t) * n);
+    if (s->state == SC_RX) {
+        m.rx = true;
+        strcpy(m.callsign, "DL2XYZ");
+        strcpy(m.info, "Anke · Bielefeld - Mitte");
+        m.talk_ms = 21000;
+        m.level = 80;
+        list[0].talking = true;
+    } else if (s->state == SC_TX) {
+        m.tx = true;
+        strcpy(m.callsign, "DO1ADN");
+        m.talk_ms = 14000;
+        m.level = 86;
+    }
+    n8_ui_set_stations(list, n);
+    if (s->keyboard) {
+        fill_chat();
+        m.unread = s->page == N8_PAGE_CHAT ? 0 : 1;
+    }
+    n8_ui_update(&m);
+    n8_ui_show_page(s->page);
+    now_ms += 100;
+    lv_refr_now(disp);
+
+    char path[512];
+    snprintf(path, sizeof path, "%s/%s.png", dir, s->file);
+    if (save_png(path) == 0) printf("  %-28s %dx%d\n", s->file, s->w, s->h);
+
+}
+
+int main(int argc, char **argv) {
+    const char *dir = argc > 1 ? argv[1] : ".";
+    lv_init();
+    lv_tick_set_cb(tick_cb);
+
+    const shot_t shots[] = {
+        /* T-Deck / T-Deck Plus: 320×240 quer, Tastatur → Chat sichtbar */
+        {"tdeck-funk", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"tdeck-senden", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_TX, N8_MODE_QRV},
+        {"tdeck-chat", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_CHAT, SC_IDLE, N8_MODE_QRV},
+        {"tdeck-stationen", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_STATIONS, SC_RX, N8_MODE_QRV},
+        {"tdeck-einstellungen", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
+        {"tdeck-bereit", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV},
+        {"tdeck-qrl", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRL},
+        /* Funkgerät-Designs am T-Deck */
+        {"design-bernstein", "T-Deck Plus", 320, 240, true, true, true, false, 0, 1, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"design-gruen", "T-Deck Plus", 320, 240, true, true, true, false, 0, 2, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"design-oled", "T-Deck Plus", 320, 240, true, true, true, false, 0, 3, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"design-feldfunk", "T-Deck Plus", 320, 240, true, true, true, false, 0, 4, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"design-arktis", "T-Deck Plus", 320, 240, true, true, true, false, 6, 5, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"design-roehre", "T-Deck Plus", 320, 240, true, true, true, false, 3, 6, N8_PAGE_RADIO, SC_TX, N8_MODE_QRV},
+        /* CYD: 2,8" 240×320 hochkant (ohne Tastatur → kein Chat) und 3,5" 320×480 / 480×320 */
+        {"cyd-240x320", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"cyd-240x320-senden", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_TX, N8_MODE_QRV},
+        {"cyd-320x480", "CYD 3,5\"", 320, 480, false, false, false, false, 1, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"cyd-480x320", "CYD 3,5\"", 480, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        /* T-Embed: 320×170, sehr flach, PTT über den Drehknopf */
+        {"tembed-320x170", "T-Embed", 320, 170, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        /* T-Deck Pro: E-Paper 240×320, schwarz-weiß */
+        {"tdeckpro-epaper", "T-Deck Pro", 240, 320, true, true, true, true, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+    };
+    printf("Bildschirmfotos nach %s:\n", dir);
+    for (size_t i = 0; i < sizeof shots / sizeof shots[0]; i++) render(&shots[i], dir);
+    return 0;
+}

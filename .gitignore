@@ -1,0 +1,5 @@
+.pio/
+build/
+shots/
+.vscode/
+*.o
