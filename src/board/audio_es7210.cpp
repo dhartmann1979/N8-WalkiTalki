@@ -1,14 +1,15 @@
-// Ton am LilyGO T-Deck / T-Deck Plus:
-//   Lautsprecher: MAX98357A an I2S0 (BCK 7, WS 5, DOUT 6)
-//   Mikrofon:     ES7210 (I2C 0x40) an I2S1 (MCLK 48, SCK 47, LRCK 21, DIN 14), MCLK 2,048 MHz
-// Beide laufen mit 8 kHz – der Rate von FRN –, damit nichts umgerechnet werden muss.
-// Die ES7210-Einstellungen folgen dem Espressif-Treiber (esp-adf, es7210.c).
-#if defined(BOARD_TDECK)
+// Ton an LilyGO T-Deck, T-Deck Plus und T-Embed (gleiche Pins):
+//   Lautsprecher: MAX98357A an I2S0 (BCK 7, WS 5, DOUT 6), 8 kHz – die Rate von FRN
+//   Mikrofon:     ES7210 (I2C 0x40) an I2S1 (MCLK 48, SCK 47, LRCK 21, DIN 14)
+// Das Mikrofon läuft mit 16 kHz und MCLK 4,096 MHz (256 × 16 kHz) – so wie im Beispiel von LilyGO
+// und in der Takttabelle von Espressif (esp-bsp, es7210.c). Danach wird auf 8 kHz heruntergerechnet.
+#if defined(BOARD_TDECK) || defined(BOARD_TEMBED)
 
 #include <Arduino.h>
 #include <Wire.h>
 #include <driver/i2s.h>
 
+#include "audio_common.h"
 #include "board.h"
 
 #define PIN_SPK_BCK   7
@@ -19,37 +20,10 @@
 #define PIN_MIC_LRCK  21
 #define PIN_MIC_DIN   14
 #define ES7210_ADDR   0x40
-#define RATE          8000
-#define CHUNK         160            /* 20 ms */
+#define MIC_RATE      16000
 
-/* ---------------------------------------------------------------- Ringpuffer (1 Schreiber, 1 Leser) */
-
-template <int N> struct Ring {
-    int16_t d[N];
-    volatile uint32_t w = 0, r = 0;
-    int used() const { return (int)(w - r); }
-    int put(const int16_t *s, int n) {
-        int free_ = N - used();
-        if (n > free_) n = free_;
-        for (int i = 0; i < n; i++) d[(w + i) % N] = s[i];
-        w += n;
-        return n;
-    }
-    int get(int16_t *s, int n) {
-        int u = used();
-        if (n > u) n = u;
-        for (int i = 0; i < n; i++) s[i] = d[(r + i) % N];
-        r += n;
-        return n;
-    }
-    void clear() { r = w; }
-};
-
-static Ring<8000> play_ring;   /* 1 s */
-static Ring<4000> rec_ring;    /* 0,5 s */
-static volatile bool mic_on, playing;
-static volatile int volume = 80, mic_gain = 60;
 static bool have_mic;
+static AudioDecim2 decim;
 
 /* ---------------------------------------------------------------- ES7210 */
 
@@ -86,9 +60,7 @@ static bool es7210_init(void) {
     es_w(0x40, 0xC3);  /* Analog: VMID */
     es_w(0x41, 0x70);  /* Mikrofon-Vorspannung 1/2 */
     es_w(0x42, 0x70);  /* Mikrofon-Vorspannung 3/4 */
-    /* Takt: MCLK 2,048 MHz (256 × 8 kHz, mehr kann der I2S-Treiber bei 8 kHz nicht) wird im ES7210
-     * verdoppelt; danach wie in es7210.c für 4,096 MHz → 8 kHz: adc_div 1, dll 1, osr 0x20.
-     * LRCK-Teiler 0x100 bezieht sich auf die äußere MCLK: 2,048 MHz / 256 = 8 kHz. */
+    /* Takt aus der Tabelle in es7210.c: MCLK 4,096 MHz → 16 kHz: adc_div 1, dll 1, doubler 1, osr 0x20, lrck 0x100 */
     es_w(0x07, 0x20);
     es_w(0x02, 0x01 | (1 << 6) | (1 << 7));
     es_w(0x04, 0x01);
@@ -117,58 +89,40 @@ static bool es7210_init(void) {
     return true;
 }
 
-/* ---------------------------------------------------------------- Tasks */
+/* ---------------------------------------------------------------- Lesen und Schreiben */
 
-static void speaker_task(void *) {
-    static int16_t mono[CHUNK];
-    static int16_t st[CHUNK * 2];
-    for (;;) {
-        /* Erst ab 300 ms Vorrat losspielen, damit Netzwerk-Schwankungen nicht stottern */
-        if (!playing && play_ring.used() >= 2400) playing = true;
-        int n = playing ? play_ring.get(mono, CHUNK) : 0;
-        if (n < CHUNK) {
-            memset(mono + n, 0, (CHUNK - n) * 2);
-            if (n == 0) playing = false;
-        }
-        int v = volume;
-        for (int i = 0; i < CHUNK; i++) {
-            int32_t s = (int32_t)mono[i] * v / 100;
-            st[2 * i] = st[2 * i + 1] = (int16_t)s;
-        }
-        size_t wr;
-        i2s_write(I2S_NUM_0, st, sizeof st, &wr, portMAX_DELAY);
-    }
+static void spk_write(const int16_t *mono, int n) {
+    static int16_t st[AUDIO_CHUNK * 2];
+    for (int i = 0; i < n; i++) st[2 * i] = st[2 * i + 1] = mono[i];
+    size_t wr;
+    i2s_write(I2S_NUM_0, st, n * 4, &wr, portMAX_DELAY);
 }
 
-static void mic_task(void *) {
-    static int16_t st[CHUNK * 2];
-    static int16_t mono[CHUNK];
-    for (;;) {
-        size_t rd = 0;
-        i2s_read(I2S_NUM_1, st, sizeof st, &rd, portMAX_DELAY);
-        if (!mic_on) continue;
-        int frames = (int)(rd / 4);
-        int g = 1 + mic_gain / 10;  /* 1×…11× zusätzlich zur Verstärkung im ES7210 */
-        for (int i = 0; i < frames; i++) {
-            int32_t s = ((int32_t)st[2 * i] + st[2 * i + 1]) / 2 * g;
-            mono[i] = (int16_t)(s > 32767 ? 32767 : (s < -32768 ? -32768 : s));
-        }
-        rec_ring.put(mono, frames);
-    }
+static int mic_read(int16_t *mono, int max) {
+    static int16_t st[AUDIO_CHUNK * 4];   /* 2 × so viele Samples (16 kHz), stereo */
+    static int32_t m[AUDIO_CHUNK * 2];
+    if (max > AUDIO_CHUNK) max = AUDIO_CHUNK;
+    size_t rd = 0;
+    i2s_read(I2S_NUM_1, st, max * 2 * 4, &rd, portMAX_DELAY);
+    int frames = (int)(rd / 4);
+    for (int i = 0; i < frames; i++) m[i] = ((int32_t)st[2 * i] + st[2 * i + 1]) / 2;
+    return decim.run(m, frames, mono, 1);
 }
+
+static audio_hw_t hw = {spk_write, NULL};
 
 /* ---------------------------------------------------------------- Schnittstelle */
 
 bool board_audio_init(void) {
     i2s_config_t spk = {};
     spk.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
-    spk.sample_rate = RATE;
+    spk.sample_rate = AUDIO_RATE;
     spk.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
     spk.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
     spk.communication_format = I2S_COMM_FORMAT_STAND_I2S;
     spk.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
     spk.dma_buf_count = 6;
-    spk.dma_buf_len = CHUNK;
+    spk.dma_buf_len = AUDIO_CHUNK;
     spk.tx_desc_auto_clear = true;
     if (i2s_driver_install(I2S_NUM_0, &spk, 0, NULL) != ESP_OK) return false;
     i2s_pin_config_t sp = {};
@@ -181,15 +135,15 @@ bool board_audio_init(void) {
 
     i2s_config_t mc = {};
     mc.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
-    mc.sample_rate = RATE;
+    mc.sample_rate = MIC_RATE;
     mc.bits_per_sample = I2S_BITS_PER_SAMPLE_16BIT;
     mc.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
     mc.communication_format = I2S_COMM_FORMAT_STAND_I2S;
     mc.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
     mc.dma_buf_count = 6;
-    mc.dma_buf_len = CHUNK;
+    mc.dma_buf_len = AUDIO_CHUNK * 2;
     mc.use_apll = false;
-    mc.mclk_multiple = I2S_MCLK_MULTIPLE_256;  /* 8 kHz × 256 = 2,048 MHz */
+    mc.mclk_multiple = I2S_MCLK_MULTIPLE_256;  /* 16 kHz × 256 = 4,096 MHz */
     if (i2s_driver_install(I2S_NUM_1, &mc, 0, NULL) == ESP_OK) {
         i2s_pin_config_t mp = {};
         mp.mck_io_num = PIN_MIC_MCLK;
@@ -202,22 +156,10 @@ bool board_audio_init(void) {
         have_mic = es7210_init();
     }
 
-    xTaskCreatePinnedToCore(speaker_task, "spk", 3072, NULL, 5, NULL, 0);
-    if (have_mic) xTaskCreatePinnedToCore(mic_task, "mic", 3072, NULL, 5, NULL, 0);
+    if (have_mic) hw.mic_read = mic_read;
+    audio_start(&hw);
     Serial.printf("Ton: Lautsprecher an, Mikrofon %s\n", have_mic ? "an (ES7210)" : "nicht gefunden");
     return true;
 }
 
-void board_audio_play(const int16_t *pcm, int n) { play_ring.put(pcm, n); }
-
-void board_audio_mic(bool on) {
-    if (on) rec_ring.clear();
-    mic_on = on;
-}
-
-int board_audio_record(int16_t *pcm, int max) { return rec_ring.get(pcm, max); }
-
-void board_audio_volume(uint8_t p) { volume = p > 100 ? 100 : p; }
-void board_audio_mic_gain(uint8_t p) { mic_gain = p > 100 ? 100 : p; }
-
-#endif  // BOARD_TDECK
+#endif  // BOARD_TDECK || BOARD_TEMBED

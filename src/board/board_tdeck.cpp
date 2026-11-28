@@ -320,4 +320,8 @@ void board_init(board_info_t *info) {
 
 void board_loop(void) {}
 
+/* PTT geht am T-Deck über den Trackball (Fokus auf der PTT-Taste), LEDs gibt es keine */
+bool board_ptt_pressed(void) { return false; }
+void board_status_led(int state) { (void)state; }
+
 #endif  // BOARD_TDECK

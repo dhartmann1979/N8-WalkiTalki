@@ -12,7 +12,14 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        env: [tdeck-plus, tdeck]
+        include:
+          - { env: tdeck-plus, chip: esp32s3, boot: "0x0" }
+          - { env: tdeck, chip: esp32s3, boot: "0x0" }
+          - { env: tdeck-pro, chip: esp32s3, boot: "0x0" }
+          - { env: tembed, chip: esp32s3, boot: "0x0" }
+          - { env: cyd28, chip: esp32, boot: "0x1000" }
+          - { env: cyd28-mic, chip: esp32, boot: "0x1000" }
+          - { env: cyd35, chip: esp32, boot: "0x1000" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -32,8 +39,8 @@ jobs:
         run: |
           B=.pio/build/${{ matrix.env }}
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
-          python -m esptool --chip esp32s3 merge_bin -o $B/n8-walkitalki-${{ matrix.env }}.bin \
-            0x0 $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOT_APP0 0x10000 $B/firmware.bin
+          python -m esptool --chip ${{ matrix.chip }} merge_bin -o $B/n8-walkitalki-${{ matrix.env }}.bin \
+            ${{ matrix.boot }} $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOT_APP0 0x10000 $B/firmware.bin
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.env }}

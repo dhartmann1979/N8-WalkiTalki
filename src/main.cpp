@@ -59,6 +59,10 @@ static void save_account(const n8_account_t *a) {
 /* ---------------------------------------------------------------- Rückmeldungen der Oberfläche */
 
 static void on_ptt(bool pressed) {
+    if (pressed && !board_audio_has_mic() && !demo) {
+        n8_ui_toast("Kein Mikrofon – siehe Anleitung", true);
+        return;
+    }
     if (demo) {
         demo_ptt(&model, pressed, millis());
         n8_ui_update(&model);
@@ -220,6 +224,15 @@ void loop() {
             if (!n) n8_ui_toast("Kein WLAN gefunden", true);
         }
     }
+
+    /* PTT-Taste am Gerät (Drehknopf, BOOT- oder Seitentaste) */
+    static bool hw_ptt;
+    bool p = board_ptt_pressed();
+    if (p != hw_ptt) {
+        hw_ptt = p;
+        on_ptt(p);
+    }
+    board_status_led(model.tx ? 2 : (model.rx ? 1 : 0));
 
     board_loop();
     uint32_t wait = lv_timer_handler();

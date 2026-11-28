@@ -44,3 +44,14 @@ int board_audio_record(int16_t *pcm, int max);
 /* Lautstärke 0..100 und Mikrofonverstärkung 0..100 */
 void board_audio_volume(uint8_t percent);
 void board_audio_mic_gain(uint8_t percent);
+/* Hat das Gerät ein Mikrofon? */
+bool board_audio_has_mic(void);
+
+/* ---- Tasten und Anzeigen am Gerät ---- */
+
+/* Zustand einer Hardware-Taste, die direkt PTT auslöst (z. B. Drehknopf am T-Embed, BOOT-Taste am CYD).
+ * Wird in loop() abgefragt; false, wenn es keine gibt. */
+bool board_ptt_pressed(void);
+
+/* Status-LED(s): 0 = aus, 1 = Empfang, 2 = Senden */
+void board_status_led(int state);
