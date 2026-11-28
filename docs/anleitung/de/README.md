@@ -28,6 +28,7 @@
 2. Gerät per USB anschließen.
 3. Im Browser (Chrome/Edge) den [ESP Web Flasher](https://espressif.github.io/esptool-js/) öffnen,
    *Connect*, die Datei `n8-walkitalki-….bin` an Adresse **0x0** eintragen, *Program*.
+   **Achtung:** Der Flasher schlägt **0x1000** vor – das unbedingt auf **0x0** ändern, sonst bleibt das Display schwarz.
    Das gilt für alle Geräte – das Image enthält Bootloader, Partitionen und Programm.
 
 ### Selbst bauen

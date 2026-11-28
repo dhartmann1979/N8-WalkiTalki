@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.1 – in Arbeit
+
+- Startmeldungen über USB (115200 Baud), damit sich Startprobleme finden lassen.
+- Anleitung und Handbuch: deutlicher Hinweis, dass im ESP Web Flasher **0x0** statt der vorgeschlagenen 0x1000 eingetragen werden muss.
+
 ## 0.4.0 – Schritt 4: Handbuch
 
 - Handbuch (`docs/handbuch/de/Handbuch.md`) mit 13 Kapiteln: Geräte, Aufspielen, Einrichtung, Bedienung, Einstellungen, Fehlersuche, Technik, Begriffe.

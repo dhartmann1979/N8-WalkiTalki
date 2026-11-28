@@ -99,7 +99,9 @@ das passende Image laden, z. B. `n8-walkitalki-tdeck.bin`.
 1. Gerät per USB anschließen.
 2. In Chrome oder Edge den [ESP Web Flasher](https://espressif.github.io/esptool-js/) öffnen.
 3. **Connect** klicken und den seriellen Anschluss des Geräts wählen.
-4. Bei *Flash Address* **0x0** eintragen und die Datei `n8-walkitalki-….bin` wählen.
+4. Die Datei `n8-walkitalki-….bin` wählen und bei *Flash Address* **0x0** eintragen.
+   **Achtung:** Der Flasher schlägt von sich aus **0x1000** vor – das muss auf **0x0** geändert werden.
+   In der Ausgabe muss dann `Writing at 0x0...` stehen. Steht dort `Writing at 0x1000...`, startet das Gerät nicht.
 5. **Program** klicken und warten, bis *Leaving…* erscheint.
 6. Reset drücken oder das Gerät kurz vom Strom nehmen.
 
@@ -427,6 +429,7 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 
 | Problem | Lösung |
 |---|---|
+| Nach dem Flashen bleibt das Display schwarz | Image an der falschen Adresse: Der Flasher schlägt 0x1000 vor, richtig ist **0x0** (3.2) |
 | PC findet das Gerät nicht | Download-Modus (3.3), anderes USB-Kabel (manche laden nur), Treiber beim CYD |
 | Display bleibt dunkel | Ein/Aus-Knopf oben rechts antippen; Helligkeit prüfen |
 | *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; nur 2,4-GHz-WLAN geht |
