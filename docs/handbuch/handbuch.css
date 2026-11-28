@@ -2,7 +2,7 @@
 @page {
   size: A4;
   margin: 18mm 16mm 20mm 16mm;
-  @bottom-center { content: "N8-WalkiTalki – Handbuch · Seite " counter(page); font: 8pt "DejaVu Sans", sans-serif; color: #667; }
+  @bottom-center { content: "N8-WalkiTalki · Seite " counter(page); font: 8pt "DejaVu Sans", sans-serif; color: #667; }
 }
 @page :first { @bottom-center { content: none; } }
 html { font: 10pt/1.45 "DejaVu Sans", "Helvetica", sans-serif; color: #1b2230; }

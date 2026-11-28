@@ -17,7 +17,8 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 
 > **Stand: alle 4 Schritte fertig.** Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5":
 > WLAN, FRN-Anmeldung, Sprache und Chat. Alles Wichtige steht im [Handbuch](docs/handbuch/de/Handbuch.md)
-> (als PDF bei jedem Build unter *Actions → Build → Artifacts → handbuch*).
+> – auch als [PDF](docs/pdf/N8-WalkiTalki-Handbuch.pdf). Fertige Images und PDFs gibt es unter
+> [Releases](https://github.com/dhartmann1979/N8-WalkiTalki/releases).
 
 ## Was es kann
 
@@ -57,7 +58,8 @@ pio run -e tdeck-plus            # bauen
 pio run -e tdeck-plus -t upload  # flashen (T-Deck per USB-C)
 ```
 
-Fertige Images baut GitHub bei jedem Push mit (Reiter *Actions* → *Build* → *Artifacts*).
+Fertige Images gibt es unter [Releases](https://github.com/dhartmann1979/N8-WalkiTalki/releases);
+die neuesten Zwischenstände baut GitHub bei jedem Push (Reiter *Actions* → *Build* → *Artifacts*).
 `n8-walkitalki-<gerät>.bin` wird ab Adresse `0x0` geflasht, z. B. mit dem
 [ESP Web Flasher](https://espressif.github.io/esptool-js/).
 

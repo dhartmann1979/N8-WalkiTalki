@@ -2,6 +2,8 @@ name: Build
 
 on:
   push:
+    branches: ["**"]
+    tags: ["v*"]
   pull_request:
   workflow_dispatch:
 
@@ -72,8 +74,52 @@ jobs:
       - name: Pakete
         run: sudo apt-get update && sudo apt-get install -y pandoc weasyprint fonts-dejavu-core
       - name: PDF bauen
-        run: sed -i 's/python3 -m weasyprint/weasyprint/' tools/make_handbuch.sh && sh tools/make_handbuch.sh
+        run: sh tools/make_handbuch.sh build/pdf
       - uses: actions/upload-artifact@v4
         with:
           name: handbuch
-          path: build/N8-WalkiTalki-Handbuch.pdf
+          path: build/pdf/*.pdf
+
+  # Bei einem Versions-Tag (z. B. v0.4.0): Release mit allen Images und PDFs
+  release:
+    name: Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [firmware, simulator, handbuch]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dl
+      - name: Dateien sammeln
+        run: |
+          mkdir -p out
+          cp dl/firmware-*/n8-walkitalki-*.bin out/
+          cp dl/handbuch/*.pdf out/
+          (cd dl/screenshots && zip -q ../../out/N8-WalkiTalki-Bilder.zip *.png)
+          ls -la out
+      - name: Text aus dem CHANGELOG
+        run: |
+          V=${GITHUB_REF_NAME#v}
+          awk -v v="$V" '/^## /{p = index($0, "## " v) == 1; next} p' CHANGELOG.md > notes.md
+          cat >> notes.md <<'TXT'
+
+          ### Dateien
+
+          | Datei | Inhalt |
+          |---|---|
+          | `n8-walkitalki-<gerät>.bin` | Firmware zum Aufspielen an Adresse **0x0** (z. B. mit dem [ESP Web Flasher](https://espressif.github.io/esptool-js/)) |
+          | `N8-WalkiTalki-Handbuch.pdf` | Handbuch |
+          | `N8-WalkiTalki-Anleitung.pdf` | Kurzanleitung |
+          | `N8-WalkiTalki-Bilder.zip` | Bildschirmfotos aller Geräte und Designs |
+
+          Noch nicht auf echter Hardware geprüft – Rückmeldungen bitte als Issue.
+          TXT
+          cat notes.md
+      - name: Release erstellen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" out/* --title "N8-WalkiTalki $GITHUB_REF_NAME" --notes-file notes.md

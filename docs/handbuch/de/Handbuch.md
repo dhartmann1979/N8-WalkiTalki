@@ -12,8 +12,8 @@ version: "0.4.0"
 Version 0.4.0 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
-findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch bei jedem
-Build auf GitHub unter *Actions → Build → Artifacts → handbuch*.
+findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
+[`docs/pdf`](../../pdf/N8-WalkiTalki-Handbuch.pdf) und bei jedem [Release](https://github.com/dhartmann1979/N8-WalkiTalki/releases).
 
 **Inhalt**
 
@@ -88,12 +88,11 @@ Was bei den einzelnen Geräten anders ist, steht in [Kapitel 10](#10-die-geräte
 
 ### 3.1 Image herunterladen
 
-1. Auf GitHub im Projekt den Reiter **Actions** öffnen.
-2. Den obersten grünen Lauf **Build** anklicken.
-3. Unten bei **Artifacts** das passende Paket laden, z. B. `firmware-tdeck`, und entpacken.
-   Darin liegt `n8-walkitalki-tdeck.bin` – das ist das Image zum Aufspielen.
+Auf GitHub unter [**Releases**](https://github.com/dhartmann1979/N8-WalkiTalki/releases) beim neuesten Release
+das passende Image laden, z. B. `n8-walkitalki-tdeck.bin`.
 
-> Für GitHub-Artifacts muss man bei GitHub angemeldet sein.
+> Den neuesten Zwischenstand gibt es unter **Actions → Build → Artifacts** (Paket entpacken; dafür muss man
+> bei GitHub angemeldet sein).
 
 ### 3.2 Aufspielen im Browser
 

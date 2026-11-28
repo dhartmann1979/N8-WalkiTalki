@@ -3,7 +3,8 @@
 ## 0.4.0 – Schritt 4: Handbuch
 
 - Handbuch (`docs/handbuch/de/Handbuch.md`) mit 13 Kapiteln: Geräte, Aufspielen, Einrichtung, Bedienung, Einstellungen, Fehlersuche, Technik, Begriffe.
-- GitHub baut das Handbuch bei jedem Push als PDF (`tools/make_handbuch.sh`).
+- Handbuch und Anleitung als PDF in `docs/pdf`; GitHub baut sie bei jedem Push neu (`tools/make_handbuch.sh`).
+- Releases: Ein Versions-Tag (z. B. `v0.4.0`) erzeugt auf GitHub automatisch ein Release mit allen sieben Images, den PDFs und den Bildern.
 - Neu in den Einstellungen: **Ton** mit Lautstärke und Mikrofon-Verstärkung (werden gespeichert).
 - T-Embed: Bildschirmtastatur mit dem Drehknopf – damit lassen sich WLAN und FRN-Konto auch ohne Touch eintragen.
 - Neue Bilder: QRT, Farbprofil Daylight, Ton-Einstellungen, Tastatur am T-Embed.

@@ -1,6 +1,7 @@
 # Anleitung
 
-> Kurzfassung. Alles ausführlich steht im [Handbuch](../../handbuch/de/Handbuch.md).
+> Kurzfassung. Alles ausführlich steht im [Handbuch](../../handbuch/de/Handbuch.md). Beides gibt es auch als
+> PDF im Ordner [`docs/pdf`](../../pdf/).
 
 > Stand **Schritt 3**: Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5". Alle Geräte
 > verbinden sich per WLAN mit dem FRN-Server und übertragen Sprache und Chat. Solange kein FRN-Konto eingetragen
@@ -22,8 +23,8 @@
 
 ### Fertiges Image
 
-1. Auf GitHub den Reiter **Actions** öffnen, den neuesten Lauf **Build** wählen und unten bei *Artifacts*
-   das passende `firmware-…` laden und entpacken.
+1. Auf GitHub unter [**Releases**](https://github.com/dhartmann1979/N8-WalkiTalki/releases) das passende
+   `n8-walkitalki-….bin` laden (den neuesten Zwischenstand gibt es unter *Actions → Build → Artifacts*).
 2. Gerät per USB anschließen.
 3. Im Browser (Chrome/Edge) den [ESP Web Flasher](https://espressif.github.io/esptool-js/) öffnen,
    *Connect*, die Datei `n8-walkitalki-….bin` an Adresse **0x0** eintragen, *Program*.

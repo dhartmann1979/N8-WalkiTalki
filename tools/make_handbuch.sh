@@ -1,13 +1,21 @@
 #!/bin/sh
-# Handbuch als PDF bauen: docs/handbuch/de/Handbuch.md → build/N8-WalkiTalki-Handbuch.pdf
-# Braucht pandoc und WeasyPrint (pip install weasyprint).
+# Handbuch und Anleitung als PDF bauen:
+#   docs/handbuch/de/Handbuch.md  → docs/pdf/N8-WalkiTalki-Handbuch.pdf
+#   docs/anleitung/de/README.md   → docs/pdf/N8-WalkiTalki-Anleitung.pdf
+# Braucht pandoc und WeasyPrint. Aufruf: tools/make_handbuch.sh [Zielordner]
 set -e
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-OUT=${1:-$ROOT/build/N8-WalkiTalki-Handbuch.pdf}
-mkdir -p "$(dirname "$OUT")"
-cd "$ROOT/docs/handbuch/de"
-pandoc Handbuch.md --from gfm+yaml_metadata_block --to html5 --standalone \
-  --metadata title="N8-WalkiTalki – Handbuch" --css ../handbuch.css -o "$ROOT/build/handbuch.html"
-# Bilder relativ zur Markdown-Datei auflösen
-python3 -m weasyprint --base-url "$ROOT/docs/handbuch/de/" "$ROOT/build/handbuch.html" "$OUT"
-echo "Handbuch: $OUT"
+OUT=${1:-$ROOT/docs/pdf}
+mkdir -p "$OUT" "$ROOT/build"
+if command -v weasyprint >/dev/null 2>&1; then WP=weasyprint; else WP="python3 -m weasyprint"; fi
+
+pdf() {  # Quelle (relativ zu ROOT), Titel, Zieldatei
+    dir=$(dirname "$ROOT/$1")
+    (cd "$dir" && pandoc "$(basename "$1")" --from gfm+yaml_metadata_block --to html5 --standalone \
+        --metadata title="$2" --css "$ROOT/docs/handbuch/handbuch.css" -o "$ROOT/build/doc.html")
+    $WP --base-url "$dir/" "$ROOT/build/doc.html" "$OUT/$3"
+    echo "$OUT/$3"
+}
+
+pdf docs/handbuch/de/Handbuch.md "N8-WalkiTalki – Handbuch" N8-WalkiTalki-Handbuch.pdf
+pdf docs/anleitung/de/README.md "N8-WalkiTalki – Anleitung" N8-WalkiTalki-Anleitung.pdf
