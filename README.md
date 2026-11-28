@@ -14,16 +14,18 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 
 <p align="center"><img src="docs/screenshots/geraete.png" alt="Funk-Ansicht auf T-Deck, CYD 2,8&quot;, T-Embed, CYD 3,5&quot; und T-Deck Pro"></p>
 
-> **Stand: Schritt 1 von 4.** Die Oberfläche ist fertig und läuft mit **Demo-Daten**. Die Verbindung zum
-> FRN-Server und der Ton kommen in Schritt 2. Siehe [Plan](docs/plan.md).
+> **Stand: Schritt 2 von 4.** Das T-Deck / T-Deck Plus verbindet sich per WLAN mit dem FRN-Server und
+> überträgt Sprache und Chat. Weitere Geräte folgen in Schritt 3. Siehe [Plan](docs/plan.md).
 
-## Was es kann (Schritt 1)
+## Was es kann
 
 | | |
 |---|---|
 | 📻 **Funk-Ansicht wie im N8-Client** | LED-Leiste (RX blau, TX magenta, NET, BT), Uhr, Raum, Stationszahl, Akku, Display mit Sprecher, Laufzeit und Pegel als LED-Kette |
 | 🎙️ **PTT** | Große PTT-Taste auf dem Touchscreen; am T-Deck zusätzlich **Trackball drücken und halten**. Betriebsart **QRV / QRL (nur hören) / QRT (stumm)** am Chip über der Taste |
 | 📐 **Passt sich dem Display an** | Hochkant (240×320, 320×480), quer (320×240, 480×320) und sehr flach (320×170). Schriften und Abstände wachsen mit dem Display |
+| 📡 **FRN** | WLAN-Einrichtung mit Netzsuche, FRN-Konto, Anmeldung, Räume wechseln, Stationen, Chat, Sprache mit GSM 06.10 – wie im N8-Client. Uhrzeit per NTP |
+| 🔊 **Ton** | T-Deck: Lautsprecher und eingebautes Mikrofon, echter Pegel im Display |
 | 💬 **Chat nur mit Tastatur** | Der Chat erscheint, wenn eine Tastatur gefunden wird (T-Deck) – oder wenn er in den Einstellungen eingeschaltet ist. Steckt man die Tastatur ab, verschwindet er wieder |
 | 👥 **Stationen** | Liste mit Rufzeichen, Name, Ort; wer spricht, ist markiert |
 | 🎨 **Farbprofile und Designs** | Die 7 Farbprofile der N8-Portale und die 7 Funkgerät-Designs des N8-Client (N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz) |
@@ -35,8 +37,8 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 
 | Gerät | Display | Stand |
 |---|---|---|
-| LilyGO **T-Deck Plus** | 320×240, Touch, Tastatur, Trackball | Schritt 1 (Oberfläche) |
-| LilyGO **T-Deck** | 320×240, Touch, Tastatur, Trackball | Schritt 1 (Oberfläche) |
+| LilyGO **T-Deck Plus** | 320×240, Touch, Tastatur, Trackball | Schritt 2 (FRN und Ton) |
+| LilyGO **T-Deck** | 320×240, Touch, Tastatur, Trackball | Schritt 2 (FRN und Ton) |
 | LilyGO **T-Deck Pro** | E-Paper 240×320 | Schritt 3 (Layout im Simulator fertig) |
 | **CYD** (Cheap Yellow Display) 2,8" / 3,5" | 240×320 / 320×480 | Schritt 3 (Layout im Simulator fertig) |
 | LilyGO **T-Embed** | 320×170, Drehknopf | Schritt 3 (Layout im Simulator fertig) |
@@ -59,6 +61,7 @@ Fertige Images baut GitHub bei jedem Push mit (Reiter *Actions* → *Build* → 
 ```bash
 cmake -S sim -B build/sim && cmake --build build/sim -j
 build/sim/n8sim docs/screenshots
+build/sim/n8test test/fixtures   # Tests
 ```
 
 Mehr dazu in der [Anleitung](docs/anleitung/de/README.md).
@@ -71,7 +74,13 @@ src/
   board/              Geräte-Schicht: je Gerät eine Datei (Display, Touch, Tastatur, Tasten, Akku)
   ui/                 Oberfläche (LVGL): Farbprofile, Designs, Layout, Seiten
   ui/fonts/           Schriften (IBM Plex Sans, JetBrains Mono, DSEG7, Font Awesome) – erzeugt
-  app/demo.c          Demo-Daten bis zur FRN-Verbindung
+  app/app.c           Bindeglied zwischen FRN, Ton und Oberfläche
+  app/demo.c          Demo-Daten, solange kein FRN-Konto eingetragen ist
+  frn/                FRN-Protokoll und GSM-Codec (ohne Plattform-Code)
+  net_esp32.cpp       WLAN, Uhrzeit, TCP-Verbindung
+  board/tdeck_audio.cpp  Lautsprecher und Mikrofon am T-Deck
+lib/gsm/              libgsm 1.0.16
+test/                 Tests für GSM und FRN
 sim/                  PC-Simulator für Bildschirmfotos
 include/lv_conf.h     LVGL-Einstellungen
 tools/                Skripte für Schriften und Bilder

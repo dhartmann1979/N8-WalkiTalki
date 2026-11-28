@@ -1,5 +1,17 @@
 # Änderungen
 
+## 0.2.0 – Schritt 2: FRN-Verbindung und Sprache
+
+- WLAN einrichten mit Netzsuche; Uhrzeit per NTP (MEZ/MESZ).
+- FRN-Konto in den Einstellungen; Anmeldung, Räume, Stationen, Chat und Sprache wie im N8-Client.
+- Raum wechseln über die Raum-Zeile der Funk-Seite.
+- Wiederverbinden mit wachsender Wartezeit (3 s bis 1 min), Wechsel auf den Ersatz-Server; bei falschen Zugangsdaten kein Dauerversuch.
+- GSM 06.10 (libgsm 1.0.16, WAV49-Paketformat von FRN), geprüft gegen die Referenzdaten des N8-Client.
+- T-Deck: Lautsprecher (MAX98357) und Mikrofon (ES7210), 8 kHz, 0,3 s Vorlauf beim Empfang; echter Pegel beim Senden und Empfangen.
+- Bildschirmtastatur auf Touch-Geräten ohne Tastatur.
+- Tests für GSM und FRN-Protokoll (`n8test`).
+- Ohne FRN-Konto laufen weiter die Demo-Daten.
+
 ## 0.1.0 – Schritt 1: Oberfläche
 
 - PlatformIO-Projekt mit LVGL 9.2 für LilyGO T-Deck und T-Deck Plus.

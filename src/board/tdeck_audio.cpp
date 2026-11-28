@@ -1,6 +1,6 @@
 // Ton am LilyGO T-Deck / T-Deck Plus:
 //   Lautsprecher: MAX98357A an I2S0 (BCK 7, WS 5, DOUT 6)
-//   Mikrofon:     ES7210 (I2C 0x40) an I2S1 (MCLK 48, SCK 47, LRCK 21, DIN 14)
+//   Mikrofon:     ES7210 (I2C 0x40) an I2S1 (MCLK 48, SCK 47, LRCK 21, DIN 14), MCLK 2,048 MHz
 // Beide laufen mit 8 kHz – der Rate von FRN –, damit nichts umgerechnet werden muss.
 // Die ES7210-Einstellungen folgen dem Espressif-Treiber (esp-adf, es7210.c).
 #if defined(BOARD_TDECK)
@@ -86,10 +86,12 @@ static bool es7210_init(void) {
     es_w(0x40, 0xC3);  /* Analog: VMID */
     es_w(0x41, 0x70);  /* Mikrofon-Vorspannung 1/2 */
     es_w(0x42, 0x70);  /* Mikrofon-Vorspannung 3/4 */
-    /* Takt: MCLK 4,096 MHz → 8 kHz (Tabelle aus es7210.c: adc_div 1, dll 1, doubler 0, osr 0x20, lrck 0x200) */
+    /* Takt: MCLK 2,048 MHz (256 × 8 kHz, mehr kann der I2S-Treiber bei 8 kHz nicht) wird im ES7210
+     * verdoppelt; danach wie in es7210.c für 4,096 MHz → 8 kHz: adc_div 1, dll 1, osr 0x20.
+     * LRCK-Teiler 0x100 bezieht sich auf die äußere MCLK: 2,048 MHz / 256 = 8 kHz. */
     es_w(0x07, 0x20);
-    es_w(0x02, 0x01 | (1 << 7));
-    es_w(0x04, 0x02);
+    es_w(0x02, 0x01 | (1 << 6) | (1 << 7));
+    es_w(0x04, 0x01);
     es_w(0x05, 0x00);
     /* Format: I2S, 16 Bit */
     es_w(0x11, 0x60);
@@ -187,7 +189,7 @@ bool board_audio_init(void) {
     mc.dma_buf_count = 6;
     mc.dma_buf_len = CHUNK;
     mc.use_apll = false;
-    mc.mclk_multiple = I2S_MCLK_MULTIPLE_512;  /* 8 kHz × 512 = 4,096 MHz */
+    mc.mclk_multiple = I2S_MCLK_MULTIPLE_256;  /* 8 kHz × 256 = 2,048 MHz */
     if (i2s_driver_install(I2S_NUM_1, &mc, 0, NULL) == ESP_OK) {
         i2s_pin_config_t mp = {};
         mp.mck_io_num = PIN_MIC_MCLK;
