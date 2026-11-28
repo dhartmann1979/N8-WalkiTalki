@@ -60,6 +60,16 @@ LV_IMAGE_DECLARE(n8_logo_36);
 #define N8_ICON_XMARK       "\xEF\x80\x8D"
 #define N8_ICON_BACK        "\xEF\x81\xA0"
 #define N8_ICON_BT          "\xEF\x8A\x94"
+#define N8_ICON_USER        "\xEF\x80\x87"
+#define N8_ICON_CHIP        "\xEF\x8B\x9B"
+#define N8_ICON_INFO        "\xEF\x81\x9A"
+#define N8_ICON_SDCARD      "\xEF\x9F\x82"
+#define N8_ICON_ROTATE      "\xEF\x80\xA1"
+#define N8_ICON_SEARCH      "\xEF\x80\x82"
+#define N8_ICON_CHEV_RIGHT  "\xEF\x81\x94"
+#define N8_ICON_CHEV_DOWN   "\xEF\x81\xB8"
+#define N8_ICON_CHEV_UP     "\xEF\x81\xB7"
+#define N8_ICON_SLIDERS     "\xEF\x87\x9E"
 
 #ifdef __cplusplus
 }

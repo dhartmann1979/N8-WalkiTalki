@@ -53,6 +53,17 @@ int board_audio_record(int16_t *pcm, int max);
 /* Lautstärke 0..100 und Mikrofonverstärkung 0..100 */
 void board_audio_volume(uint8_t percent);
 void board_audio_mic_gain(uint8_t percent);
+/* Aufteilung der Mikrofon-Verstärkung für p % (analog im Chip, digital), ohne sie zu setzen */
+void board_audio_mic_gain_split(uint8_t percent, int *analog_db, float *digital_db);
+/* Güte der Bits vom Mikrofon-Wandler: mittlere Bitwechsel in den unteren 8 Bit × 100 (Rauschen ≈ 340,
+ * gestörte Datenleitung deutlich darunter); -1 = noch zu wenig Signal. reset beginnt neu zu zählen. */
+int board_audio_mic_quality(void);
+void board_audio_mic_quality_reset(void);
+/* Takt zum Mikrofon-Wandler umgedreht (andere Flanke)? set 0/1 stellt um, -1 fragt nur.
+ * Rückgabe: aktueller Stand, -1 = Gerät kann das nicht */
+int board_audio_mic_clock(int set);
+/* Kurzbeschreibung des Mikrofons für die Hardware-Infos (Chip, Rate, Kanal) */
+void board_audio_mic_info(char *buf, int n);
 /* Anzahl der Samples, die am Wandler übersteuert waren (seit dem Start) */
 uint32_t board_audio_mic_clips(void);
 /* Rohaufnahme vom Mikrofon-Wandler (Stereo, 16 Bit) in buf mitschreiben; stop gibt die Anzahl Frames

@@ -52,7 +52,7 @@ static int save_png(const char *path) {
 
 typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
 
-typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET } extra_t;
+typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET, EX_CAT_AUDIO, EX_CAT_HW, EX_CAT_UPDATE } extra_t;
 
 typedef struct {
     const char *file, *device;
@@ -64,6 +64,35 @@ typedef struct {
     n8_mode_t mode;
     extra_t extra;
 } shot_t;
+
+/* Regler „Mikrofon“ wie am T-Deck: halbe Prozent in dB, davon bis 30 dB in 3-dB-Stufen im ES7210 */
+static void mic_text(uint8_t p, char *v, int vn, char *d, int dn) {
+    int want = p / 2, a = want / 3 * 3;
+    if (a > 30) a = 30;
+    snprintf(v, vn, "+%d dB", want);
+    snprintf(d, dn, "%d dB im Mikrofon-Chip + %d dB digital. Normale Sprache: um +12 dB; kratzt es, "
+                    "zurücknehmen.", a, want - a);
+}
+
+#define HW_DEMO                                                                                        \
+    "#Gerät\nModell\tLilyGO T-Deck Plus\nDisplay\t320×240, Touch\nTastatur\tja (I2C 0x55)\n"            \
+    "PTT-Taste\tTrackball-Klick\n#Prozessor & Speicher\nChip\tESP32-S3 Rev. 0.2, 2 Kerne, 240 MHz\n"       \
+    "Flash\t16 MB\nPSRAM\t8 MB, frei 7,6 MB\nArbeitsspeicher\tfrei 142 kB (kleinster 98 kB)\n"             \
+    "Laufzeit\t2 h 14 min\n#Mikrofon\nWandler\tES7210 · 16 kHz → 8 kHz\nKanal\tlinks · Takt normal\n"     \
+    "Verstärkung\t+30 dB (30 dB Chip + 0 dB digital)\nBit-Güte\t3,41 (sauber)\n#Akku & Netz\n"           \
+    "Akku\t78 % · 3,98 V\nWLAN\tFunkbude · −58 dBm · Kanal 6\nIP-Adresse\t192.168.1.42\n"                \
+    "MAC\t34:85:18:A1:B2:C3\nSD-Karte\tSDHC 14,8 GB"
+
+/* Objekt o oben in seiner scrollbaren Seite zeigen (Abstand off) */
+static void scroll_top(lv_obj_t *o, int off) {
+    lv_obj_t *p = lv_obj_get_parent(o);
+    while (p && !lv_obj_has_flag(p, LV_OBJ_FLAG_SCROLLABLE)) p = lv_obj_get_parent(p);
+    if (!p) return;
+    lv_area_t a, b;
+    lv_obj_get_coords(o, &a);
+    lv_obj_get_coords(p, &b);
+    lv_obj_scroll_to_y(p, a.y1 - b.y1 + lv_obj_get_scroll_y(p) - off, LV_ANIM_OFF);
+}
 
 static int seen;
 static lv_obj_t *find_type_r(lv_obj_t *o, const lv_obj_class_t *cls, int skip);
@@ -109,9 +138,10 @@ static void render(const shot_t *s, const char *dir) {
         .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
         .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
         .skin = s->skin, .brightness = 80, .volume = 80, .mic_gain = 60, .device_name = s->device,
-        .version = "v0.4.8", .auto_update = true,
+        .version = "v0.4.9", .auto_update = true,
     };
-    n8_ui_init(&cfg, NULL);
+    n8_ui_callbacks_t cb = {.mic_gain_text = mic_text};
+    n8_ui_init(&cfg, &cb);
     n8_account_t acc = {.wifi_ssid = "Funkbude", .wifi_pass = "geheim123", .server = "frn.die-n8schicht.de",
                         .port = 10024, .email = "do1adn@example.org", .password = "geheim",
                         .callsign = "DO1ADN", .name = "Daniel", .city = "Minden - JO42", .country = "Germany",
@@ -121,13 +151,21 @@ static void render(const shot_t *s, const char *dir) {
     n8_ui_set_rooms(rooms, 4);
     n8_ui_set_net_info("WLAN Funkbude verbunden (192.168.1.42) · FRN online, Server 4.15.0 · Zugang OK");
     n8_ui_set_sd_info("SDHC-Karte · 14,8 GB, davon 0,3 GB belegt\nDatenbank: 214 Durchgänge (heute 12), 37 Stationen\nLetzte Sicherung: 28.11. 19:05");
-    /* Einstellungen: Tests und Bilder, die durch die ganze Seite blättern, nehmen „Alles anzeigen“ */
-    if (!strcmp(s->file, "wischtest") || s->extra == EX_SCROLL_WLAN || s->extra == EX_SCROLL_FRN ||
-        s->extra == EX_SCROLL_TON || s->extra == EX_KEYBOARD || s->extra == EX_ENC_KEYBOARD)
-        n8_ui_settings_category(7);
-    if (s->extra == EX_PTT_SETTINGS) n8_ui_settings_category(3);
-    if (s->extra == EX_CAT_SD) n8_ui_settings_category(5);
-    if (s->extra == EX_CAT_NET) n8_ui_settings_category(1);
+    n8_ui_set_hw_info(HW_DEMO);
+    /* Einstellungen: der Wisch-Test nimmt alle Seiten untereinander, die Bilder die passende Seite */
+    int cat = N8_SET_HOME;
+    switch (s->extra) {
+        case EX_SCROLL_WLAN: case EX_ENC_KEYBOARD: case EX_CAT_NET: cat = N8_SET_NET; break;
+        case EX_SCROLL_FRN: case EX_KEYBOARD: cat = N8_SET_ACCOUNT; break;
+        case EX_SCROLL_TON: case EX_CAT_AUDIO: cat = N8_SET_AUDIO; break;
+        case EX_PTT_SETTINGS: cat = N8_SET_PTT; break;
+        case EX_CAT_SD: cat = N8_SET_DATA; break;
+        case EX_CAT_HW: cat = N8_SET_HARDWARE; break;
+        case EX_CAT_UPDATE: cat = N8_SET_UPDATE; break;
+        default: break;
+    }
+    if (!strcmp(s->file, "wischtest")) cat = N8_SET_ALL;
+    n8_ui_settings_category(cat);
 
     n8_model_t m;
     demo_init(&m);
@@ -165,21 +203,15 @@ static void render(const shot_t *s, const char *dir) {
     n8_ui_show_page(s->page);
     lv_obj_t *scr = lv_screen_active();
     lv_obj_t *settings = scr;  /* die anderen Seiten sind versteckt und werden übersprungen */
-    if (s->extra == EX_SCROLL_WLAN || s->extra == EX_SCROLL_FRN) {
+    if (s->extra == EX_SCROLL_WLAN) {
         lv_obj_update_layout(scr);
-        /* zur Überschrift WLAN bzw. FRN-Konto blättern */
-        lv_obj_t *ta = find_type(settings, &lv_textarea_class, s->extra == EX_SCROLL_WLAN ? 0 : 3);
-        if (ta) {
-            lv_obj_t *page = lv_obj_get_parent(lv_obj_get_parent(ta));
-            lv_obj_scroll_to_y(page, lv_obj_get_y(lv_obj_get_parent(ta)) - 40, LV_ANIM_OFF);
-        }
+        /* zum Abschnitt WLAN blättern */
+        lv_obj_t *ta = find_type(settings, &lv_textarea_class, 0);
+        if (ta) scroll_top(ta, 70);
     } else if (s->extra == EX_SCROLL_TON) {
         lv_obj_update_layout(scr);
-        lv_obj_t *sl = find_type(settings, &lv_slider_class, 0);  /* Helligkeit, danach kommt TON */
-        if (sl) {
-            lv_obj_t *row = lv_obj_get_parent(sl);
-            lv_obj_scroll_to_y(lv_obj_get_parent(row), lv_obj_get_y(row) - 10, LV_ANIM_OFF);
-        }
+        lv_obj_t *sl = find_type(settings, &lv_slider_class, 0);  /* Lautstärke, danach Mikrofon */
+        if (sl) scroll_top(sl, 70);
     } else if (s->extra == EX_ROOMS) {
         n8_ui_open_rooms();
     } else if (s->extra == EX_DTMF) {
@@ -339,6 +371,11 @@ int main(int argc, char **argv) {
         {"tdeck-sd", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_SD},
         {"tdeck-netz", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_NET},
         {"cyd-sd", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_SD},
+        {"tdeck-audio", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_AUDIO},
+        {"tdeck-hardware", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_HW},
+        {"tdeck-update", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_UPDATE},
+        {"cyd-einstellungen", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
+        {"cyd-hardware", "CYD 3,5\"", 320, 480, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_HW},
         {"tdeck-ptt-taste", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV, EX_PTT_KEY},
         {"tdeck-ptt-einstellung", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_PTT_SETTINGS},
         {"cyd-ptt-taste", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_TX, N8_MODE_QRV, EX_PTT_KEY},

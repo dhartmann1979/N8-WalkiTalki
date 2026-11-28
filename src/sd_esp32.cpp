@@ -31,7 +31,7 @@ static const struct {
     {"pass", K_STR},   {"call", K_STR},   {"name", K_STR},    {"city", K_STR},    {"country", K_STR},
     {"band", K_STR},   {"room", K_STR},   {"mode", K_U8},     {"preset", K_U8},   {"skin", K_U8},
     {"chat", K_U8},    {"bright", K_U8},  {"vol", K_U8},      {"micgain", K_U8},  {"autoupd", K_BOOL},
-    {"pttk_t", K_U8},  {"pttk_v", K_U32},  {"pttmode", K_BOOL},
+    {"pttk_t", K_U8},  {"pttk_v", K_U32},  {"pttmode", K_BOOL}, {"micclk", K_U8},
 };
 
 /* Zeilenumbrüche und \ im Wert maskieren */

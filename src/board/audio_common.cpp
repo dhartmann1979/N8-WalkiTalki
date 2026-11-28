@@ -203,6 +203,22 @@ void board_audio_volume(uint8_t p) { volume = p > 100 ? 100 : p; }
  * 30 dB analog im Chip, der Rest digital. Vorher stand der Chip fest auf 37,5 dB; normale Sprache
  * übersteuerte damit schon den Wandler und klang kratzig, auch wenn sie danach leise war.
  * Ohne Verstärker im Chip (INMP441, PDM): 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB digital. */
+void board_audio_mic_gain_split(uint8_t p, int *analog_db, float *digital_db) {
+    if (p > 100) p = 100;
+    int a = 0;
+    float d;
+    if (hw && hw->mic_analog_db) {
+        int want = p / 2;
+        int st = hw->mic_analog_step_db > 0 ? hw->mic_analog_step_db : 1;
+        a = want / st * st;
+        if (a > hw->mic_analog_max_db) a = hw->mic_analog_max_db;
+        d = (float)(want - a);
+    } else {
+        d = p * 0.3f - 3.0f;
+    }
+    if (analog_db) *analog_db = a;
+    if (digital_db) *digital_db = d;
+}
 void board_audio_mic_gain(uint8_t p) {
     mic_gain = p > 100 ? 100 : p;
     if (hw && hw->mic_analog_db) {

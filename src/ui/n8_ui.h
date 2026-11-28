@@ -62,7 +62,26 @@ typedef struct {
     void (*ptt_clear)(void);     /* Einstellungen → PTT-Taste → Löschen */
     void (*frn_connect)(bool on);  /* FRN-Verbindung von Hand aufbauen / trennen */
     void (*sd_action)(n8_sd_action_t a);  /* Einstellungen → SD-Karte */
+    /* Anzeige am Regler „Mikrofon“ für p %: Wert (z. B. „+30 dB“) und Aufteilung (analog/digital).
+     * NULL = nur Prozent */
+    void (*mic_gain_text)(uint8_t p, char *value, int vn, char *detail, int dn);
 } n8_ui_callbacks_t;
+
+/* Seiten der Einstellungen (wie im N8-Client auf dem Smartphone) */
+enum {
+    N8_SET_HOME = -1,  /* Übersicht */
+    N8_SET_ACCOUNT,    /* Konto & Server */
+    N8_SET_NET,        /* Netz & WLAN */
+    N8_SET_AUDIO,      /* Audio */
+    N8_SET_PTT,        /* PTT & Tasten */
+    N8_SET_LOOK,       /* Darstellung */
+    N8_SET_UPDATE,     /* Update & Version */
+    N8_SET_DATA,       /* Daten & SD-Karte */
+    N8_SET_HARDWARE,   /* Hardware */
+    N8_SET_ABOUT,      /* Über */
+    N8_SET_COUNT,
+    N8_SET_ALL = 99,   /* alle Seiten untereinander (Tests im Simulator) */
+};
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
 
@@ -78,8 +97,12 @@ void n8_ui_set_ptt_key(const char *name, bool forced);
 bool n8_ui_typing(void);
 /* Text für Einstellungen → SD-Karte (Karte, Platz, Datenbank) */
 void n8_ui_set_sd_info(const char *text);
-/* Kategorie der Einstellungen wählen (0 … 6, 7 = alles) */
+/* Seite der Einstellungen öffnen (N8_SET_…) und abfragen */
 void n8_ui_settings_category(int cat);
+int n8_ui_settings_current(void);
+/* Hardware-Infos für Einstellungen → Hardware. Zeilen: „#Titel“ beginnt einen Abschnitt,
+ * „Name\tWert“ ist eine Zeile darin. Bei gleichem Aufbau werden nur die Werte erneuert. */
+void n8_ui_set_hw_info(const char *text);
 
 /* Stationsliste ersetzen */
 void n8_ui_set_stations(const n8_station_t *list, int count);

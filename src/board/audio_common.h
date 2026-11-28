@@ -19,6 +19,7 @@ typedef struct {
     /* optional: Verstärkung im Mikrofon-Chip in dB setzen; gibt die tatsächlich gesetzten dB zurück.
      * Der Rest bis zur gewünschten Verstärkung wird digital gemacht. NULL = nur digital. */
     int (*mic_analog_db)(int db);
+    int mic_analog_max_db, mic_analog_step_db;  /* Bereich des Verstärkers im Chip (für die Anzeige) */
 } audio_hw_t;
 
 /* Zählt Samples, die schon am Wandler voll ausgesteuert waren (vom Geräte-Treiber hochgezählt) */

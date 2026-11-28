@@ -313,6 +313,7 @@ static uint32_t at_t;
 static int16_t *at_buf;
 static int at_len, at_pos, at_peak;
 static uint32_t at_clips;
+static int at_q[2] = {-1, -1};  /* Bit-Güte beim letzten Test, je Takt-Einstellung */
 static int16_t *at_raw;  /* Rohaufnahme 16 kHz Stereo für die SD-Karte (nur mit PSRAM) */
 #define AT_RAW_FRAMES (16000 * 3 + 1600)
 #define AT_MAX (AUDIO_TEST_RATE * 3)
@@ -357,6 +358,7 @@ static void audio_test_loop(uint32_t now) {
         }
         at_len = at_peak = 0;
         at_clips = board_audio_mic_clips();
+        board_audio_mic_quality_reset();
         if (sd_present() && board_audio_raw_rate() && psramFound()) {
             if (!at_raw) at_raw = (int16_t *)ps_malloc(AT_RAW_FRAMES * 4);
             if (at_raw) board_audio_raw_arm(at_raw, AT_RAW_FRAMES);
@@ -385,7 +387,7 @@ static void audio_test_loop(uint32_t now) {
         }
         int pct = at_peak * 100 / 32768;
         Serial.printf("Ton-Test: %d Samples aufgenommen (erwartet ~24000), Spitze %d (%d %%)\n", at_len, at_peak, pct);
-        char t[128];
+        char t[200];
         if (at_len < 1000)
             snprintf(t, sizeof t, "Ton-Test: Vom Mikrofon kommen keine Daten (%d)", at_len);
         else if (pct < 2)
@@ -397,6 +399,28 @@ static void audio_test_loop(uint32_t now) {
         if (wav) {
             size_t l = strlen(t);
             snprintf(t + l, sizeof t - l, " (WAV auf SD)");
+        }
+        /* Bit-Güte prüfen: kommen die Bits vom Wandler sauber an? Wenn nicht, die andere Taktflanke
+         * versuchen (beim T-Deck gingen Bitwechsel verloren – das klang kratzig, ohne laut zu sein). */
+        int q = board_audio_mic_quality(), clk = board_audio_mic_clock(-1);
+        if (q >= 0 && clk >= 0 && pct >= 2) {
+            at_q[clk] = q;
+            size_t l = strlen(t);
+            Serial.printf("Ton-Test: Bit-Güte %d.%02d (Takt %s)\n", q / 100, q % 100, clk ? "umgedreht" : "normal");
+            if (q >= 260) {
+                snprintf(t + l, sizeof t - l, " · Bits sauber (%d,%d)", q / 100, q % 100 / 10);
+            } else if (at_q[clk ^ 1] < 0) {
+                board_audio_mic_clock(clk ^ 1);
+                prefs.putUChar("micclk", clk ^ 1);
+                snprintf(t + l, sizeof t - l, " · Bits gestört (%d,%d) – Takt umgestellt, bitte noch einmal testen",
+                         q / 100, q % 100 / 10);
+            } else {
+                int best = at_q[1] > at_q[0] ? 1 : 0;
+                if (best != clk) board_audio_mic_clock(best);
+                prefs.putUChar("micclk", best);
+                snprintf(t + l, sizeof t - l, " · Bits gestört (%d,%d / %d,%d) – bessere Einstellung bleibt",
+                         at_q[0] / 100, at_q[0] % 100 / 10, at_q[1] / 100, at_q[1] % 100 / 10);
+            }
         }
         n8_ui_toast(t, at_len < 1000 || pct < 2);
         at_pos = 0;
@@ -499,6 +523,98 @@ static void sd_pass_loop(void) {
     tx = model.tx;
 }
 
+/* ---------------------------------------------------------------- Einstellungen: Anzeige */
+
+static bool wifi_up;
+static int8_t wifi_rssi, wifi_bars;
+
+/* Regler „Mikrofon“: Wert in dB und Aufteilung Chip/digital */
+static void mic_gain_text(uint8_t p, char *v, int vn, char *d, int dn) {
+    int a;
+    float dig;
+    board_audio_mic_gain_split(p, &a, &dig);
+    int total = a + (int)lroundf(dig);
+    snprintf(v, vn, "%+d dB", total);
+    if (!board_audio_has_mic())
+        snprintf(d, dn, "Kein Mikrofon gefunden.");
+    else if (a > 0 || board_audio_raw_rate())
+        snprintf(d, dn, "%d dB im Mikrofon-Chip + %d dB digital (%u %%). Normale Sprache: um +12 dB; "
+                        "kratzt es, zurücknehmen.", a, (int)lroundf(dig), p);
+    else
+        snprintf(d, dn, "Digital %+d dB (%u %%).", (int)lroundf(dig), p);
+}
+
+/* Zahl mit deutschem Komma, eine Nachkommastelle */
+static void fmt1(char *b, size_t n, float v, const char *unit) {
+    int t = (int)lroundf(v * 10);
+    snprintf(b, n, "%d,%d %s", t / 10, abs(t % 10), unit);
+}
+
+/* Einstellungen → Hardware: Text zusammenstellen (Zeilen „#Abschnitt“ und „Name\tWert“) */
+static void hw_info(void) {
+    static char t[900];
+    char a[64], b[64];
+    size_t l = 0;
+#define ADD(...) l += snprintf(t + l, l < sizeof t ? sizeof t - l : 0, __VA_ARGS__)
+    ADD("#Gerät\nModell\t%s (%s)\n", board.name, N8_ENV_NAME);
+    ADD("Display\t%u×%u%s%s\n", board.width, board.height, board.has_touch ? ", Touch" : "",
+        board.monochrome ? ", E-Paper" : "");
+    ADD("Tastatur\t%s\n", board.has_keyboard ? (board.kb_release ? "ja (mit Loslassen)" : "ja") : "nein");
+    char pk[32];
+    pk_name(pk, sizeof pk);
+    ADD("PTT-Taste\t%s%s%s\n", board.has_ptt_key ? "am Gerät" : "", board.has_ptt_key && pk[0] ? " + " : "",
+        pk[0] ? pk : (board.has_ptt_key ? "" : "keine (Display)"));
+
+    ADD("#Prozessor & Speicher\nChip\t%s Rev. %d, %d Kern%s, %u MHz\n", ESP.getChipModel(), ESP.getChipRevision(),
+        ESP.getChipCores(), ESP.getChipCores() > 1 ? "e" : "", (unsigned)ESP.getCpuFreqMHz());
+    ADD("Flash\t%u MB\n", (unsigned)(ESP.getFlashChipSize() >> 20));
+    if (psramFound()) {
+        fmt1(a, sizeof a, ESP.getFreePsram() / 1048576.0f, "MB");
+        ADD("PSRAM\t%u MB, frei %s\n", (unsigned)((ESP.getPsramSize() + 524288) >> 20), a);
+    } else {
+        ADD("PSRAM\tkeins\n");
+    }
+    ADD("Arbeitsspeicher\tfrei %u kB (kleinster %u kB)\n", (unsigned)(ESP.getFreeHeap() >> 10),
+        (unsigned)(ESP.getMinFreeHeap() >> 10));
+    uint32_t up = millis() / 1000;
+    if (up >= 3600) ADD("Laufzeit\t%u h %u min\n", (unsigned)(up / 3600), (unsigned)(up / 60 % 60));
+    else ADD("Laufzeit\t%u min %u s\n", (unsigned)(up / 60), (unsigned)(up % 60));
+    ADD("Firmware\t%s\n", N8_VERSION);
+
+    ADD("#Mikrofon\n");
+    board_audio_mic_info(a, sizeof a);
+    ADD("Wandler\t%s\n", a);
+    if (board_audio_has_mic()) {
+        char v[16], d[8];
+        mic_gain_text(n8_ui_config()->mic_gain, v, sizeof v, d, sizeof d);
+        int an;
+        float dig;
+        board_audio_mic_gain_split(n8_ui_config()->mic_gain, &an, &dig);
+        ADD("Verstärkung\t%s (Chip %d dB + digital %d dB)\n", v, an, (int)lroundf(dig));
+        int q = board_audio_mic_quality();
+        if (q < 0) ADD("Bit-Güte\tnoch nicht gemessen (Ton testen)\n");
+        else ADD("Bit-Güte\t%d,%02d (%s)\n", q / 100, q % 100, q >= 260 ? "sauber" : "gestört");
+        ADD("Übersteuert\t%u Samples\n", (unsigned)board_audio_mic_clips());
+    }
+
+    ADD("#Akku & Netz\n");
+    if (board.has_battery) ADD("Akku\t%d %%\n", board_battery_percent());
+    else ADD("Akku\tkeiner\n");
+    if (wifi_up) {
+        ADD("WLAN\t%s · %d dBm · Kanal %d\n", WiFi.SSID().c_str(), (int)wifi_rssi, (int)WiFi.channel());
+        ADD("IP-Adresse\t%s\n", WiFi.localIP().toString().c_str());
+    } else {
+        ADD("WLAN\tnicht verbunden\n");
+    }
+    ADD("MAC\t%s\n", WiFi.macAddress().c_str());
+    sd_info(b, sizeof b);
+    char *nl = strchr(b, '\n');
+    if (nl) *nl = 0;
+    ADD("SD-Karte\t%s", b[0] ? b : "–");
+#undef ADD
+    n8_ui_set_hw_info(t);
+}
+
 /* ---------------------------------------------------------------- Start */
 
 void setup() {
@@ -517,6 +633,7 @@ void setup() {
     BOOT_LOG("Ton fertig");
 
     prefs.begin("n8", false);
+    board_audio_mic_clock(prefs.getUChar("micclk", 0));
     n8_ui_config_t cfg = {};
     cfg.width = board.width;
     cfg.height = board.height;
@@ -572,6 +689,7 @@ void setup() {
     cb.update_check = on_update_check;
     cb.frn_connect = on_frn_connect;
     cb.sd_action = on_sd_action;
+    cb.mic_gain_text = mic_gain_text;
     BOOT_LOG("Oberfläche …");
     n8_ui_init(&cfg, &cb);
     BOOT_LOG("Oberfläche fertig");
@@ -606,9 +724,6 @@ void setup() {
     Serial.printf("N8-WalkiTalki auf %s (%ux%u), Tastatur: %s, %s\n", board.name, board.width, board.height,
                   board.has_keyboard ? "ja" : "nein", demo ? "Demo" : "FRN");
 }
-
-static bool wifi_up;
-static int8_t wifi_rssi, wifi_bars;
 
 void loop() {
     static uint32_t t_model, t_slow;
@@ -648,6 +763,8 @@ void loop() {
             Serial.printf("WLAN: %s, %d dBm, %d Balken\n", wifi_up ? "verbunden" : "nicht verbunden", wifi_rssi, wifi_bars);
         }
         static uint8_t k;
+        /* Hardware-Infos alle 2 s, solange die Seite offen ist */
+        if (k % 4 == 0 && n8_ui_page() == N8_PAGE_SETTINGS && n8_ui_settings_current() == N8_SET_HARDWARE) hw_info();
         if (++k % 4 == 0) {
             if (board.has_battery) model.battery = (int8_t)board_battery_percent();
             bool kb = board_keyboard_present();

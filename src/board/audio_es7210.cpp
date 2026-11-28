@@ -8,6 +8,9 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <driver/i2s.h>
+#include <driver/gpio.h>
+#include <esp_rom_gpio.h>
+#include <soc/i2s_periph.h>
 
 #include "audio_common.h"
 #include "board.h"
@@ -24,6 +27,9 @@
 
 static bool have_mic;
 static AudioDecim2 decim;
+static bool clk_inv;  /* Takt zum ES7210 umgedreht: er schiebt die Bits an der anderen Flanke heraus */
+/* Güte der Bits (siehe board_audio_mic_quality) */
+static volatile uint32_t q_sum, q_n;
 
 /* ---------------------------------------------------------------- ES7210 */
 
@@ -159,10 +165,22 @@ static int mic_read(int16_t *mono, int max) {
         Serial.printf("Mikrofon: Kanal %s\n", use_ch ? "rechts" : "links");
     }
     static uint32_t clips;
+    uint32_t qs = 0, qn = 0;
     for (int i = 0; i < frames; i++) {
         m[i] = st[2 * i + use_ch];
         if (m[i] >= 32000 || m[i] <= -32000) clips++;
+        /* Bei Signal über ±64 sind die unteren 8 Bit praktisch Rauschen: zwischen Nachbarbits wechselt
+         * es im Mittel 3,5-mal. Gehen auf der Datenleitung Wechsel verloren, liegt der Wert deutlich
+         * darunter (die kratzigen Aufnahmen vom T-Deck: 1,9). */
+        int a = abs(m[i]);
+        if (a >= 64 && a < 30000) {
+            uint32_t v = (uint32_t)m[i];
+            qs += __builtin_popcount((v ^ (v >> 1)) & 0x7F);
+            qn++;
+        }
     }
+    q_sum += qs;
+    q_n += qn;
     audio_mic_clips = clips;
     if (millis() - log_at > 10000) {
         log_at = millis();
@@ -173,11 +191,45 @@ static int mic_read(int16_t *mono, int max) {
     return decim.run(m, frames, mono, 1);
 }
 
-static audio_hw_t hw = {spk_write, NULL, NULL};
+static audio_hw_t hw = {spk_write, NULL, NULL, 30, 3};
 
 /* ---------------------------------------------------------------- Schnittstelle */
 
 int board_audio_raw_rate(void) { return have_mic ? MIC_RATE : 0; }
+
+int board_audio_mic_quality(void) {
+    uint32_t n = q_n;
+    return n < 1500 ? -1 : (int)(q_sum * 100 / n);
+}
+void board_audio_mic_quality_reset(void) {
+    q_n = 0;
+    q_sum = 0;
+}
+
+/* Bittakt (SCK) am Pin umdrehen: der ESP32 tastet weiter an seiner Flanke ab, der ES7210 legt die
+ * Bits dann eine halbe Taktperiode früher bzw. später an. */
+static void apply_clk(void) {
+    esp_rom_gpio_connect_out_signal(PIN_MIC_SCK, i2s_periph_signal[1].m_rx_bck_sig, clk_inv, false);
+}
+int board_audio_mic_clock(int set) {
+    if (!have_mic) return -1;
+    if (set >= 0 && (set != 0) != clk_inv) {
+        clk_inv = set != 0;
+        apply_clk();
+        board_audio_mic_quality_reset();
+        Serial.printf("Mikrofon: Takt %s\n", clk_inv ? "umgedreht" : "normal");
+    }
+    return clk_inv ? 1 : 0;
+}
+
+void board_audio_mic_info(char *buf, int n) {
+    if (!have_mic) {
+        snprintf(buf, n, "nicht gefunden");
+        return;
+    }
+    snprintf(buf, n, "ES7210 · 16 kHz → 8 kHz · Kanal %s · Takt %s", use_ch ? "rechts" : "links",
+             clk_inv ? "umgedreht" : "normal");
+}
 
 bool board_audio_init(void) {
     i2s_config_t spk = {};
@@ -224,6 +276,12 @@ bool board_audio_init(void) {
         mp.data_out_num = I2S_PIN_NO_CHANGE;
         mp.data_in_num = PIN_MIC_DIN;
         i2s_set_pin(I2S_NUM_1, &mp);
+        /* Datenleitung ohne Pull-Widerstände, Takte mit kräftigem Treiber */
+        gpio_pullup_dis((gpio_num_t)PIN_MIC_DIN);
+        gpio_pulldown_dis((gpio_num_t)PIN_MIC_DIN);
+        gpio_set_drive_capability((gpio_num_t)PIN_MIC_SCK, GPIO_DRIVE_CAP_3);
+        gpio_set_drive_capability((gpio_num_t)PIN_MIC_LRCK, GPIO_DRIVE_CAP_3);
+        if (clk_inv) apply_clk();
         i2s_zero_dma_buffer(I2S_NUM_1);
     } else {
         have_mic = false;
