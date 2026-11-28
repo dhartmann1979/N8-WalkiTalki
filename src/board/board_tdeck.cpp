@@ -139,9 +139,12 @@ static void gt911_write_reg(uint16_t reg, uint8_t v) {
 
 static void touch_read(lv_indev_t *indev, lv_indev_data_t *data) {
     static int16_t lx, ly;
+    static bool down;
     uint8_t st = 0;
-    data->state = LV_INDEV_STATE_RELEASED;
+    /* Ohne neue Daten (Bit 7 nicht gesetzt) den letzten Zustand behalten. Sonst sieht LVGL beim
+     * Wischen abwechselnd „gedrückt“ und „losgelassen“ und erkennt nie eine Scroll-Geste. */
     if (gt911_read_reg(0x814E, &st, 1) && (st & 0x80)) {
+        down = false;
         if ((st & 0x0F) > 0) {
             uint8_t p[4];
             if (gt911_read_reg(0x8150, p, 4)) {
@@ -150,12 +153,15 @@ static void touch_read(lv_indev_t *indev, lv_indev_data_t *data) {
                 lx = ry;
                 ly = LCD_H - 1 - rx;
                 if (lx < 0) lx = 0;
+                if (lx >= LCD_W) lx = LCD_W - 1;
                 if (ly < 0) ly = 0;
-                data->state = LV_INDEV_STATE_PRESSED;
+                if (ly >= LCD_H) ly = LCD_H - 1;
+                down = true;
             }
         }
         gt911_write_reg(0x814E, 0);
     }
+    data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     data->point.x = lx;
     data->point.y = ly;
 }

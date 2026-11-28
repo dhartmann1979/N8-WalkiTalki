@@ -194,10 +194,94 @@ static void render(const shot_t *s, const char *dir) {
 
 }
 
+/* ---- Wisch-Test: ein virtueller Finger zieht über die Seite, danach muss sie gescrollt sein ---- */
+
+static lv_point_t finger;
+static bool finger_down;
+
+static void finger_read(lv_indev_t *in, lv_indev_data_t *d) {
+    (void)in;
+    d->point = finger;
+    d->state = finger_down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+}
+
+static int enc_steps;
+
+static void enc_read(lv_indev_t *in, lv_indev_data_t *d) {
+    (void)in;
+    d->enc_diff = (int16_t)enc_steps;
+    enc_steps = 0;
+    d->state = LV_INDEV_STATE_RELEASED;
+}
+
+static int32_t max_scroll(lv_obj_t *o) {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return 0;
+    int32_t m = lv_obj_get_scroll_y(o);
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        int32_t c = max_scroll(lv_obj_get_child(o, (int32_t)i));
+        if (c > m) m = c;
+    }
+    return m;
+}
+
+static int swipe_test(const char *dir) {
+    static const struct { const char *name; n8_page_t page; int x; } t[] = {
+        {"Stationen", N8_PAGE_STATIONS, 160},
+        {"Einstellungen", N8_PAGE_SETTINGS, 40},
+        {"Einstellungen (auf Schieberegler)", N8_PAGE_SETTINGS, 250},
+    };
+    int fails = 0;
+    for (size_t i = 0; i < sizeof t / sizeof t[0]; i++) {
+        shot_t s = {"wischtest", "T-Deck", 320, 240, true, true, true, false, 0, 0, t[i].page, SC_IDLE, N8_MODE_QRV};
+        render(&s, dir);
+        lv_indev_t *in = lv_indev_create();
+        lv_indev_set_type(in, LV_INDEV_TYPE_POINTER);
+        lv_indev_set_read_cb(in, finger_read);
+        finger.x = t[i].x;
+        finger.y = 200;
+        finger_down = true;
+        for (int k = 0; k < 60; k++) {
+            if (k > 2 && finger.y > 70) finger.y -= 12;
+            if (k == 16) finger_down = false;
+            now_ms += 30;
+            lv_timer_handler();
+        }
+        int32_t y = max_scroll(lv_screen_active());
+        printf("  Wischen %-36s scroll_y=%d %s\n", t[i].name, (int)y, y > 20 ? "ok" : "FEHLER");
+        if (y <= 20) fails++;
+        lv_indev_delete(in);
+    }
+    /* Trackball/Drehknopf: Schritte nach unten müssen die Liste bzw. Seite mitnehmen */
+    static const struct { const char *name; n8_page_t page; } e[] = {
+        {"Stationen", N8_PAGE_STATIONS}, {"Einstellungen", N8_PAGE_SETTINGS}};
+    for (size_t i = 0; i < sizeof e / sizeof e[0]; i++) {
+        shot_t s = {"wischtest", "T-Deck", 320, 240, true, true, true, false, 0, 0, e[i].page, SC_IDLE, N8_MODE_QRV};
+        render(&s, dir);
+        lv_indev_t *enc = lv_indev_create();
+        lv_indev_set_type(enc, LV_INDEV_TYPE_ENCODER);
+        lv_indev_set_read_cb(enc, enc_read);
+        lv_indev_set_group(enc, n8_ui_group());
+        int32_t y = 0;
+        for (int k = 0; k < 40; k++) {
+            enc_steps = 1;
+            now_ms += 40;
+            lv_timer_handler();
+            for (int j = 0; j < 10; j++) { now_ms += 30; lv_timer_handler(); }  /* Scroll-Animation */
+            int32_t v = max_scroll(lv_screen_active());
+            if (v > y) y = v;
+        }
+        printf("  Trackball %-34s scroll_y=%d %s\n", e[i].name, (int)y, y > 20 ? "ok" : "FEHLER");
+        if (y <= 20) fails++;
+        lv_indev_delete(enc);
+    }
+    return fails;
+}
+
 int main(int argc, char **argv) {
-    const char *dir = argc > 1 ? argv[1] : ".";
     lv_init();
     lv_tick_set_cb(tick_cb);
+    if (argc > 2 && !strcmp(argv[1], "--wischtest")) return swipe_test(argv[2]) ? 1 : 0;
+    const char *dir = argc > 1 ? argv[1] : ".";
 
     const shot_t shots[] = {
         /* T-Deck / T-Deck Plus: 320×240 quer, Tastatur → Chat sichtbar */

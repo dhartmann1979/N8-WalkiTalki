@@ -93,6 +93,15 @@ static lv_obj_t *row(lv_obj_t *parent, int gap) {
     return o;
 }
 
+/* Senkrecht scrollbarer Bereich. Er muss anklickbar sein, sonst findet LVGL beim Wischen kein Ziel
+ * (nicht anklickbare Objekte fallen beim Treffertest durch) und es scrollt nichts. */
+static void scroller(lv_obj_t *o, lv_scrollbar_mode_t bar) {
+    lv_obj_add_flag(o, LV_OBJ_FLAG_SCROLLABLE | LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLL_MOMENTUM);
+    lv_obj_remove_flag(o, LV_OBJ_FLAG_CLICK_FOCUSABLE);
+    lv_obj_set_scroll_dir(o, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(o, bar);
+}
+
 static lv_obj_t *label(lv_obj_t *parent, const lv_font_t *f, lv_color_t c, const char *txt) {
     lv_obj_t *l = lv_label_create(parent);
     lv_obj_set_style_text_font(l, f, 0);
@@ -670,9 +679,7 @@ static void build_chat_page(lv_obj_t *page) {
     ui.chat_title = label(hd, m->f_bold, l->accent, "");
 
     lv_obj_t *list = ui.chat_list = box(page);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    scroller(list, LV_SCROLLBAR_MODE_ACTIVE);
     lv_obj_set_width(list, lv_pct(100));
     lv_obj_set_flex_grow(list, 1);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
@@ -801,9 +808,7 @@ static void build_stations_page(lv_obj_t *page) {
     label(hd, m->f_bold, l->text_dim, "STATIONEN");
     ui.st_title = label(hd, m->f_bold, l->accent, "");
     lv_obj_t *list = ui.st_list = box(page);
-    lv_obj_add_flag(list, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(list, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(list, LV_SCROLLBAR_MODE_OFF);
+    scroller(list, LV_SCROLLBAR_MODE_ACTIVE);
     lv_obj_set_width(list, lv_pct(100));
     lv_obj_set_flex_grow(list, 1);
     lv_obj_set_flex_flow(list, LV_FLEX_FLOW_COLUMN);
@@ -820,6 +825,10 @@ void n8_ui_set_stations(const n8_station_t *list, int count) {
     if (!ui.st_list) return;
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
+    /* Fokus (Trackball/Drehknopf) über den Neuaufbau retten */
+    int focus_idx = -1;
+    lv_obj_t *fo = ui.group ? lv_group_get_focused(ui.group) : NULL;
+    if (fo && lv_obj_get_parent(fo) == ui.st_list) focus_idx = (int)lv_obj_get_index(fo);
     lv_obj_clean(ui.st_list);
     char b[64];
     snprintf(b, sizeof b, "%d", count);
@@ -829,6 +838,11 @@ void n8_ui_set_stations(const n8_station_t *list, int count) {
         const n8_station_t *s = &list[i];
         lv_obj_t *r = row(ui.st_list, 8);
         glass(r, 10);
+        /* Mit Trackball/Drehknopf durch die Liste gehen; der Fokus scrollt die Zeile ins Bild */
+        focus_style(r);
+        lv_obj_set_style_outline_pad(r, -2, LV_STATE_FOCUS_KEY);
+        lv_group_add_obj(ui.group, r);
+        if (i == focus_idx || (focus_idx >= count && i == count - 1)) lv_group_focus_obj(r);
         lv_obj_set_style_pad_all(r, m->big ? 6 : 4, 0);
         if (s->talking) {
             lv_obj_set_style_border_color(r, lv_color_hex(N8_RX), 0);
@@ -1164,9 +1178,7 @@ static void build_settings_page(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
     glass(page, m->radius);
-    lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scroll_dir(page, LV_DIR_VER);
-    lv_obj_set_scrollbar_mode(page, LV_SCROLLBAR_MODE_ACTIVE);
+    scroller(page, LV_SCROLLBAR_MODE_ACTIVE);
     lv_obj_set_style_pad_all(page, m->big ? 10 : 6, 0);
     lv_obj_set_style_pad_row(page, m->big ? 6 : 4, 0);
     lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
@@ -1369,11 +1381,19 @@ static void show_page(n8_page_t p) {
     update_badge(ui.cur.unread);
 }
 
+/* Trackball/Drehknopf: das fokussierte Element immer ins Bild scrollen (LVGL macht das nur mit
+ * LV_OBJ_FLAG_SCROLL_ON_FOCUS, das standardmäßig aus ist) */
+static void group_focus_cb(lv_group_t *g) {
+    lv_obj_t *o = lv_group_get_focused(g);
+    if (o) lv_obj_scroll_to_view_recursive(o, LV_ANIM_ON);
+}
+
 static void build(void) {
     lv_obj_t *scr = lv_screen_active();
     lv_obj_clean(scr);
     if (ui.group) lv_group_delete(ui.group);
     ui.group = lv_group_create();
+    lv_group_set_focus_cb(ui.group, group_focus_cb);
     lv_group_set_default(ui.group);
     /* Tastatur und Trackball/Drehgeber an die neue Gruppe hängen */
     for (lv_indev_t *in = lv_indev_get_next(NULL); in; in = lv_indev_get_next(in)) {

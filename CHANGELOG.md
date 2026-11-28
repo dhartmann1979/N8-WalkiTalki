@@ -5,6 +5,9 @@
 - Startmeldungen über USB (115200 Baud), damit sich Startprobleme finden lassen.
 - Anleitung und Handbuch: deutlicher Hinweis, dass im ESP Web Flasher **0x0** statt der vorgeschlagenen 0x1000 eingetragen werden muss.
 - T-Deck: Display wird jetzt mit der Init-Folge aus dem LilyGO-Beispiel und ausreichenden Wartezeiten gestartet (vorher blieb das Bild bei eingeschalteter Beleuchtung dunkel).
+- Scrollen repariert: Stationsliste, Chat und Einstellungen lassen sich jetzt mit dem Finger wischen; Trackball bzw. Drehknopf nehmen die Seite mit und gehen auch durch die Stationsliste.
+- Touch (GT911): Beim Halten des Fingers wird nicht mehr zwischendurch „losgelassen“ gemeldet.
+- Simulator: neuer Selbsttest `n8sim --wischtest` (läuft im CI).
 
 ## 0.4.0 – Schritt 4: Handbuch
 

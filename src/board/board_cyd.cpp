@@ -204,9 +204,11 @@ static void gt_write(uint16_t reg, uint8_t v) {
 
 static void touch_read(lv_indev_t *, lv_indev_data_t *data) {
     static int16_t lx, ly;
+    static bool down;
     uint8_t st = 0;
-    data->state = LV_INDEV_STATE_RELEASED;
+    /* ohne neue Daten letzten Zustand behalten, sonst erkennt LVGL kein Wischen */
     if (gt_read(0x814E, &st, 1) && (st & 0x80)) {
+        down = false;
         if ((st & 0x0F) > 0) {
             uint8_t p[4];
             if (gt_read(0x8150, p, 4)) {
@@ -220,11 +222,12 @@ static void touch_read(lv_indev_t *, lv_indev_data_t *data) {
 #endif
                 if (lx >= LCD_W) lx = LCD_W - 1;
                 if (ly >= LCD_H) ly = LCD_H - 1;
-                data->state = LV_INDEV_STATE_PRESSED;
+                down = true;
             }
         }
         gt_write(0x814E, 0);
     }
+    data->state = down ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
     data->point.x = lx;
     data->point.y = ly;
 }

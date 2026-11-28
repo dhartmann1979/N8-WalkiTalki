@@ -140,6 +140,8 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 ### Mit Trackball und Tastatur bedienen
 
 - Trackball **rollen** (bzw. Drehknopf **drehen**) wählt den nächsten oder vorigen Knopf (Rahmen in der Akzentfarbe).
+  Die Seite scrollt mit; in der Stationsliste geht es so von Station zu Station.
+- Mit Touch: Stationsliste, Chat und Einstellungen mit dem Finger **wischen**, um zu scrollen.
 - Trackball **drücken** (bzw. Drehknopf **kurz drücken**) löst ihn aus.
 - In Textfeldern schreibt die **Tastatur**, **Enter** sendet.
 

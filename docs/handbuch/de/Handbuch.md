@@ -369,7 +369,9 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 ### T-Deck und T-Deck Plus
 
 - **Touch**, **Tastatur** und **Trackball**. Trackball rollen wählt Knöpfe aus (Rahmen in Akzentfarbe),
-  drücken löst aus, auf der PTT-Taste drücken und halten sendet.
+  drücken löst aus, auf der PTT-Taste drücken und halten sendet. Die Seite scrollt dabei mit, in der
+  Stationsliste geht der Trackball von Station zu Station.
+- Lange Seiten (Stationen, Chat, Einstellungen) mit dem **Finger wischen**, um zu scrollen.
 - Lautsprecher und Mikrofon eingebaut.
 - Der Chat erscheint, sobald die Tastatur erkannt wird. Steckt man sie ab, verschwindet er.
 - Der Plus hat zusätzlich GPS und einen größeren Akku – für das N8-WalkiTalki macht das keinen Unterschied.

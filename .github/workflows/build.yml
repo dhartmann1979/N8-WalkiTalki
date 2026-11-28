@@ -64,6 +64,8 @@ jobs:
         run: sudo apt-get update && sudo apt-get install -y libpng-dev cmake
       - name: Bauen
         run: cmake -S sim -B build/sim && cmake --build build/sim -j
+      - name: Wisch- und Trackball-Test
+        run: mkdir -p wt && build/sim/n8sim --wischtest wt
       - name: Bildschirmfotos
         run: mkdir -p shots && build/sim/n8sim shots
       - uses: actions/upload-artifact@v4
