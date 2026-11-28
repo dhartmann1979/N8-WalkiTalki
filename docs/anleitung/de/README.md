@@ -1,25 +1,38 @@
 # Anleitung
 
-> Stand **Schritt 2**: Das T-Deck / T-Deck Plus verbindet sich per WLAN mit dem FRN-Server, empfängt und sendet
-> Sprache und Chat. Solange kein FRN-Konto eingetragen ist, zeigt es Demo-Daten zum Ausprobieren.
+> Stand **Schritt 3**: Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5". Alle Geräte
+> verbinden sich per WLAN mit dem FRN-Server und übertragen Sprache und Chat. Solange kein FRN-Konto eingetragen
+> ist, zeigen sie Demo-Daten zum Ausprobieren.
 
-## 1. Firmware aufspielen (T-Deck / T-Deck Plus)
+## 1. Firmware aufspielen
+
+### Welches Image?
+
+| Gerät | Image | Download-Modus, falls der Rechner es nicht erkennt |
+|---|---|---|
+| LilyGO T-Deck Plus | `n8-walkitalki-tdeck-plus.bin` | Trackball gedrückt halten, Reset drücken, loslassen |
+| LilyGO T-Deck | `n8-walkitalki-tdeck.bin` | wie oben |
+| LilyGO T-Deck Pro | `n8-walkitalki-tdeck-pro.bin` | Seitentaste (BOOT) gedrückt halten, Reset drücken |
+| LilyGO T-Embed | `n8-walkitalki-tembed.bin` | Drehknopf gedrückt halten, Reset drücken |
+| CYD 2,8" (ESP32-2432S028R) | `n8-walkitalki-cyd28.bin` | BOOT gedrückt halten, RST drücken |
+| CYD 2,8" mit nachgerüstetem Mikrofon | `n8-walkitalki-cyd28-mic.bin` | wie oben |
+| CYD 3,5" (ESP32-3248S035C, kapazitiver Touch) | `n8-walkitalki-cyd35.bin` | wie oben |
 
 ### Fertiges Image
 
 1. Auf GitHub den Reiter **Actions** öffnen, den neuesten Lauf **Build** wählen und unten bei *Artifacts*
-   `firmware-tdeck-plus` (bzw. `firmware-tdeck`) laden und entpacken.
-2. T-Deck per USB-C anschließen. Falls es nicht erkannt wird: Trackball gedrückt halten, kurz den
-   Reset-Knopf drücken, Trackball loslassen (Download-Modus).
+   das passende `firmware-…` laden und entpacken.
+2. Gerät per USB anschließen.
 3. Im Browser (Chrome/Edge) den [ESP Web Flasher](https://espressif.github.io/esptool-js/) öffnen,
-   *Connect*, Datei `n8-walkitalki-tdeck-plus.bin` an Adresse **0x0** eintragen, *Program*.
+   *Connect*, die Datei `n8-walkitalki-….bin` an Adresse **0x0** eintragen, *Program*.
+   Das gilt für alle Geräte – das Image enthält Bootloader, Partitionen und Programm.
 
 ### Selbst bauen
 
 ```bash
 pip install platformio
-pio run -e tdeck-plus -t upload
-pio device monitor        # Ausgabe ansehen
+pio run -e tdeck-plus -t upload   # oder: tdeck, tdeck-pro, tembed, cyd28, cyd28-mic, cyd35
+pio device monitor                # Ausgabe ansehen
 ```
 
 ## 2. Einrichten
@@ -76,8 +89,9 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
 ### Ton
 
 - **Lautsprecher**: Empfang beginnt nach etwa 0,3 Sekunden Vorlauf, damit Schwankungen im WLAN nicht stottern.
-- **Mikrofon**: eingebautes Mikrofon des T-Deck. Gesendet wird, solange PTT gedrückt ist. Der Pegel im
-  Display zeigt, wie laut man ankommt – er sollte beim Sprechen im gelben Bereich liegen.
+- **Mikrofon**: eingebautes Mikrofon (T-Deck, T-Embed, T-Deck Pro). Gesendet wird, solange PTT gedrückt ist.
+  Der Pegel im Display zeigt, wie laut man ankommt – er sollte beim Sprechen im gelben Bereich liegen.
+  Das CYD hat kein Mikrofon, siehe *Geräte*.
 - Ton wird mit GSM 06.10 übertragen, wie bei FRN üblich (8 kHz).
 
 ## 3. Bedienung
@@ -110,6 +124,8 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 - **Touch**: PTT-Taste gedrückt halten, loslassen beendet das Senden.
 - **Trackball** (T-Deck): Ist die PTT-Taste ausgewählt (Rahmen), Trackball **drücken und halten**.
   Auf der Funk-Seite ist sie immer vorausgewählt.
+- **Drehknopf** (T-Embed): **gedrückt halten** sendet – auf jeder Seite. Kurz drücken wählt aus.
+- **BOOT-Taste** (CYD) und **Seitentaste** (T-Deck Pro): gedrückt halten sendet.
 - **Betriebsart** am grünen Chip über der Taste antippen, wechselt der Reihe nach:
   - **QRV** – hören und senden
   - **QRL** – nur hören, PTT gesperrt
@@ -119,8 +135,8 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 
 ### Mit Trackball und Tastatur bedienen
 
-- Trackball **rollen** wählt den nächsten oder vorigen Knopf (Rahmen in der Akzentfarbe).
-- Trackball **drücken** löst ihn aus.
+- Trackball **rollen** (bzw. Drehknopf **drehen**) wählt den nächsten oder vorigen Knopf (Rahmen in der Akzentfarbe).
+- Trackball **drücken** (bzw. Drehknopf **kurz drücken**) löst ihn aus.
 - In Textfeldern schreibt die **Tastatur**, **Enter** sendet.
 
 ### Chat
@@ -158,19 +174,60 @@ Alles wird im Gerät gespeichert und gilt auch nach dem Neustart.
 
 <p align="center"><img src="../../screenshots/designs.png" alt="Alle Funkgerät-Designs"></p>
 
-## 4. Andere Displaygrößen
+## 4. Geräte
 
-Die Oberfläche richtet sich nach dem Display. Die Bilder stammen aus dem Simulator; die Geräte selbst kommen in Schritt 3.
+Die Oberfläche richtet sich nach dem Display. Die Bilder stammen aus dem Simulator.
 
-| Hochkant 240×320 (CYD 2,8") | Hochkant 320×480 (CYD 3,5") | Quer 480×320 |
+| CYD 2,8" (240×320) | CYD 3,5" (320×480) | Quer 480×320 |
 |---|---|---|
 | <img src="../../screenshots/cyd-240x320.png" width="200"> | <img src="../../screenshots/cyd-320x480.png" width="200"> | <img src="../../screenshots/cyd-480x320.png" width="300"> |
 
-| Sehr flach 320×170 (T-Embed) | E-Paper 240×320 (T-Deck Pro) | Einstellungen quer 480×320 |
+| T-Embed (320×170) | T-Deck Pro (E-Paper 240×320) | Einstellungen quer 480×320 |
 |---|---|---|
 | <img src="../../screenshots/tembed-320x170.png" width="300"> | <img src="../../screenshots/tdeckpro-epaper.png" width="200"> | <img src="../../screenshots/cyd-480x320-konto.png" width="300"> |
 
-Beim T-Embed ist der Drehknopf die PTT-Taste, deshalb entfällt dort die große PTT-Taste auf dem Display.
+### T-Deck und T-Deck Plus
+
+Touch, Tastatur und Trackball. Lautsprecher und Mikrofon sind eingebaut. Der Chat erscheint, sobald die
+Tastatur erkannt wird.
+
+### T-Deck Pro
+
+- **E-Paper**: ein neues Bild braucht rund eine halbe Sekunde. Das Gerät fasst Änderungen zusammen und
+  frischt höchstens zweimal pro Sekunde auf, alle 40 Bilder einmal komplett (dabei blinkt es kurz) – das
+  entfernt Schatten. Die Oberfläche ist schwarz-weiß, Farbprofile und Designs wirken sich kaum aus.
+- **Tastatur**: Buchstaben direkt. **Alt** (dritte Reihe, ganz links) und dann eine Taste ergibt Zahlen und Zeichen wie
+  auf der T-Deck-Tastatur, z. B. Alt+P = `@`, Alt+M = `.`, Alt+W = `1`. **Umschalt** schreibt den nächsten
+  Buchstaben groß. Die Belegung stammt aus LilyGOs Beispiel – bitte melden, wenn eine Taste etwas anderes tut.
+- **Ton**: nur bei der Ausführung mit Lautsprecher (PCM5102A). Bei der 4G-Ausführung sind die Pins mit dem Modem belegt.
+- **Akku** wird über den Ladestands-Chip (BQ27220) angezeigt.
+
+### T-Embed
+
+Drehknopf, kein Touch. Drehen wählt aus, kurz drücken löst aus, **gedrückt halten sendet**. Deshalb gibt es
+auf dem Display keine große PTT-Taste. Der **LED-Ring** leuchtet blau bei Empfang und magenta beim Senden.
+
+### CYD (Cheap Yellow Display)
+
+- **CYD 2,8"** (ESP32-2432S028R) mit resistivem Touch und **CYD 3,5"** (ESP32-3248S035**C**) mit
+  kapazitivem Touch. Die 3,5"-Ausführung mit resistivem Touch (…035**R**) wird noch nicht unterstützt.
+- **Lautsprecher**: einen kleinen Lautsprecher (8 Ω) an den Stecker **SPEAK** anschließen.
+- **Mikrofon**: hat das CYD nicht. Beim 2,8" kann man ein I2S-Mikrofon **INMP441** nachrüsten und das Image
+  `cyd28-mic` nehmen:
+
+  | INMP441 | CYD 2,8" |
+  |---|---|
+  | VDD | 3,3 V |
+  | GND, L/R | GND |
+  | SCK | GPIO 22 |
+  | WS | GPIO 27 |
+  | SD | GPIO 35 |
+
+  Ohne Mikrofon meldet das Gerät beim Drücken von PTT *Kein Mikrofon*. Hören geht trotzdem.
+- **RGB-LED** auf der Rückseite: blau bei Empfang, rot beim Senden.
+- Das CYD hat **keinen Akku-Anschluss** mit Messung, die Akku-Anzeige entfällt.
+- Es gibt mehrere Display-Varianten. Ist das Bild gespiegelt, verdreht oder in falschen Farben, lässt es sich in
+  `platformio.ini` mit `-DCYD_MADCTL=…` und `-DCYD_INVERT=1` anpassen (siehe *Wenn etwas nicht stimmt*).
 
 ## 5. Simulator
 
@@ -191,23 +248,28 @@ LVGL wird beim ersten Bauen automatisch geladen.
 
 | Problem | Lösung |
 |---|---|
-| Bild steht auf dem Kopf oder ist gespiegelt | In `platformio.ini` bei `build_flags` z. B. `-DTDECK_MIRROR_X=0` oder `-DTDECK_MIRROR_Y=1` ergänzen |
-| Farben sind invertiert (Negativ) | `-DTDECK_INVERT=0` ergänzen |
-| Touch trifft daneben | Bitte melden – die Drehung des Touch steht in `src/board/board_tdeck.cpp` in `touch_read()` |
+| Bild steht auf dem Kopf oder ist gespiegelt | In `platformio.ini` bei `build_flags` ergänzen: T-Deck `-DTDECK_MIRROR_X=0` oder `-DTDECK_MIRROR_Y=1`; CYD `-DCYD_MADCTL=0x88` (180° gedreht) oder `0x08`; T-Embed `-DTEMBED_MADCTL=0x60` |
+| Farben sind invertiert (Negativ) | T-Deck `-DTDECK_INVERT=0`, CYD `-DCYD_INVERT=1`, T-Embed `-DTEMBED_INVERT=0` |
+| Rot und Blau vertauscht | CYD `-DCYD_MADCTL=0x40` (ohne BGR-Bit) |
+| Touch trifft daneben | CYD 2,8": Randwerte mit `-DCYD_TOUCH_X_MIN=…` usw. anpassen; sonst bitte melden – die Drehung steht in `touch_read()` der jeweiligen Datei in `src/board/` |
+| *Kein Mikrofon* beim CYD | Das CYD hat keins; siehe *Geräte → CYD* |
 | Chat erscheint nicht | Tastatur steckt nicht richtig oder startet zu langsam; in den Einstellungen *Chat: Immer an* wählen |
-| *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; das T-Deck kann nur 2,4-GHz-WLAN |
+| *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; alle Geräte können nur 2,4-GHz-WLAN |
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es von selbst weiter |
 | *falsches Passwort* o. ä. | Zugangsdaten korrigieren und *Speichern und verbinden* |
-| Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; serielle Ausgabe zeigt beim Start *Mikrofon an (ES7210)* oder *nicht gefunden* – bitte melden |
+| Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; die serielle Ausgabe zeigt beim Start, welches Mikrofon gefunden wurde – bitte melden |
 | Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
 | Display bleibt dunkel | Einmal den Ein/Aus-Knopf oben rechts antippen (schaltet das Display um), Helligkeit prüfen |
 
 ## 7. Für Entwickler
 
-- Neues Gerät: `src/board/board_<gerät>.cpp` anlegen (Vorlage: `board_tdeck.cpp`), die Funktionen aus
-  `src/board/board.h` umsetzen und in `platformio.ini` eine Umgebung mit `-DBOARD_<GERÄT>` anlegen.
+- Neues Gerät: `src/board/board_<gerät>.cpp` anlegen (Vorlagen: `board_tembed.cpp` für SPI-Displays,
+  `board_tdeck.cpp`), die Funktionen aus `src/board/board.h` umsetzen und in `platformio.ini` eine Umgebung mit
+  `-DBOARD_<GERÄT>` anlegen. SPI-Displays (ILI9341, ST7789, ST7796) gehen über `lcd_spi.cpp`.
+- Ton: `audio_common.cpp` erledigt Puffer, Lautstärke und Tasks. Je Gerät gibt es nur noch eine kleine Datei
+  (`audio_es7210.cpp`, `audio_cyd.cpp`, `audio_tdeckpro.cpp`), die Samples schreibt und liest.
 - FRN-Protokoll: `src/frn/frn_client.c` (ohne Plattform-Code, mit Tests), GSM: `src/frn/frn_gsm.c` mit
   libgsm unter `lib/gsm`. Das Bindeglied zur Oberfläche ist `src/app/app.c`, Netzwerk und WLAN laufen in
-  `src/net_esp32.cpp`, der Ton des T-Deck in `src/board/tdeck_audio.cpp`.
+  `src/net_esp32.cpp`, der Ton in `src/board/audio_*.cpp`.
 - Schriften neu erzeugen: `tools/make_fonts.sh` (braucht Node.js), Logo: `tools/make_images.py` (braucht Pillow).
 - Neue Bildschirmfotos: Simulator laufen lassen (oben), die Szenen stehen in `sim/main.c`.

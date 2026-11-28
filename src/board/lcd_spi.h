@@ -4,6 +4,8 @@
 
 #include <stdint.h>
 
+#include <driver/spi_master.h>
+
 #include "lvgl.h"
 
 /* Init-Folge: Befehl, Anzahl Datenbytes (| LCD_DELAY = danach 120 ms warten), Daten …; Ende: LCD_END */

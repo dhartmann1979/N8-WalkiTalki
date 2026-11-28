@@ -14,8 +14,8 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 
 <p align="center"><img src="docs/screenshots/geraete.png" alt="Funk-Ansicht auf T-Deck, CYD 2,8&quot;, T-Embed, CYD 3,5&quot; und T-Deck Pro"></p>
 
-> **Stand: Schritt 2 von 4.** Das T-Deck / T-Deck Plus verbindet sich per WLAN mit dem FRN-Server und
-> überträgt Sprache und Chat. Weitere Geräte folgen in Schritt 3. Siehe [Plan](docs/plan.md).
+> **Stand: Schritt 3 von 4.** Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5":
+> WLAN, FRN-Anmeldung, Sprache und Chat. Als Nächstes kommt das Handbuch. Siehe [Plan](docs/plan.md).
 
 ## Was es kann
 
@@ -25,7 +25,7 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 | 🎙️ **PTT** | Große PTT-Taste auf dem Touchscreen; am T-Deck zusätzlich **Trackball drücken und halten**. Betriebsart **QRV / QRL (nur hören) / QRT (stumm)** am Chip über der Taste |
 | 📐 **Passt sich dem Display an** | Hochkant (240×320, 320×480), quer (320×240, 480×320) und sehr flach (320×170). Schriften und Abstände wachsen mit dem Display |
 | 📡 **FRN** | WLAN-Einrichtung mit Netzsuche, FRN-Konto, Anmeldung, Räume wechseln, Stationen, Chat, Sprache mit GSM 06.10 – wie im N8-Client. Uhrzeit per NTP |
-| 🔊 **Ton** | T-Deck: Lautsprecher und eingebautes Mikrofon, echter Pegel im Display |
+| 🔊 **Ton** | Lautsprecher und eingebautes Mikrofon (T-Deck, T-Embed, T-Deck Pro); CYD mit Lautsprecher und optionalem INMP441-Mikrofon. Echter Pegel im Display |
 | 💬 **Chat nur mit Tastatur** | Der Chat erscheint, wenn eine Tastatur gefunden wird (T-Deck) – oder wenn er in den Einstellungen eingeschaltet ist. Steckt man die Tastatur ab, verschwindet er wieder |
 | 👥 **Stationen** | Liste mit Rufzeichen, Name, Ort; wer spricht, ist markiert |
 | 🎨 **Farbprofile und Designs** | Die 7 Farbprofile der N8-Portale und die 7 Funkgerät-Designs des N8-Client (N8 Nacht, Bernstein-LCD, Grün-LCD, OLED Schwarz, Feldfunk Oliv, Arktis Weiß, Röhre & Holz) |
@@ -35,13 +35,16 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 
 ## Geräte
 
-| Gerät | Display | Stand |
-|---|---|---|
-| LilyGO **T-Deck Plus** | 320×240, Touch, Tastatur, Trackball | Schritt 2 (FRN und Ton) |
-| LilyGO **T-Deck** | 320×240, Touch, Tastatur, Trackball | Schritt 2 (FRN und Ton) |
-| LilyGO **T-Deck Pro** | E-Paper 240×320 | Schritt 3 (Layout im Simulator fertig) |
-| **CYD** (Cheap Yellow Display) 2,8" / 3,5" | 240×320 / 320×480 | Schritt 3 (Layout im Simulator fertig) |
-| LilyGO **T-Embed** | 320×170, Drehknopf | Schritt 3 (Layout im Simulator fertig) |
+| Gerät | Display | Bedienung | Image |
+|---|---|---|---|
+| LilyGO **T-Deck Plus** | 320×240 | Touch, Tastatur, Trackball | `tdeck-plus` |
+| LilyGO **T-Deck** | 320×240 | Touch, Tastatur, Trackball | `tdeck` |
+| LilyGO **T-Deck Pro** | E-Paper 240×320 | Touch, Tastatur, Seitentaste | `tdeck-pro` |
+| LilyGO **T-Embed** | 320×170 | Drehknopf (halten = PTT), LED-Ring | `tembed` |
+| **CYD 2,8"** ESP32-2432S028R | 240×320 | resistiver Touch | `cyd28`, `cyd28-mic` |
+| **CYD 3,5"** ESP32-3248S035C | 320×480 | kapazitiver Touch | `cyd35` |
+
+Noch nicht an echter Hardware geprüft – Rückmeldungen bitte als Issue.
 
 ## Selbst bauen
 
@@ -53,7 +56,7 @@ pio run -e tdeck-plus -t upload  # flashen (T-Deck per USB-C)
 ```
 
 Fertige Images baut GitHub bei jedem Push mit (Reiter *Actions* → *Build* → *Artifacts*).
-`n8-walkitalki-tdeck-plus.bin` wird ab Adresse `0x0` geflasht, z. B. mit dem
+`n8-walkitalki-<gerät>.bin` wird ab Adresse `0x0` geflasht, z. B. mit dem
 [ESP Web Flasher](https://espressif.github.io/esptool-js/).
 
 **Simulator** (Bildschirmfotos ohne Hardware, Linux/macOS):
@@ -71,14 +74,15 @@ Mehr dazu in der [Anleitung](docs/anleitung/de/README.md).
 ```
 src/
   main.cpp            Start, Einstellungen, Hauptschleife
-  board/              Geräte-Schicht: je Gerät eine Datei (Display, Touch, Tastatur, Tasten, Akku)
+  board/              Geräte-Schicht: je Gerät eine Datei (Display, Touch, Tastatur, Tasten, Akku, LEDs)
+  board/audio_*.cpp   Ton je Gerät, gemeinsamer Teil in audio_common.cpp
+  board/lcd_spi.cpp   Treiber für SPI-Displays (ILI9341, ST7789, ST7796)
   ui/                 Oberfläche (LVGL): Farbprofile, Designs, Layout, Seiten
   ui/fonts/           Schriften (IBM Plex Sans, JetBrains Mono, DSEG7, Font Awesome) – erzeugt
   app/app.c           Bindeglied zwischen FRN, Ton und Oberfläche
   app/demo.c          Demo-Daten, solange kein FRN-Konto eingetragen ist
   frn/                FRN-Protokoll und GSM-Codec (ohne Plattform-Code)
   net_esp32.cpp       WLAN, Uhrzeit, TCP-Verbindung
-  board/tdeck_audio.cpp  Lautsprecher und Mikrofon am T-Deck
 lib/gsm/              libgsm 1.0.16
 test/                 Tests für GSM und FRN
 sim/                  PC-Simulator für Bildschirmfotos

@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.3.0 – Schritt 3: Weitere Geräte
+
+- Neue Images: **T-Deck Pro** (E-Paper), **T-Embed**, **CYD 2,8"** (ESP32-2432S028R, auch mit nachgerüstetem INMP441-Mikrofon) und **CYD 3,5"** (ESP32-3248S035C).
+- T-Embed: Drehknopf wählt aus, gedrückt halten sendet; LED-Ring zeigt Empfang (blau) und Senden (magenta).
+- T-Deck Pro: E-Paper fasst Änderungen zusammen (höchstens 2 Bilder/s, regelmäßig komplett gegen Schatten); Tastatur mit Alt-Ebene; Akku über BQ27220; Seitentaste als PTT.
+- CYD: Lautsprecher über den internen DAC, RGB-LED als Statusanzeige, BOOT-Taste als PTT.
+- Ohne Mikrofon meldet PTT *Kein Mikrofon*.
+- T-Deck: Mikrofon läuft jetzt mit 16 kHz und MCLK 4,096 MHz wie im Beispiel von LilyGO und wird auf 8 kHz heruntergerechnet.
+- Gemeinsamer Ton-Kern und SPI-Display-Treiber für alle Geräte; GitHub baut sieben Images.
+
 ## 0.2.0 – Schritt 2: FRN-Verbindung und Sprache
 
 - WLAN einrichten mit Netzsuche; Uhrzeit per NTP (MEZ/MESZ).
