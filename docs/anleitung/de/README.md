@@ -253,7 +253,7 @@ LVGL wird beim ersten Bauen automatisch geladen.
 
 | Problem | Lösung |
 |---|---|
-| Bild steht auf dem Kopf oder ist gespiegelt | In `platformio.ini` bei `build_flags` ergänzen: T-Deck `-DTDECK_MIRROR_X=0` oder `-DTDECK_MIRROR_Y=1`; CYD `-DCYD_MADCTL=0x88` (180° gedreht) oder `0x08`; T-Embed `-DTEMBED_MADCTL=0x60` |
+| Bild steht auf dem Kopf oder ist gespiegelt | In `platformio.ini` bei `build_flags` ergänzen: T-Deck `-DTDECK_MADCTL=0xA0` (180° gedreht); CYD `-DCYD_MADCTL=0x88` (180° gedreht) oder `0x08`; T-Embed `-DTEMBED_MADCTL=0x60` |
 | Farben sind invertiert (Negativ) | T-Deck `-DTDECK_INVERT=0`, CYD `-DCYD_INVERT=1`, T-Embed `-DTEMBED_INVERT=0` |
 | Rot und Blau vertauscht | CYD `-DCYD_MADCTL=0x40` (ohne BGR-Bit) |
 | Touch trifft daneben | CYD 2,8": Randwerte mit `-DCYD_TOUCH_X_MIN=…` usw. anpassen; sonst bitte melden – die Drehung steht in `touch_read()` der jeweiligen Datei in `src/board/` |

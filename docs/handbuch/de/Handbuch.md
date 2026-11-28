@@ -449,7 +449,7 @@ in Negativfarben erscheint, lässt sich das beim Selbstbauen in `platformio.ini`
 
 | Gerät | gespiegelt / gedreht | Farben invertiert | Rot und Blau vertauscht |
 |---|---|---|---|
-| T-Deck | `-DTDECK_MIRROR_X=0`, `-DTDECK_MIRROR_Y=1` | `-DTDECK_INVERT=0` | – |
+| T-Deck | `-DTDECK_MADCTL=0xA0` (180° gedreht) | `-DTDECK_INVERT=0` | – |
 | CYD | `-DCYD_MADCTL=0x88` (180°) oder `0x08` | `-DCYD_INVERT=1` | `-DCYD_MADCTL=0x40` |
 | T-Embed | `-DTEMBED_MADCTL=0x60` | `-DTEMBED_INVERT=0` | – |
 

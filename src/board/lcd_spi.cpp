@@ -1,5 +1,5 @@
 // Siehe lcd_spi.h
-#if defined(ARDUINO) && !defined(BOARD_TDECK)
+#if defined(ARDUINO)
 
 #include "lcd_spi.h"
 

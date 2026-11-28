@@ -4,6 +4,7 @@
 
 - Startmeldungen über USB (115200 Baud), damit sich Startprobleme finden lassen.
 - Anleitung und Handbuch: deutlicher Hinweis, dass im ESP Web Flasher **0x0** statt der vorgeschlagenen 0x1000 eingetragen werden muss.
+- T-Deck: Display wird jetzt mit der Init-Folge aus dem LilyGO-Beispiel und ausreichenden Wartezeiten gestartet (vorher blieb das Bild bei eingeschalteter Beleuchtung dunkel).
 
 ## 0.4.0 – Schritt 4: Handbuch
 

@@ -6,12 +6,9 @@
 #include <Arduino.h>
 #include <Wire.h>
 #include <driver/spi_master.h>
-#include <esp_lcd_panel_io.h>
-#include <esp_lcd_panel_ops.h>
-#include <esp_lcd_panel_vendor.h>
-#include <esp_heap_caps.h>
 
 #include "board.h"
+#include "lcd_spi.h"
 #include "lvgl.h"
 
 /* ---- Pins ---- */
@@ -44,89 +41,55 @@
 #define LCD_H          240
 #define LCD_SPI_HZ     (40 * 1000 * 1000)
 #define LCD_BUF_LINES  40
-#ifndef TDECK_SWAP_XY
-#define TDECK_SWAP_XY  1
-#endif
-#ifndef TDECK_MIRROR_X
-#define TDECK_MIRROR_X 1
-#endif
-#ifndef TDECK_MIRROR_Y
-#define TDECK_MIRROR_Y 0
+/* MADCTL wie TFT_eSPI setRotation(1) beim LilyGO-Beispiel: Querlage, RGB */
+#ifndef TDECK_MADCTL
+#define TDECK_MADCTL   (LCD_MX | LCD_MV)
 #endif
 #ifndef TDECK_INVERT
 #define TDECK_INVERT   1
 #endif
 
-static esp_lcd_panel_handle_t panel;
-static lv_display_t *disp;
 static uint8_t gt911_addr;
 static bool kb_present;
 
 /* ---------------------------------------------------------------- Display */
 
-static bool IRAM_ATTR flush_done(esp_lcd_panel_io_handle_t io, esp_lcd_panel_io_event_data_t *e, void *ctx) {
-    lv_display_flush_ready((lv_display_t *)ctx);
-    return false;
-}
-
-static void flush_cb(lv_display_t *d, const lv_area_t *a, uint8_t *px) {
-    lv_draw_sw_rgb565_swap(px, lv_area_get_size(a));
-    /* läuft per DMA im Hintergrund; flush_done meldet LVGL das Ende */
-    esp_lcd_panel_draw_bitmap(panel, a->x1, a->y1, a->x2 + 1, a->y2 + 1, px);
-}
+/* Init-Folge aus dem LilyGO-T-Deck-Beispiel (ST7789V, eigene Spannungs- und Gamma-Werte).
+ * Wichtig ist vor allem genug Wartezeit nach Reset und Aufwachen, sonst bleibt das Panel dunkel. */
+static const uint8_t lcd_init_seq[] = {
+    0x11, 0 | LCD_DELAY,
+    0xB2, 5, 0x0C, 0x0C, 0x00, 0x33, 0x33,
+    0xB7, 1, 0x75,
+    0xBB, 1, 0x1A,
+    0xC0, 1, 0x2C,
+    0xC2, 1, 0x01,
+    0xC3, 1, 0x13,
+    0xC4, 1, 0x20,
+    0xC6, 1, 0x0F,
+    0xD0, 2, 0xA4, 0xA1,
+    0xD6, 1, 0xA1,
+    0xE0, 14, 0xD0, 0x0D, 0x14, 0x0D, 0x0D, 0x09, 0x38, 0x44, 0x4E, 0x3A, 0x17, 0x18, 0x2F, 0x30,
+    0xE1, 14, 0xD0, 0x09, 0x0F, 0x08, 0x07, 0x14, 0x37, 0x44, 0x4D, 0x38, 0x15, 0x16, 0x2C, 0x3E,
+    LCD_END};
 
 static void display_init(void) {
-    spi_bus_config_t bus = {};
-    bus.mosi_io_num = PIN_SPI_MOSI;
-    bus.miso_io_num = PIN_SPI_MISO;
-    bus.sclk_io_num = PIN_SPI_SCK;
-    bus.quadwp_io_num = -1;
-    bus.quadhd_io_num = -1;
-    bus.max_transfer_sz = LCD_W * LCD_BUF_LINES * 2 + 8;
-    ESP_ERROR_CHECK(spi_bus_initialize(SPI2_HOST, &bus, SPI_DMA_CH_AUTO));
-
-    disp = lv_display_create(LCD_W, LCD_H);
-
-    esp_lcd_panel_io_handle_t io;
-    esp_lcd_panel_io_spi_config_t ioc = {};
-    ioc.cs_gpio_num = PIN_TFT_CS;
-    ioc.dc_gpio_num = PIN_TFT_DC;
-    ioc.spi_mode = 0;
-    ioc.pclk_hz = LCD_SPI_HZ;
-    ioc.trans_queue_depth = 10;
-    ioc.on_color_trans_done = flush_done;
-    ioc.user_ctx = disp;
-    ioc.lcd_cmd_bits = 8;
-    ioc.lcd_param_bits = 8;
-    ESP_ERROR_CHECK(esp_lcd_new_panel_io_spi((esp_lcd_spi_bus_handle_t)SPI2_HOST, &ioc, &io));
-
-    esp_lcd_panel_dev_config_t pc = {};
-    pc.reset_gpio_num = -1;
-#if ESP_IDF_VERSION_MAJOR >= 5
-    pc.rgb_ele_order = LCD_RGB_ELEMENT_ORDER_RGB;
-#else
-    pc.color_space = ESP_LCD_COLOR_SPACE_RGB;
-#endif
-    pc.bits_per_pixel = 16;
-    ESP_ERROR_CHECK(esp_lcd_new_panel_st7789(io, &pc, &panel));
-    esp_lcd_panel_reset(panel);
-    esp_lcd_panel_init(panel);
-    esp_lcd_panel_invert_color(panel, TDECK_INVERT);
-    esp_lcd_panel_swap_xy(panel, TDECK_SWAP_XY);
-    esp_lcd_panel_mirror(panel, TDECK_MIRROR_X, TDECK_MIRROR_Y);
-#if ESP_IDF_VERSION_MAJOR >= 5
-    esp_lcd_panel_disp_on_off(panel, true);
-#else
-    esp_lcd_panel_disp_off(panel, false);
-#endif
-
-    /* Zwei Puffer im internen DMA-RAM: LVGL zeichnet in den einen, während der andere übertragen wird */
-    size_t sz = LCD_W * LCD_BUF_LINES * 2;
-    void *b1 = heap_caps_malloc(sz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    void *b2 = heap_caps_malloc(sz, MALLOC_CAP_DMA | MALLOC_CAP_INTERNAL);
-    lv_display_set_color_format(disp, LV_COLOR_FORMAT_RGB565);
-    lv_display_set_buffers(disp, b1, b2, sz, LV_DISPLAY_RENDER_MODE_PARTIAL);
-    lv_display_set_flush_cb(disp, flush_cb);
+    lcd_spi_cfg_t c = {};
+    c.host = SPI2_HOST;
+    c.mosi = PIN_SPI_MOSI;
+    c.miso = PIN_SPI_MISO;
+    c.sck = PIN_SPI_SCK;
+    c.cs = PIN_TFT_CS;
+    c.dc = PIN_TFT_DC;
+    c.rst = -1;
+    c.init_bus = true;
+    c.hz = LCD_SPI_HZ;
+    c.width = LCD_W;
+    c.height = LCD_H;
+    c.madctl = TDECK_MADCTL;
+    c.invert = TDECK_INVERT;
+    c.init = lcd_init_seq;
+    c.buf_lines = LCD_BUF_LINES;
+    lcd_spi_init(&c);
 }
 
 /* Hintergrundbeleuchtung: Treiber mit 16 Stufen, gesteuert über Pulse (wie im LilyGO-Beispiel) */
@@ -263,14 +226,18 @@ int board_battery_percent(void) {
 
 void board_init(board_info_t *info) {
     pinMode(PIN_POWER_ON, OUTPUT);
-    digitalWrite(PIN_POWER_ON, HIGH);  /* Peripherie (Tastatur, Funkmodul, …) einschalten */
+    digitalWrite(PIN_POWER_ON, HIGH);  /* Peripherie (Display, Tastatur, Funkmodul, …) einschalten */
     /* Gemeinsamer SPI-Bus: SD-Karte und Funkmodul abwählen */
     pinMode(PIN_SD_CS, OUTPUT);
     digitalWrite(PIN_SD_CS, HIGH);
     pinMode(PIN_RADIO_CS, OUTPUT);
     digitalWrite(PIN_RADIO_CS, HIGH);
+    pinMode(PIN_TFT_CS, OUTPUT);
+    digitalWrite(PIN_TFT_CS, HIGH);
+    pinMode(PIN_SPI_MISO, INPUT_PULLUP);
     pinMode(PIN_TFT_BL, OUTPUT);
     digitalWrite(PIN_TFT_BL, LOW);
+    delay(200);  /* Display-Controller nach dem Einschalten hochkommen lassen */
 
     BOOT_LOG("T-Deck: Display …");
     display_init();
