@@ -62,7 +62,7 @@ static struct {
 
     /* Einstellungen: WLAN und FRN-Konto */
     n8_account_t acc;
-    lv_obj_t *net_info, *ssid_ta, *kb, *toast, *upd_info;
+    lv_obj_t *net_info, *ssid_ta, *kb, *toast, *upd_info, *sig_info;
     char net_text[96];
     char upd_text[96];
     char wifi_list[12][33];
@@ -235,7 +235,7 @@ static lv_obj_t *build_wifi(lv_obj_t *parent) {
         lv_obj_align(b, LV_ALIGN_BOTTOM_LEFT, i * (bw + 2), 0);
         lv_obj_set_style_radius(b, 1, 0);
         lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
-        lv_obj_set_style_bg_color(b, ui.look.text_faint, 0);
+        lv_obj_set_style_bg_color(b, ui.look.text_dim, 0);
     }
     /* Strich quer über die Balken, wenn kein WLAN da ist */
     lv_obj_t *x = ui.wifi_x = box(w);
@@ -249,13 +249,24 @@ static lv_obj_t *build_wifi(lv_obj_t *parent) {
     return w;
 }
 
+static void set_sig_text(bool up, int rssi) {
+    if (!ui.sig_info) return;
+    char b[48];
+    if (!up) snprintf(b, sizeof b, "WLAN-Signal: keine Verbindung");
+    else {
+        const char *q = rssi > -55 ? "sehr gut" : rssi > -65 ? "gut" : rssi > -75 ? "mäßig" : "schwach";
+        snprintf(b, sizeof b, "WLAN-Signal: %d dBm (%s)", rssi, q);
+    }
+    lv_label_set_text(ui.sig_info, b);
+}
+
 static void set_wifi(bool up, int bars) {
     if (!ui.wifi_bar[0]) return;
     if (!up) bars = 0;
     lv_color_t on = ui.cfg.monochrome ? lv_color_black()
                                       : lv_color_hex(bars >= 3 ? N8_GREEN : (bars == 2 ? N8_AMBER : N8_RED));
     for (int i = 0; i < 4; i++)
-        lv_obj_set_style_bg_color(ui.wifi_bar[i], i < bars ? on : ui.look.text_faint, 0);
+        lv_obj_set_style_bg_color(ui.wifi_bar[i], i < bars ? on : ui.look.text_dim, 0);
     if (up) lv_obj_add_flag(ui.wifi_x, LV_OBJ_FLAG_HIDDEN);
     else lv_obj_remove_flag(ui.wifi_x, LV_OBJ_FLAG_HIDDEN);
 }
@@ -1296,6 +1307,8 @@ static void build_settings_page(lv_obj_t *page) {
     ui.net_info = label(page, &n8_sans_12, l->text, ui.net_text[0] ? ui.net_text : "–");
     lv_label_set_long_mode(ui.net_info, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(ui.net_info, lv_pct(100));
+    ui.sig_info = label(page, &n8_sans_12, l->text_dim, "");
+    set_sig_text(ui.cur.wifi, ui.cur.wifi_rssi);
 
     /* Darstellung */
     section(page, N8_ICON_PALETTE, "DARSTELLUNG");
@@ -1535,6 +1548,7 @@ static void build(void) {
     ui.chip = ui.ptt = NULL;
     ui.chat_list = ui.chat_ta = NULL;
     ui.st_list = NULL;
+    ui.sig_info = ui.upd_info = NULL;
 
     n8_look_build(&ui.look, ui.cfg.preset, ui.cfg.skin);
     if (ui.cfg.monochrome) {
@@ -1665,6 +1679,7 @@ void n8_ui_update(const n8_model_t *m) {
         set_text(ui.count, b);
     }
     if (all || m->wifi != c->wifi || m->wifi_rssi_bars != c->wifi_rssi_bars) set_wifi(m->wifi, m->wifi_rssi_bars);
+    if (all || m->wifi != c->wifi || m->wifi_rssi / 3 != c->wifi_rssi / 3) set_sig_text(m->wifi, m->wifi_rssi);
     /* LEDs */
     if (all || m->rx != c->rx || m->tx != c->tx || m->net != c->net || m->bt != c->bt) {
         set_led(0, m->rx, N8_RX);

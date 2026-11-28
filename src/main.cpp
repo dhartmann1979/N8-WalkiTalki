@@ -362,6 +362,11 @@ void loop() {
         wifi_up = WiFi.status() == WL_CONNECTED;
         wifi_rssi = wifi_up ? (int8_t)WiFi.RSSI() : 0;
         wifi_bars = !wifi_up ? 0 : (wifi_rssi > -55 ? 4 : wifi_rssi > -65 ? 3 : wifi_rssi > -75 ? 2 : wifi_rssi > -85 ? 1 : 0);
+        static int8_t log_bars = -1;
+        if (wifi_bars != log_bars) {
+            log_bars = wifi_bars;
+            Serial.printf("WLAN: %s, %d dBm, %d Balken\n", wifi_up ? "verbunden" : "nicht verbunden", wifi_rssi, wifi_bars);
+        }
         static uint8_t k;
         if (++k % 4 == 0) {
             if (board.has_battery) model.battery = (int8_t)board_battery_percent();

@@ -6,6 +6,7 @@
 #include <HTTPUpdate.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
+#include <esp_heap_caps.h>
 
 #ifndef N8_ENV
 #define N8_ENV ""  /* Name des Images (tdeck, cyd28 …), kommt aus dem CI; leer = kein Autoupdate */
@@ -70,16 +71,52 @@ bool ota_newer(const char *a, const char *b) {
     return yp && !xp;  /* gleiche Nummer: die fertige Version ist neuer als eine Vorabversion */
 }
 
-static bool latest_tag(char *tag, size_t n) {
+/* Weg 1: github.com/…/releases/latest leitet auf …/releases/tag/<version> um. Kurze Antwort, kein
+ * Anfragen-Limit wie bei der API. */
+static bool latest_tag_redirect(char *tag, size_t n) {
+    WiFiClientSecure tls;
+    tls.setInsecure();
+    HTTPClient http;
+    http.setUserAgent("N8-WalkiTalki");
+    http.setConnectTimeout(10000);
+    http.setTimeout(10000);
+    http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+    const char *keys[] = {"Location"};
+    if (!http.begin(tls, "https://github.com/" OTA_REPO "/releases/latest")) return false;
+    http.collectHeaders(keys, 1);
+    int code = http.GET();
+    String loc = http.header("Location");
+    http.end();
+    int p = loc.lastIndexOf("/tag/");
+    Serial.printf("Update: github.com antwortet %d, %s\n", code, loc.c_str());
+    if ((code != 301 && code != 302) || p < 0) return false;
+    snprintf(tag, n, "%s", loc.substring(p + 5).c_str());
+    return tag[0] != 0;
+}
+
+/* Weg 2: GitHub-API */
+static bool latest_tag_api(char *tag, size_t n) {
     WiFiClientSecure tls;
     tls.setInsecure();  /* GitHub wechselt Zertifikate; das Image prüft der Bootloader selbst */
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setTimeout(10000);
+    http.setConnectTimeout(10000);
+    Serial.printf("Update: freier RAM intern %u KB, größter Block %u KB\n",
+                  (unsigned)(heap_caps_get_free_size(MALLOC_CAP_INTERNAL) / 1024),
+                  (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024));
     if (!http.begin(tls, "https://api.github.com/repos/" OTA_REPO "/releases/latest")) return false;
+    http.addHeader("Accept", "application/vnd.github+json");
     int code = http.GET();
     if (code != 200) {
-        set_status(true, "GitHub antwortet nicht (%d)", code);
+        char err[64] = "";
+        if (code < 0) tls.lastError(err, sizeof err);
+        if (code == 403 || code == 429)
+            set_status(true, "GitHub: zu viele Anfragen, später erneut (%d)", code);
+        else if (code < 0)
+            set_status(true, "GitHub nicht erreichbar: %s %s", http.errorToString(code).c_str(), err);
+        else
+            set_status(true, "GitHub antwortet mit Fehler %d", code);
         http.end();
         return false;
     }
@@ -117,7 +154,7 @@ static void ota_task(void *arg) {
     char tag[32];
     if (WiFi.status() != WL_CONNECTED) {
         set_status(true, "Kein WLAN – Update nicht möglich");
-    } else if (latest_tag(tag, sizeof tag)) {
+    } else if (latest_tag_redirect(tag, sizeof tag) || latest_tag_api(tag, sizeof tag)) {
         if (!ota_newer(tag, N8_VERSION)) {
             set_status(false, "Aktuell – neueste Version ist %s", tag);
         } else if (!install || !N8_ENV[0]) {
@@ -158,5 +195,5 @@ void ota_start(bool install) {
     if (busy) return;
     busy = true;
     set_status(false, "Suche nach Updates …");
-    if (xTaskCreatePinnedToCore(ota_task, "ota", 10240, (void *)(intptr_t)install, 2, NULL, 0) != pdPASS) busy = false;
+    if (xTaskCreatePinnedToCore(ota_task, "ota", 16384, (void *)(intptr_t)install, 2, NULL, 0) != pdPASS) busy = false;
 }

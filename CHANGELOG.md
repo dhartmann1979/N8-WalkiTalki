@@ -10,6 +10,7 @@
 - Simulator: neuer Selbsttest `n8sim --wischtest` (läuft im CI).
 - Neues Aussehen der Funk-Seite: zwei gleich hohe Gehäuse nebeneinander (hochkant untereinander), Seitenknöpfe genau mittig.
 - Oszilloskop hinter der PTT-Taste: zeigt beim Empfang und Senden den echten Ton, in Ruhe eine flache Linie.
+- Update-Prüfung über die Weiterleitung von github.com (ohne API-Limit), Fehlermeldungen nennen den Grund; Einstellungen zeigen das WLAN-Signal in dBm.
 - WLAN-Anzeige mit Signalbalken in der Kopfzeile (grau mit rotem Strich ohne Verbindung); die PTT-Taste leuchtet im Takt der Stimme.
 - **Autoupdate** über GitHub-Releases (Einstellungen → Update): lädt nur das Programm, WLAN und FRN-Konto bleiben erhalten. Neue Release-Datei `…-ota.bin`. CYD: neue Speicheraufteilung mit zwei App-Bereichen (einmal voll flashen).
 - Einstellungen → Ton → **Ton testen**: Piepton, 3 s Aufnahme, Wiedergabe; die Meldung nennt die Mikrofon-Spitze.
