@@ -133,4 +133,6 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "N8-WalkiTalki $TAG" --notes-file notes.md
+          PRE=""
+          case "$TAG" in *-*) PRE="--prerelease"; echo "Vorabversion zum Testen" > notes.md ;; esac
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "N8-WalkiTalki $TAG" --notes-file notes.md $PRE
