@@ -29,6 +29,8 @@ void app_unlock(void) { xSemaphoreGiveRecursive(mtx); }
 void app_audio_play(const int16_t *pcm, int n) { board_audio_play(pcm, n); }
 void app_audio_mic(bool on) { board_audio_mic(on); }
 int app_audio_record(int16_t *pcm, int max) { return board_audio_record(pcm, max); }
+bool app_audio_dtmf(char key) { return board_audio_dtmf(key, 150); }
+bool app_audio_dtmf_busy(void) { return board_audio_dtmf_busy(); }
 bool app_clock(char *hhmm) {
     time_t t = time(NULL);
     if (t < 1600000000) return false;  /* noch keine Zeit aus dem Netz */

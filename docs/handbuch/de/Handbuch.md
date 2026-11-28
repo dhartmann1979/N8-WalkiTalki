@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.1"
+version: "0.4.2"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.1 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.2 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -125,11 +125,15 @@ LilyGO-Geräte brauchen keinen.
 ### 3.4 Update
 
 **Automatisch (empfohlen):** Ab Version 0.4.1 holt sich das Gerät neue Versionen selbst von GitHub.
-30 Sekunden nach dem Verbinden mit dem WLAN und danach alle 12 Stunden schaut es nach; während eines
-Durchgangs nie. Gibt es eine neuere Version, lädt es nur das Programm (`…-ota.bin`), startet neu und behält
+30 Sekunden nach dem Verbinden mit dem WLAN und danach **zu jeder vollen Stunde** schaut es nach (solange
+die Uhrzeit aus dem Netz noch fehlt: stündlich ab dem Start). Läuft gerade ein Durchgang, wird direkt danach
+geprüft. Gibt es eine neuere Version, lädt es nur das Programm (`…-ota.bin`), startet neu und behält
 **WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → Update** stehen die eigene Version, der
 letzte Stand und der Knopf **Jetzt prüfen**; *Automatisch: Aus* schaltet das selbstständige Laden ab.
 Vorabversionen (z. B. `v0.4.1-test4`) werden nicht automatisch verteilt.
+
+> Wer noch eine Version **vor 0.4.1** hat, findet unter *Einstellungen* weder *Update* noch *WLAN-Signal*.
+> Dann einmal das volle Image einer aktuellen Version an 0x0 aufspielen; ab da läuft alles von selbst.
 
 **Von Hand:** Das volle Image an 0x0 überschreibt auch den Speicher der Einstellungen – danach müssen WLAN
 und FRN-Konto neu eingetragen werden. Wer die Einstellungen behalten will, schreibt nur
@@ -224,7 +228,7 @@ Klappt es nicht, steht dort der Grund:
 | Sprechblasen | **Chat** – nur mit Tastatur oder wenn eingeschaltet; die rote Zahl zählt ungelesene Nachrichten |
 | Personen | **Stationen** im Raum |
 | Zahnrad | **Einstellungen** |
-| Balken | **WLAN-Signal**: 4 grün = sehr gut, 3 grün = gut, 2 gelb = mäßig, 1 rot = schwach; grau mit rotem Strich = kein WLAN |
+| Balken | **WLAN-Signal** (die Zahl in dBm steht unter *Einstellungen → Verbindung*): 4 grün = sehr gut, 3 grün = gut, 2 gelb = mäßig, 1 rot = schwach; grau mit rotem Strich = kein WLAN |
 | Ein/Aus (rot) | Display aus- und wieder einschalten (das Gerät bleibt verbunden) |
 
 <p align="center"><img src="../../screenshots/tdeck-offline.png" alt="Ohne WLAN"></p>
@@ -307,7 +311,20 @@ Der grüne Chip über der PTT-Taste zeigt die Betriebsart. Antippen wechselt der
 
 Die Betriebsart bleibt nach einem Neustart erhalten.
 
-### 6.4 Raum wechseln
+### 6.4 DTMF-Töne senden
+
+<p align="center"><img src="../../screenshots/tdeck-dtmf.png" alt="DTMF-Tastenfeld"> <img src="../../screenshots/cyd-dtmf.png" alt="DTMF am CYD"></p>
+
+Der Knopf **#** neben der Betriebsart schaltet zwischen PTT-Taste und **DTMF-Tastenfeld** um (0–9, \*, #,
+A–D). Ein Tipp auf eine Taste tastet selbst auf, sendet den Ton (150 ms) und lässt danach wieder los.
+Mehrere Tasten schnell hintereinander werden als Folge in einem Durchgang gesendet (Pause 100 ms). Leise
+ist der Ton auch im eigenen Lautsprecher zu hören. Mit Tastatur (T-Deck) gehen die Ziffern direkt, wenn das
+Tastenfeld ausgewählt ist. Gedacht ist das vor allem zum **Prüfen der Tonübertragung**, ohne ins Mikrofon zu
+sprechen. Gesendet wird nur in **QRV**; im Demo-Betrieb ist der Ton nur im Lautsprecher zu hören.
+Noch einmal **#** antippen bringt die PTT-Taste zurück. Am T-Embed (PTT am Drehknopf) gibt es das
+Tastenfeld noch nicht.
+
+### 6.5 Raum wechseln
 
 <p align="center"><img src="../../screenshots/tdeck-raum.png" alt="Raum wählen"></p>
 
@@ -358,7 +375,7 @@ Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
 
 | Bereich | Einstellung | Bedeutung |
 |---|---|---|
-| Verbindung | – | zeigt WLAN und IP-Adresse |
+| Verbindung | – | zeigt WLAN, IP-Adresse und **WLAN-Signal** in dBm |
 | Darstellung | Farbprofil | N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight – wie in den N8-Portalen |
 | | Funkgerät | Design von Gehäuse und Display, wie im N8-Client |
 | | Chat | Automatisch, Immer an, Aus (Kapitel 7) |
@@ -368,6 +385,7 @@ Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
 | | Ton testen | Piept zweimal, nimmt dann 3 s auf und spielt sie ab (Kapitel 11.1) |
 | WLAN | Name, Passwort, Suchen | Kapitel 4.2 |
 | FRN-Konto | Server … Raum | Kapitel 4.3 |
+| Update | Version, Automatisch, Jetzt prüfen | Kapitel 3.4 |
 | Gerät | – | Gerätename, Displaygröße, ob eine Tastatur erkannt ist |
 
 Alles wird im Gerät gespeichert und gilt nach dem Neustart weiter.

@@ -45,6 +45,8 @@ static struct {
 
     /* UI → Netz */
     bool want_tx;
+    char dtmf_q[32];
+    int dtmf_n;
     char text_q[TEXT_Q][200];
     int text_n;
 
@@ -323,11 +325,30 @@ int app_net_tick(uint32_t now) {
     /* Wünsche der Oberfläche umsetzen */
     app_lock();
     bool want_tx = sh.want_tx && sh.mode == N8_MODE_QRV;
+    bool dtmf_waiting = sh.dtmf_n > 0;
     char texts[TEXT_Q][200];
     int nt = sh.text_n;
     memcpy(texts, sh.text_q, sizeof texts);
     sh.text_n = 0;
     app_unlock();
+
+    /* DTMF: tastet selbst auf, sendet die Töne nacheinander (150 ms Ton, 100 ms Pause) und lässt
+     * 400 ms nach dem letzten Ton wieder los – außer PTT wird gehalten */
+    static bool dtmf_tx;
+    static uint32_t dtmf_next;
+    if (dtmf_waiting && frn.state == FRN_ONLINE) dtmf_tx = true;
+    if (dtmf_tx && tx_active && frn.tx == FRN_TX_ON && dtmf_waiting && (int32_t)(now - dtmf_next) >= 0 &&
+        !app_audio_dtmf_busy()) {
+        app_lock();
+        char k = sh.dtmf_q[0];
+        memmove(sh.dtmf_q, sh.dtmf_q + 1, --sh.dtmf_n);
+        app_unlock();
+        app_audio_dtmf(k);
+        dtmf_next = now + 250;
+    }
+    if (dtmf_tx && !dtmf_waiting && !app_audio_dtmf_busy() && (int32_t)(now - dtmf_next) >= 150) dtmf_tx = false;
+    if (frn.state != FRN_ONLINE) dtmf_tx = false;
+    want_tx = want_tx || dtmf_tx;
 
     for (int i = 0; i < nt; i++) frn_send_text(&frn, texts[i], "");
 
@@ -355,8 +376,10 @@ int app_net_tick(uint32_t now) {
             /* Server hat das Senden beendet (keine Freigabe) */
             app_audio_mic(false);
             tx_active = false;
+            dtmf_tx = false;
             app_lock();
             sh.want_tx = false;
+            sh.dtmf_n = 0;
             app_unlock();
         }
     }
@@ -386,10 +409,19 @@ void app_ui_ptt(bool pressed) {
     app_unlock();
 }
 
+void app_ui_dtmf(char key) {
+    app_lock();
+    if (sh.mode == N8_MODE_QRV && sh.dtmf_n < (int)sizeof sh.dtmf_q) sh.dtmf_q[sh.dtmf_n++] = key;
+    app_unlock();
+}
+
 void app_ui_mode(n8_mode_t mode) {
     app_lock();
     sh.mode = mode;
-    if (mode != N8_MODE_QRV) sh.want_tx = false;
+    if (mode != N8_MODE_QRV) {
+        sh.want_tx = false;
+        sh.dtmf_n = 0;
+    }
     app_unlock();
 }
 

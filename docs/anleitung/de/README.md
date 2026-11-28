@@ -34,7 +34,8 @@
 
 ### Updates
 
-Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → Update, *Automatisch: An*), lädt nur das
+Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → Update, *Automatisch: An*): kurz nach dem
+Verbinden mit dem WLAN und danach zu jeder vollen Stunde. Es lädt nur das
 Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort. Von Hand geht es ohne Datenverlust mit
 `n8-walkitalki-<gerät>-ota.bin` an Adresse **0x10000**.
 
@@ -150,6 +151,14 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 
 <p align="center"><img src="../../screenshots/tdeck-qrl.png" alt="Betriebsart QRL"></p>
 
+### DTMF-Töne
+
+<p align="center"><img src="../../screenshots/tdeck-dtmf.png" alt="DTMF-Tastenfeld"></p>
+
+Der Knopf **#** neben der Betriebsart schaltet auf ein **DTMF-Tastenfeld** um (0–9, \*, #, A–D). Jeder Tipp
+tastet selbst auf, sendet den Ton und lässt wieder los – praktisch, um die Tonübertragung zu prüfen. Mit der
+Tastatur des T-Deck gehen die Ziffern direkt. Noch einmal **#** bringt die PTT-Taste zurück.
+
 ### Mit Trackball und Tastatur bedienen
 
 - Trackball **rollen** (bzw. Drehknopf **drehen**) wählt den nächsten oder vorigen Knopf (Rahmen in der Akzentfarbe).
@@ -187,8 +196,10 @@ Rufzeichen, Name und Ort. Rechts: Lautsprecher = spricht gerade, grün = da, gel
 - **Funkgerät**: Design von Gehäuse und Display, wie im N8-Client.
 - **Chat**: siehe oben.
 - **Helligkeit** des Displays.
+- **Verbindung**: WLAN, IP-Adresse und WLAN-Signal in dBm.
 - **Ton**: Lautstärke und Mikrofon-Verstärkung.
 - **WLAN** und **FRN-Konto**: siehe *Einrichten*.
+- **Update**: eigene Version, *Automatisch* an/aus, *Jetzt prüfen*.
 
 Alles wird im Gerät gespeichert und gilt auch nach dem Neustart.
 

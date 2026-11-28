@@ -2,6 +2,7 @@
 #if defined(ARDUINO)
 
 #include <Arduino.h>
+#include <math.h>
 
 #include "audio_common.h"
 #include "board.h"
@@ -21,6 +22,68 @@ static void scope_tap(const int16_t *s, int n) {
     memcpy(scope_buf, s, n * 2);
     if (n < AUDIO_CHUNK) memset(scope_buf + n, 0, (AUDIO_CHUNK - n) * 2);
     scope_at = millis();
+}
+
+/* ---------------------------------------------------------------- DTMF */
+static struct {
+    volatile bool active;
+    float w1, w2;
+    uint32_t t0;
+    int done, total;
+} dtmf;
+
+static bool dtmf_freq(char k, float *f1, float *f2) {
+    static const char keys[] = "123A456B789C*0#D";
+    static const float row[4] = {697, 770, 852, 941}, col[4] = {1209, 1336, 1477, 1633};
+    if (k >= 'a' && k <= 'd') k -= 32;
+    const char *p = strchr(keys, k);
+    if (!k || !p) return false;
+    int i = (int)(p - keys);
+    *f1 = row[i / 4];
+    *f2 = col[i % 4];
+    return true;
+}
+
+static inline int16_t dtmf_sample(int n, float amp) {
+    return (int16_t)(amp * (sinf(dtmf.w1 * n) + sinf(dtmf.w2 * n)));
+}
+
+bool board_audio_dtmf(char key, int ms) {
+    float f1, f2;
+    if (!dtmf_freq(key, &f1, &f2)) return false;
+    dtmf.active = false;
+    dtmf.w1 = 6.2831853f * f1 / AUDIO_RATE;
+    dtmf.w2 = 6.2831853f * f2 / AUDIO_RATE;
+    dtmf.total = AUDIO_RATE * ms / 1000;
+    dtmf.done = 0;
+    dtmf.t0 = millis();
+    dtmf.active = true;
+    /* leise im Lautsprecher mithören; auf 300 ms auffüllen, damit die Wiedergabe sicher anläuft */
+    if (hw && hw->spk_write) {
+        int16_t b[160];
+        int len = dtmf.total < 2400 ? 2400 : dtmf.total;
+        for (int pos = 0; pos < len; pos += 160) {
+            for (int j = 0; j < 160; j++) b[j] = pos + j < dtmf.total ? dtmf_sample(pos + j, 3000) : 0;
+            play_ring.put(b, 160);
+        }
+    }
+    return true;
+}
+
+bool board_audio_dtmf_busy(void) { return dtmf.active && millis() - dtmf.t0 < (uint32_t)(dtmf.total / 8 + 20); }
+
+/* Fällige DTMF-Samples (nach der Zeit, damit sie im Takt gesendet werden) */
+static int dtmf_take(int16_t *out, int max) {
+    int due = (int)((millis() - dtmf.t0) * (AUDIO_RATE / 1000));
+    if (due > dtmf.total) due = dtmf.total;
+    int n = due - dtmf.done;
+    if (n > max) n = max;
+    if (n < 0) n = 0;
+    for (int i = 0; i < n; i++) out[i] = dtmf_sample(dtmf.done + i, 11000);
+    dtmf.done += n;
+    if (dtmf.done >= dtmf.total) dtmf.active = false;
+    if (n) scope_tap(out, n);
+    return n;
 }
 
 static void speaker_task(void *) {
@@ -78,7 +141,13 @@ void board_audio_mic(bool on) {
     if (on) rec_ring.clear();
     mic_on = on;
 }
-int board_audio_record(int16_t *pcm, int max) { return rec_ring.get(pcm, max); }
+int board_audio_record(int16_t *pcm, int max) {
+    if (dtmf.active) {
+        rec_ring.clear();  /* Mikrofon solange überdecken */
+        return dtmf_take(pcm, max);
+    }
+    return rec_ring.get(pcm, max);
+}
 void board_audio_volume(uint8_t p) { volume = p > 100 ? 100 : p; }
 void board_audio_mic_gain(uint8_t p) { mic_gain = p > 100 ? 100 : p; }
 

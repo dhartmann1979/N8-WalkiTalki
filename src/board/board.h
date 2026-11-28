@@ -56,6 +56,10 @@ void board_audio_mic_gain(uint8_t percent);
 bool board_audio_has_mic(void);
 /* Zuletzt gespielte oder aufgenommene Samples für das Oszilloskop; 0 = gerade nichts */
 int board_audio_scope(int16_t *out, int max);
+/* DTMF-Ton (0-9, *, #, A-D) für ms Millisekunden: ersetzt beim Senden das Mikrofon und ist leise im
+ * Lautsprecher zu hören. false = unbekannte Taste */
+bool board_audio_dtmf(char key, int ms);
+bool board_audio_dtmf_busy(void);
 
 /* ---- Tasten und Anzeigen am Gerät ---- */
 

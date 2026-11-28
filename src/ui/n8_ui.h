@@ -51,12 +51,15 @@ typedef struct {
     void (*wifi_scan)(void);
     void (*audio_test)(void);  /* Einstellungen → Ton testen */
     void (*update_check)(void);  /* Einstellungen → Update → Jetzt prüfen */
+    void (*dtmf)(char key);      /* DTMF-Tastenfeld: Ton senden */
 } n8_ui_callbacks_t;
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
 
 /* Neuen Zustand anzeigen; nur geänderte Teile werden neu gezeichnet. */
 void n8_ui_update(const n8_model_t *m);
+/* DTMF-Tastenfeld statt PTT-Taste zeigen (Umschalter „#“ neben der Betriebsart) */
+void n8_ui_set_dtmf(bool on);
 
 /* Stationsliste ersetzen */
 void n8_ui_set_stations(const n8_station_t *list, int count);

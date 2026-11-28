@@ -54,6 +54,8 @@ static struct {
     lv_obj_t *lcd, *arrow, *call, *timer, *info, *seg[MAX_SEG];
     lv_obj_t *ptt, *ptt_icon, *ptt_lbl, *chip, *chip_icon, *chip_lbl;
     lv_obj_t *scope;       /* Oszilloskop hinter der PTT-Taste */
+    lv_obj_t *dtmf_btn, *dtmf_pad;  /* Umschalter und DTMF-Tastenfeld */
+    bool dtmf_on;
     /* Chat */
     lv_obj_t *chat_list, *chat_ta, *chat_title;
     int chat_count;
@@ -226,7 +228,7 @@ static lv_obj_t *round_btn(lv_obj_t *parent, int d, const char *icon, const lv_f
 /* WLAN-Signal: vier ansteigende Balken; ohne Verbindung grau mit rotem Strich */
 static lv_obj_t *build_wifi(lv_obj_t *parent) {
     const metrics_t *m = &ui.m;
-    int bw = m->big ? 4 : 3, step = m->big ? 4 : 3, h0 = m->big ? 5 : 4;
+    int bw = m->big ? 5 : 4, step = m->big ? 4 : 3, h0 = m->big ? 6 : 5;
     lv_obj_t *w = box(parent);
     lv_obj_set_size(w, 4 * bw + 3 * 2, h0 + 3 * step);
     for (int i = 0; i < 4; i++) {
@@ -678,6 +680,98 @@ static void set_level(int lit) {
     ui.lit = lit;
 }
 
+/* ------------------------------------------------------------------ DTMF */
+
+static void style_dtmf_btn(void) {
+    if (!ui.dtmf_btn) return;
+    lv_color_t c = ui.cfg.monochrome ? lv_color_black() : ui.look.accent;
+    lv_obj_set_style_border_color(ui.dtmf_btn, c, 0);
+    lv_obj_set_style_border_opa(ui.dtmf_btn, ui.dtmf_on ? LV_OPA_COVER : 110, 0);
+    lv_obj_set_style_bg_color(ui.dtmf_btn, c, 0);
+    lv_obj_set_style_bg_opa(ui.dtmf_btn, ui.dtmf_on ? (ui.cfg.monochrome ? LV_OPA_COVER : 140) : 30, 0);
+    lv_obj_set_style_text_color(lv_obj_get_child(ui.dtmf_btn, 0),
+                                ui.dtmf_on && ui.cfg.monochrome ? lv_color_white() : ui.look.text, 0);
+}
+
+static void show_dtmf(void) {
+    style_dtmf_btn();
+    if (!ui.dtmf_pad || !ui.ptt) return;
+    if (ui.dtmf_on) {
+        lv_obj_add_flag(ui.ptt, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_remove_flag(ui.dtmf_pad, LV_OBJ_FLAG_HIDDEN);
+    } else {
+        lv_obj_remove_flag(ui.ptt, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_add_flag(ui.dtmf_pad, LV_OBJ_FLAG_HIDDEN);
+    }
+}
+
+void n8_ui_set_dtmf(bool on) {
+    ui.dtmf_on = on;
+    show_dtmf();
+}
+
+static void dtmf_toggle_cb(lv_event_t *e) {
+    (void)e;
+    n8_ui_set_dtmf(!ui.dtmf_on);
+}
+
+static void dtmf_send(char k) {
+    if (ui.cur.mode != N8_MODE_QRV) {
+        n8_ui_toast("DTMF nur in Betriebsart QRV", true);
+        return;
+    }
+    if (ui.cb.dtmf) ui.cb.dtmf(k);
+}
+
+static void dtmf_pad_cb(lv_event_t *e) {
+    lv_obj_t *bm = lv_event_get_target(e);
+    if (lv_event_get_code(e) == LV_EVENT_KEY) {
+        /* Tastatur am Gerät: Ziffern, *, # und A–D direkt senden */
+        uint32_t k = lv_event_get_key(e);
+        if ((k >= '0' && k <= '9') || k == '*' || k == '#' || (k >= 'A' && k <= 'D') || (k >= 'a' && k <= 'd'))
+            dtmf_send((char)(k >= 'a' ? k - 32 : k));
+        return;
+    }
+    uint32_t id = lv_buttonmatrix_get_selected_button(bm);
+    const char *t = lv_buttonmatrix_get_button_text(bm, id);
+    if (t && t[0]) dtmf_send(t[0]);
+}
+
+static void build_dtmf_pad(lv_obj_t *parent) {
+    static const char *map[] = {"1", "2", "3", "A", "\n", "4", "5", "6", "B", "\n",
+                                "7", "8", "9", "C", "\n", "*", "0", "#", "D", ""};
+    const metrics_t *m = &ui.m;
+    lv_color_t acc = ui.cfg.monochrome ? lv_color_black() : ui.look.accent;
+    lv_obj_t *bm = ui.dtmf_pad = lv_buttonmatrix_create(parent);
+    lv_buttonmatrix_set_map(bm, map);
+    lv_obj_add_flag(bm, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_set_size(bm, lv_pct(100), lv_pct(100));
+    lv_obj_center(bm);
+    lv_obj_set_style_bg_opa(bm, LV_OPA_TRANSP, 0);
+    lv_obj_set_style_border_width(bm, 0, 0);
+    lv_obj_set_style_pad_all(bm, m->big ? 6 : 3, 0);
+    lv_obj_set_style_pad_gap(bm, m->big ? 6 : 3, 0);
+    /* Tasten halb durchsichtig: das Oszilloskop bleibt dahinter sichtbar */
+    lv_obj_set_style_radius(bm, m->big ? 10 : 6, LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(bm, ui.cfg.monochrome ? lv_color_white() : n8_rgb(ui.look.skin->body_bottom), LV_PART_ITEMS);
+    lv_obj_set_style_bg_opa(bm, ui.cfg.monochrome ? LV_OPA_COVER : 150, LV_PART_ITEMS);
+    lv_obj_set_style_border_width(bm, 1, LV_PART_ITEMS);
+    lv_obj_set_style_border_color(bm, acc, LV_PART_ITEMS);
+    lv_obj_set_style_border_opa(bm, 150, LV_PART_ITEMS);
+    lv_obj_set_style_shadow_width(bm, 0, LV_PART_ITEMS);
+    lv_obj_set_style_text_font(bm, m->big ? &n8_sans_bold_20 : &n8_sans_bold_14, LV_PART_ITEMS);
+    lv_obj_set_style_text_color(bm, ui.cfg.monochrome ? lv_color_black()
+                                                    : n8_rgb(ui.look.skin->light_body ? 0xFF17202B : 0xFFFFFFFF),
+                                LV_PART_ITEMS);
+    lv_obj_set_style_bg_color(bm, lv_color_hex(N8_TX), LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_bg_opa(bm, LV_OPA_COVER, LV_PART_ITEMS | LV_STATE_PRESSED);
+    lv_obj_set_style_outline_width(bm, 2, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
+    lv_obj_set_style_outline_color(bm, acc, LV_PART_ITEMS | LV_STATE_FOCUS_KEY);
+    lv_obj_add_event_cb(bm, dtmf_pad_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_add_event_cb(bm, dtmf_pad_cb, LV_EVENT_KEY, NULL);
+    lv_group_add_obj(ui.group, bm);
+}
+
 /* Rechte bzw. untere Hälfte: Gehäuse wie das Funkgerät, oben die Betriebsart, darunter ein
  * Oszilloskop-Bildschirm mit der PTT-Taste in der Mitte. Gibt das Gehäuse zurück. */
 static lv_obj_t *build_ptt_panel(lv_obj_t *page, bool chip_right) {
@@ -689,6 +783,12 @@ static lv_obj_t *build_ptt_panel(lv_obj_t *page, bool chip_right) {
     lv_obj_set_flex_align(top, chip_right ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
                           LV_FLEX_ALIGN_CENTER);
     build_chip(top);
+    /* Umschalter auf das DTMF-Tastenfeld */
+    const metrics_t *m = &ui.m;
+    lv_obj_t *db = ui.dtmf_btn = round_btn(top, m->big ? 30 : 24, "#", m->f_bold);
+    lv_obj_set_style_radius(db, 10, 0);
+    lv_obj_set_style_border_width(db, 1, 0);
+    lv_obj_add_event_cb(db, dtmf_toggle_cb, LV_EVENT_CLICKED, NULL);
 
     lv_obj_t *scr = box(p);
     lcd_style(scr);
@@ -722,6 +822,8 @@ static void place_ptt(lv_obj_t *page, lv_obj_t *panel) {
     build_ptt(scr, d);
     lv_obj_add_flag(ui.ptt, LV_OBJ_FLAG_IGNORE_LAYOUT);
     lv_obj_center(ui.ptt);
+    build_dtmf_pad(scr);
+    show_dtmf();
 }
 
 static void build_radio_page(lv_obj_t *page) {
@@ -1546,6 +1648,7 @@ static void build(void) {
     memset(ui.pages, 0, sizeof ui.pages);
     ui.strip = ui.st_count = NULL;
     ui.chip = ui.ptt = NULL;
+    ui.dtmf_btn = ui.dtmf_pad = NULL;
     ui.chat_list = ui.chat_ta = NULL;
     ui.st_list = NULL;
     ui.sig_info = ui.upd_info = NULL;

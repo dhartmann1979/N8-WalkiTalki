@@ -23,6 +23,8 @@ void app_unlock(void);
 void app_audio_play(const int16_t *pcm, int n);   /* Ton ausgeben (8 kHz) */
 void app_audio_mic(bool on);                       /* Mikrofon an/aus */
 int app_audio_record(int16_t *pcm, int max);       /* aufgenommene Samples holen (8 kHz) */
+bool app_audio_dtmf(char key);                     /* DTMF-Ton (150 ms) statt Mikrofon */
+bool app_audio_dtmf_busy(void);
 bool app_clock(char *hhmm);                        /* Uhrzeit „19:09“, false = unbekannt */
 
 void app_init(const n8_account_t *acc, n8_mode_t mode);
@@ -53,6 +55,7 @@ void app_net_wifi(bool up, const char *info);
 void app_ui_ptt(bool pressed);
 void app_ui_mode(n8_mode_t mode);
 void app_ui_send_text(const char *text);
+void app_ui_dtmf(char key);                        /* DTMF-Ton senden (tastet selbst auf) */
 /* Zustand in die Oberfläche übertragen (alle ~20 ms aus dem LVGL-Task) */
 void app_ui_sync(n8_model_t *model, uint32_t now);
 

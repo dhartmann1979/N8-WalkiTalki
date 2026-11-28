@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.2 – 2026-11-28
+
+- **DTMF-Tastenfeld**: Der Knopf **#** neben der Betriebsart schaltet zwischen PTT-Taste und Tastenfeld (0–9, *, #, A–D) um. Jeder Tipp tastet selbst auf, sendet den Ton und lässt wieder los; mehrere Tasten gehen als Folge in einem Durchgang. Der Ton ist leise im eigenen Lautsprecher zu hören. Gedacht zum Prüfen der Tonübertragung.
+- Autoupdate prüft jetzt **zu jeder vollen Stunde** (vorher alle 12 Stunden); fällt die volle Stunde in einen Durchgang, wird direkt danach geprüft.
+- WLAN-Balken in der Kopfzeile größer.
+- Handbuch und Anleitung: DTMF, stündliches Update, wo WLAN-Signal und Update in den Einstellungen stehen; neue Bilder `tdeck-dtmf` und `cyd-dtmf`.
+
 ## 0.4.1 – 2026-11-28
 
 - Startmeldungen über USB (115200 Baud), damit sich Startprobleme finden lassen.

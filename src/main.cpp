@@ -129,9 +129,18 @@ static void on_scan(void) { net_scan(); }
 
 static void on_update_check(void) { ota_start(true); }
 
-/* Autoupdate: 30 s nach dem ersten WLAN-Kontakt, danach alle 12 Stunden; nie während eines Durchgangs */
+static void on_dtmf(char key) {
+    Serial.printf("DTMF %c\n", key);
+    if (demo) board_audio_dtmf(key, 150);  /* Demo: nur im Lautsprecher */
+    else app_ui_dtmf(key);
+}
+
+/* Autoupdate: 30 s nach dem ersten WLAN-Kontakt, danach zu jeder vollen Stunde (ohne Uhrzeit aus dem
+ * Netz: stündlich ab dem Start). Nie während eines Durchgangs – dann wird gleich danach geprüft. */
 static void update_loop(uint32_t now) {
-    static uint32_t next;
+    static uint32_t first_at, last_at;
+    static int last_hour = -1;
+    static bool pending;
     bool changed, err;
     const char *st = ota_status(&changed, &err);
     if (changed) {
@@ -141,10 +150,29 @@ static void update_loop(uint32_t now) {
                          (strstr(st, "Lade") && !strstr(st, "%"));
         if (important) n8_ui_toast(st, err);
     }
-    if (!n8_ui_config()->auto_update || WiFi.status() != WL_CONNECTED || ota_busy()) return;
-    if (!next) next = now + 30000;
-    if ((int32_t)(now - next) < 0 || model.tx || model.rx) return;
-    next = now + 12UL * 3600 * 1000;
+    if (!n8_ui_config()->auto_update || WiFi.status() != WL_CONNECTED) {
+        first_at = 0;
+        return;
+    }
+    if (!first_at) {
+        first_at = now + 30000;
+        pending = true;  /* einmal kurz nach dem Verbinden */
+    }
+    time_t t = time(NULL);
+    if (t > 1600000000) {
+        struct tm tm;
+        localtime_r(&t, &tm);
+        if (last_hour < 0) last_hour = tm.tm_hour;
+        if (tm.tm_hour != last_hour) {  /* volle Stunde */
+            last_hour = tm.tm_hour;
+            pending = true;
+        }
+    } else if (last_at && now - last_at >= 3600UL * 1000) {
+        pending = true;
+    }
+    if (!pending || (int32_t)(now - first_at) < 0 || ota_busy() || model.tx || model.rx) return;
+    pending = false;
+    last_at = now;
     if (strcmp(N8_VERSION, "dev") != 0) ota_start(true);
 }
 
@@ -288,6 +316,7 @@ void setup() {
 
     n8_ui_callbacks_t cb = {};
     cb.ptt = on_ptt;
+    cb.dtmf = on_dtmf;
     cb.mode = on_mode;
     cb.send_text = on_send;
     cb.settings_changed = on_settings;
