@@ -484,6 +484,7 @@ void setup() {
     board_init(&board);
     BOOT_LOG("Geräte-Schicht fertig: %s %ux%u, Touch %d, Tastatur %d", board.name, board.width, board.height,
              board.has_touch, board.has_keyboard);
+    ota_init();  /* vor allem anderen, solange der Speicher noch am Stück frei ist */
     board_audio_init();
     BOOT_LOG("Ton fertig");
 

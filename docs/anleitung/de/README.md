@@ -37,7 +37,8 @@
 Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → System → Update, *Automatisch: An*): kurz nach dem
 Verbinden mit dem WLAN und danach zu jeder vollen Stunde. Es lädt nur das
 Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort; klappt es nicht, steht dort der genaue
-Grund (z. B. *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*).
+Grund (z. B. *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*). Bis 0.4.4 blieb die Prüfung manchmal bei
+*Suche nach Updates …* stehen; ab 0.4.5 ist das behoben – einmal von Hand aufspielen (siehe unten).
 
 **Von Hand ohne Datenverlust:** beim Release `n8-walkitalki-<gerät>-ota.bin` laden (T-Deck: `…-tdeck-ota.bin`,
 T-Deck Plus: `…-tdeck-plus-ota.bin`), im ESP Web Flasher verbinden, **kein** *Erase Flash*, Adresse

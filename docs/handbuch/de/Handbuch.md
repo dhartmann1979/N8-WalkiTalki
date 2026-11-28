@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.4"
+version: "0.4.5"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.4 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.5 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -146,8 +146,13 @@ danach müssen WLAN und FRN-Konto neu eingetragen werden. Wer die Einstellungen 
 Danach startet das Gerät mit allen bisherigen Einstellungen. Zusätzlich lassen sich die Einstellungen vorher
 auf die SD-Karte sichern (Kapitel 9.2).
 
+> Bis einschließlich 0.4.4 konnte die Prüfung bei *Suche nach Updates …* stehen bleiben (der Update-Task
+> fand keinen Speicher). Ab **0.4.5** ist das behoben – wer davor ist, spielt 0.4.5 einmal von Hand als
+> `…-ota.bin` an 0x10000 auf (siehe unten), danach geht es automatisch.
+
 **Wenn das Autoupdate nicht klappt:** Unter **Einstellungen → System → Update** steht nach *Jetzt prüfen*
-genau, an welcher Stelle es hängt, z. B. *github.com nicht erreichbar*, *Download-Server antwortet 403*
+jede Stufe (*Frage github.com …*, *Frage GitHub-API …*, *Lade … %*) und bei einem Fehler genau, an welcher
+Stelle es hängt, z. B. *keine Antwort seit 60 s bei „Frage github.com …“*, *github.com nicht erreichbar*, *Download-Server antwortet 403*
 oder *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*. Diesen Text bitte bei Fehlermeldungen mitschicken.
 
 > Beim CYD hat sich mit 0.4.1 die Aufteilung des Speichers geändert (Platz für das Autoupdate). Einmal muss

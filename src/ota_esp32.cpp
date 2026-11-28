@@ -18,6 +18,7 @@ static volatile bool busy;
 static char status_text[128] = "Noch nicht geprüft";
 static volatile bool status_changed, status_error;
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
+static volatile uint32_t status_at;  /* wann sich der Stand zuletzt geändert hat */
 
 static void set_status(bool err, const char *fmt, ...) {
     char b[sizeof status_text];
@@ -29,11 +30,22 @@ static void set_status(bool err, const char *fmt, ...) {
     memcpy(status_text, b, sizeof b);
     status_changed = true;
     status_error = err;
+    status_at = millis();
     portEXIT_CRITICAL(&mux);
     Serial.printf("Update: %s\n", b);
 }
 
 const char *ota_status(bool *changed, bool *is_error) {
+    /* Hängt eine Stufe länger als 60 s, das sagen – mit der Stufe, an der es hängt */
+    static uint32_t warned_at;
+    if (busy && status_at && millis() - status_at > 60000 && warned_at != status_at) {
+        char st[sizeof status_text];
+        portENTER_CRITICAL(&mux);
+        memcpy(st, status_text, sizeof st);
+        portEXIT_CRITICAL(&mux);
+        if (!strstr(st, "keine Antwort")) set_status(true, "Update: keine Antwort seit 60 s bei „%.60s“", st);
+        warned_at = status_at;
+    }
     static char copy[sizeof status_text];
     portENTER_CRITICAL(&mux);
     memcpy(copy, status_text, sizeof copy);
@@ -79,8 +91,10 @@ static unsigned heap_kb(void) { return (unsigned)(heap_caps_get_largest_free_blo
 
 static bool latest_tag_redirect(char *tag, size_t n) {
     redir_diag[0] = 0;
+    set_status(false, "Frage github.com … (RAM %u KB)", heap_kb());
     WiFiClientSecure tls;
     tls.setInsecure();
+    tls.setHandshakeTimeout(20);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setConnectTimeout(10000);
@@ -103,8 +117,10 @@ static bool latest_tag_redirect(char *tag, size_t n) {
 
 /* Weg 2: GitHub-API */
 static bool latest_tag_api(char *tag, size_t n) {
+    set_status(false, "Frage GitHub-API … (github.com: %s)", redir_diag[0] ? redir_diag : "?");
     WiFiClientSecure tls;
     tls.setInsecure();  /* GitHub wechselt Zertifikate; das Image prüft der Bootloader selbst */
+    tls.setHandshakeTimeout(20);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setTimeout(10000);
@@ -164,6 +180,7 @@ static void download(const char *tag, const char *url) {
     {
         WiFiClientSecure tls;
         tls.setInsecure();
+        tls.setHandshakeTimeout(20);
         HTTPClient http;
         http.setUserAgent("N8-WalkiTalki");
         http.setConnectTimeout(15000);
@@ -195,6 +212,7 @@ static void download(const char *tag, const char *url) {
     }
     WiFiClientSecure tls;
     tls.setInsecure();
+    tls.setHandshakeTimeout(20);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setConnectTimeout(15000);
@@ -273,8 +291,7 @@ static void download(const char *tag, const char *url) {
     ESP.restart();
 }
 
-static void ota_task(void *arg) {
-    bool install = (bool)(intptr_t)arg;
+static void ota_check(bool install) {
     char tag[32];
     if (WiFi.status() != WL_CONNECTED) {
         set_status(true, "Kein WLAN – Update nicht möglich");
@@ -291,13 +308,43 @@ static void ota_task(void *arg) {
             download(tag, url);
         }
     }
-    busy = false;
-    vTaskDelete(NULL);
+}
+
+/* Der Update-Task wird gleich beim Start angelegt und wartet dann auf Aufträge. Vorher wurde er bei
+ * jeder Prüfung neu erzeugt; mit LVGL, WLAN und Ton fand sich dafür aber oft kein 16-KB-Block internen
+ * Speichers mehr – der Task startete nie und die Anzeige blieb bei „Suche nach Updates …“ stehen.
+ * Der Stack muss intern liegen, weil beim Schreiben in den Flash der PSRAM-Cache abgeschaltet ist. */
+#if defined(BOARD_HAS_PSRAM)
+#define OTA_STACK 16384
+#else
+#define OTA_STACK 12288
+#endif
+static TaskHandle_t ota_handle;
+static volatile bool ota_install;
+
+static void ota_task(void *) {
+    for (;;) {
+        ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+        ota_check(ota_install);
+        busy = false;
+    }
+}
+
+void ota_init(void) {
+    if (ota_handle) return;
+    if (xTaskCreatePinnedToCore(ota_task, "ota", OTA_STACK, NULL, 2, &ota_handle, 0) != pdPASS) ota_handle = NULL;
+    Serial.printf("Update: Task %s\n", ota_handle ? "bereit" : "NICHT angelegt");
 }
 
 void ota_start(bool install) {
     if (busy) return;
+    if (!ota_handle) ota_init();
+    if (!ota_handle) {
+        set_status(true, "Update: zu wenig Speicher für den Update-Task (größter Block %u KB)", heap_kb());
+        return;
+    }
     busy = true;
+    ota_install = install;
     set_status(false, "Suche nach Updates …");
-    if (xTaskCreatePinnedToCore(ota_task, "ota", 16384, (void *)(intptr_t)install, 2, NULL, 0) != pdPASS) busy = false;
+    xTaskNotifyGive(ota_handle);
 }

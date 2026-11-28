@@ -13,6 +13,8 @@
 #define N8_VERSION "dev"
 #endif
 
+/* Gleich beim Start aufrufen: reserviert den Speicher für den Update-Task */
+void ota_init(void);
 /* Prüfen (und bei install auch laden und neu starten). Läuft in einem eigenen Task. */
 void ota_start(bool install);
 bool ota_busy(void);
