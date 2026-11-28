@@ -1,5 +1,13 @@
 # Änderungen
 
+## 0.4.0 – Schritt 4: Handbuch
+
+- Handbuch (`docs/handbuch/de/Handbuch.md`) mit 13 Kapiteln: Geräte, Aufspielen, Einrichtung, Bedienung, Einstellungen, Fehlersuche, Technik, Begriffe.
+- GitHub baut das Handbuch bei jedem Push als PDF (`tools/make_handbuch.sh`).
+- Neu in den Einstellungen: **Ton** mit Lautstärke und Mikrofon-Verstärkung (werden gespeichert).
+- T-Embed: Bildschirmtastatur mit dem Drehknopf – damit lassen sich WLAN und FRN-Konto auch ohne Touch eintragen.
+- Neue Bilder: QRT, Farbprofil Daylight, Ton-Einstellungen, Tastatur am T-Embed.
+
 ## 0.3.0 – Schritt 3: Weitere Geräte
 
 - Neue Images: **T-Deck Pro** (E-Paper), **T-Embed**, **CYD 2,8"** (ESP32-2432S028R, auch mit nachgerüstetem INMP441-Mikrofon) und **CYD 3,5"** (ESP32-3248S035C).

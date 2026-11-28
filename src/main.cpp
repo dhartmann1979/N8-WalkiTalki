@@ -87,7 +87,11 @@ static void on_settings(const n8_ui_config_t *cfg) {
     prefs.putUChar("skin", (uint8_t)cfg->skin);
     prefs.putUChar("chat", (uint8_t)cfg->chat_mode);
     prefs.putUChar("bright", cfg->brightness);
+    prefs.putUChar("vol", cfg->volume);
+    prefs.putUChar("micgain", cfg->mic_gain);
     board_set_brightness(cfg->brightness);
+    board_audio_volume(cfg->volume);
+    board_audio_mic_gain(cfg->mic_gain);
 }
 
 static void on_account(const n8_account_t *a) {
@@ -142,9 +146,12 @@ void setup() {
     cfg.preset = prefs.getUChar("preset", 0);
     cfg.skin = prefs.getUChar("skin", 0);
     cfg.brightness = prefs.getUChar("bright", 80);
+    cfg.volume = prefs.getUChar("vol", 80);
+    cfg.mic_gain = prefs.getUChar("micgain", 60);
     cfg.device_name = board.name;
     board_set_brightness(cfg.brightness);
-    board_audio_volume(prefs.getUChar("vol", 80));
+    board_audio_volume(cfg.volume);
+    board_audio_mic_gain(cfg.mic_gain);
 
     n8_ui_callbacks_t cb = {};
     cb.ptt = on_ptt;

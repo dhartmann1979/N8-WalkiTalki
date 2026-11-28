@@ -1,5 +1,7 @@
 # Anleitung
 
+> Kurzfassung. Alles ausführlich steht im [Handbuch](../../handbuch/de/Handbuch.md).
+
 > Stand **Schritt 3**: Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5". Alle Geräte
 > verbinden sich per WLAN mit dem FRN-Server und übertragen Sprache und Chat. Solange kein FRN-Konto eingetragen
 > ist, zeigen sie Demo-Daten zum Ausprobieren.
@@ -75,8 +77,8 @@ wechselt dabei auch auf den Ersatz-Server, wenn der Server einen nennt.
 
 <p align="center"><img src="../../screenshots/cyd-tastatur.png" alt="Bildschirmtastatur"></p>
 
-Geräte mit Touch, aber ohne Tastatur zeigen beim Antippen eines Eingabefelds eine Tastatur auf dem
-Bildschirm. Die Seite rückt dann nach oben, damit das Feld sichtbar bleibt. Haken = fertig.
+Geräte ohne Tastatur zeigen eine Tastatur auf dem Bildschirm: mit Touch beim Antippen eines Eingabefelds,
+am T-Embed nach kurzem Drücken auf dem Feld (dann Tasten mit dem Drehknopf wählen und drücken). Die Seite rückt dann nach oben, damit das Feld sichtbar bleibt. Haken = fertig.
 Am T-Deck schreibt man mit der eingebauten Tastatur.
 
 ### Raum wechseln
@@ -168,6 +170,7 @@ Rufzeichen, Name und Ort. Rechts: Lautsprecher = spricht gerade, grün = da, gel
 - **Funkgerät**: Design von Gehäuse und Display, wie im N8-Client.
 - **Chat**: siehe oben.
 - **Helligkeit** des Displays.
+- **Ton**: Lautstärke und Mikrofon-Verstärkung.
 - **WLAN** und **FRN-Konto**: siehe *Einrichten*.
 
 Alles wird im Gerät gespeichert und gilt auch nach dem Neustart.

@@ -1,0 +1,531 @@
+---
+title: "N8-WalkiTalki"
+subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
+lang: de
+version: "0.4.0"
+---
+
+<p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
+
+# N8-WalkiTalki – Handbuch
+
+Version 0.4.0 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+
+Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
+findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch bei jedem
+Build auf GitHub unter *Actions → Build → Artifacts → handbuch*.
+
+**Inhalt**
+
+1. [Was ist das N8-WalkiTalki?](#1-was-ist-das-n8-walkitalki)
+2. [Die Geräte](#2-die-geräte)
+3. [Firmware aufspielen](#3-firmware-aufspielen)
+4. [Erste Einrichtung](#4-erste-einrichtung)
+5. [Die Oberfläche](#5-die-oberfläche)
+6. [Funken](#6-funken)
+7. [Chat](#7-chat)
+8. [Stationen](#8-stationen)
+9. [Einstellungen](#9-einstellungen)
+10. [Die Geräte im Einzelnen](#10-die-geräte-im-einzelnen)
+11. [Wenn etwas nicht stimmt](#11-wenn-etwas-nicht-stimmt)
+12. [Technik](#12-technik)
+13. [Begriffe](#13-begriffe)
+
+---
+
+## 1. Was ist das N8-WalkiTalki?
+
+Das **FreeRadioNetwork (FRN)** verbindet Funkgeräte und PCs über das Internet. Wer in einem *Raum* eines
+FRN-Servers sendet, ist bei allen anderen in diesem Raum zu hören – egal ob sie am PC, am Handy oder an einem
+Funkgerät mit Internet-Anbindung sitzen.
+
+Das **N8-WalkiTalki** macht aus kleinen ESP32-Geräten mit Display ein FRN-Handfunkgerät: WLAN an, Taste
+drücken, sprechen. Es sieht aus und funktioniert wie der [N8-Client](https://github.com/dhartmann1979/N8-Client)
+für PC und Handy – mit denselben Farbprofilen und Funkgerät-Designs.
+
+<p align="center"><img src="../../screenshots/geraete.png" alt="Das N8-WalkiTalki auf verschiedenen Geräten"></p>
+
+**Was man braucht**
+
+- eines der unterstützten Geräte (Kapitel 2),
+- ein **WLAN mit 2,4 GHz** (die ESP32-Chips können kein 5 GHz),
+- ein **FRN-Konto** auf einem FRN-Server: Server-Adresse, Port, E-Mail und Passwort. Die Zugangsdaten
+  bekommt man vom Betreiber des Servers bzw. bei der ersten Anmeldung per E-Mail,
+- einen PC mit Chrome oder Edge zum Aufspielen der Firmware.
+
+**Was es kann**
+
+| | |
+|---|---|
+| Sprechen und hören | Sprache wie bei FRN üblich mit GSM 06.10 (8 kHz), Pegelanzeige beim Senden und Empfang |
+| Räume | Räume des Servers auswählen, Stationen im Raum sehen |
+| Chat | Textnachrichten an den Raum – sichtbar, sobald eine Tastatur da ist |
+| Aussehen | 7 Farbprofile und 7 Funkgerät-Designs wie im N8-Client; passt sich jeder Displaygröße an |
+| Uhrzeit | automatisch aus dem Internet, mitteleuropäische Zeit mit Sommerzeit |
+| Demo | ohne FRN-Konto zeigt das Gerät Beispieldaten, um alles auszuprobieren |
+
+---
+
+## 2. Die Geräte
+
+| Gerät | Display | Bedienung | Ton | Image |
+|---|---|---|---|---|
+| LilyGO **T-Deck Plus** | 2,8" 320×240 | Touch, Tastatur, Trackball | Lautsprecher, Mikrofon | `tdeck-plus` |
+| LilyGO **T-Deck** | 2,8" 320×240 | Touch, Tastatur, Trackball | Lautsprecher, Mikrofon | `tdeck` |
+| LilyGO **T-Deck Pro** | 3,1" E-Paper 240×320 | Touch, Tastatur, Seitentaste | Lautsprecher*, Mikrofon | `tdeck-pro` |
+| LilyGO **T-Embed** | 1,9" 320×170 | Drehknopf | Lautsprecher, Mikrofon | `tembed` |
+| **CYD 2,8"** (ESP32-2432S028R) | 2,8" 240×320 | resistiver Touch | Lautsprecher-Anschluss | `cyd28` |
+| CYD 2,8" mit INMP441 | 2,8" 240×320 | resistiver Touch | Lautsprecher, nachgerüstetes Mikrofon | `cyd28-mic` |
+| **CYD 3,5"** (ESP32-3248S035C) | 3,5" 320×480 | kapazitiver Touch | Lautsprecher-Anschluss | `cyd35` |
+
+\* nur die Ausführung mit Lautsprecher, nicht die 4G-Ausführung.
+
+Was bei den einzelnen Geräten anders ist, steht in [Kapitel 10](#10-die-geräte-im-einzelnen).
+
+---
+
+## 3. Firmware aufspielen
+
+### 3.1 Image herunterladen
+
+1. Auf GitHub im Projekt den Reiter **Actions** öffnen.
+2. Den obersten grünen Lauf **Build** anklicken.
+3. Unten bei **Artifacts** das passende Paket laden, z. B. `firmware-tdeck`, und entpacken.
+   Darin liegt `n8-walkitalki-tdeck.bin` – das ist das Image zum Aufspielen.
+
+> Für GitHub-Artifacts muss man bei GitHub angemeldet sein.
+
+### 3.2 Aufspielen im Browser
+
+1. Gerät per USB anschließen.
+2. In Chrome oder Edge den [ESP Web Flasher](https://espressif.github.io/esptool-js/) öffnen.
+3. **Connect** klicken und den seriellen Anschluss des Geräts wählen.
+4. Bei *Flash Address* **0x0** eintragen und die Datei `n8-walkitalki-….bin` wählen.
+5. **Program** klicken und warten, bis *Leaving…* erscheint.
+6. Reset drücken oder das Gerät kurz vom Strom nehmen.
+
+Das Image enthält Bootloader, Partitionstabelle und Programm. Deshalb kommt es bei **allen** Geräten an
+Adresse 0x0.
+
+### 3.3 Wenn der PC das Gerät nicht findet
+
+Dann muss das Gerät in den **Download-Modus**:
+
+| Gerät | So geht's |
+|---|---|
+| T-Deck / T-Deck Plus | Trackball gedrückt halten, Reset drücken, Trackball loslassen |
+| T-Deck Pro | Seitentaste (BOOT) gedrückt halten, Reset drücken, loslassen |
+| T-Embed | Drehknopf gedrückt halten, Reset drücken, loslassen |
+| CYD | Taste **BOOT** gedrückt halten, **RST** drücken, BOOT loslassen |
+
+Fehlt unter Windows der Treiber: Das CYD nutzt meist einen CH340-Chip (Treiber vom Hersteller WCH), die
+LilyGO-Geräte brauchen keinen.
+
+### 3.4 Update
+
+Ein Update geht genauso: neues Image an 0x0 schreiben. Einstellungen, WLAN und FRN-Konto bleiben erhalten,
+weil sie in einem eigenen Speicherbereich liegen.
+
+### 3.5 Selbst bauen
+
+Wer selbst bauen möchte, braucht [PlatformIO](https://platformio.org):
+
+```bash
+pip install platformio
+pio run -e tdeck -t upload    # tdeck-plus, tdeck-pro, tembed, cyd28, cyd28-mic, cyd35
+pio device monitor            # Ausgabe ansehen
+```
+
+---
+
+## 4. Erste Einrichtung
+
+### 4.1 Demo-Betrieb
+
+Nach dem ersten Start ist noch nichts eingetragen. Das Gerät zeigt **Demo-Daten**: Stationen, die sprechen,
+einen Pegel und Chat-Nachrichten. So lässt sich alles ausprobieren. Oben erscheint der Hinweis, WLAN und
+FRN-Konto einzutragen. Sobald ein FRN-Konto gespeichert ist, verschwinden die Demo-Daten.
+
+### 4.2 WLAN
+
+<p align="center"><img src="../../screenshots/tdeck-wlan.png" alt="WLAN einrichten"></p>
+
+1. In der Kopfzeile auf das **Zahnrad** (Einstellungen) gehen und nach unten zu **WLAN** blättern.
+2. **Suchen** antippen. Nach ein paar Sekunden stehen die gefundenen Netze in der Liste darunter.
+   Ein Netz auswählen trägt den Namen ein. Man kann den Namen auch von Hand schreiben.
+3. Das **WLAN-Passwort** eingeben.
+4. Weiter unten bei *FRN-Konto* auf **Speichern und verbinden** – das speichert WLAN und Konto zusammen.
+
+In der Statusleiste steht danach kurz *WLAN … verbunden*. Kurz darauf stimmt auch die Uhr.
+
+### 4.3 FRN-Konto
+
+<p align="center"><img src="../../screenshots/tdeck-konto.png" alt="FRN-Konto eintragen"></p>
+
+| Feld | Bedeutung | Beispiel |
+|---|---|---|
+| Server | Adresse des FRN-Servers | `frn.example.org` |
+| Port | Port des Servers | `10024` |
+| E-Mail | E-Mail des FRN-Kontos | |
+| Passwort | Passwort des FRN-Kontos | |
+| Rufzeichen | so erscheint man bei den anderen | `DO1ABC` |
+| Name | Vorname | `Daniel` |
+| Ort | Ort, gern mit Locator | `Minden - JO42` |
+| Land | Land auf Englisch | `Germany` |
+| Band / Beschreibung | z. B. `PMR`, `CB` oder `PC Only` | `PC Only` |
+| Raum | Raum nach der Anmeldung | `Test` |
+
+**Speichern und verbinden** speichert alles im Gerät und meldet sich an. In der Statusleiste steht dann
+**FRN Verbunden**, rechts der Raum.
+
+Klappt es nicht, steht dort der Grund:
+
+- *falsches Passwort* oder *gesperrt*: Das Gerät versucht es **nicht** dauernd neu, sondern wartet, bis die
+  Zugangsdaten geändert und erneut gespeichert sind.
+- *Server nicht erreichbar*: Das Gerät versucht es selbst wieder – zuerst nach 3 Sekunden, dann immer
+  seltener, höchstens einmal pro Minute. Nennt der Server einen Ersatz-Server, wechselt es abwechselnd dorthin.
+
+### 4.4 Texte eingeben
+
+- **T-Deck, T-Deck Pro**: mit der eingebauten Tastatur.
+- **CYD und andere Touch-Geräte ohne Tastatur**: Beim Antippen eines Feldes erscheint eine
+  **Bildschirmtastatur**. Die Seite rückt nach oben, damit das Feld sichtbar bleibt. Der Haken schließt sie.
+- **T-Embed**: Feld mit dem Drehknopf auswählen und **kurz drücken** – die Bildschirmtastatur erscheint.
+  **Drehen** wählt die Taste, **drücken** tippt sie. Der **Haken** unten rechts beendet die Eingabe.
+
+<p align="center"><img src="../../screenshots/tembed-tastatur.png" alt="Bildschirmtastatur am T-Embed"></p>
+
+<p align="center"><img src="../../screenshots/cyd-tastatur.png" alt="Bildschirmtastatur am CYD"></p>
+
+---
+
+## 5. Die Oberfläche
+
+<p align="center"><img src="../../screenshots/tdeck-funk.png" alt="Funk-Ansicht beim Empfang"></p>
+
+### 5.1 Kopfzeile
+
+| Knopf | Funktion |
+|---|---|
+| N8-Logo | – |
+| Sendemast | **Funk** – das Funkgerät mit PTT |
+| Sprechblasen | **Chat** – nur mit Tastatur oder wenn eingeschaltet; die rote Zahl zählt ungelesene Nachrichten |
+| Personen | **Stationen** im Raum |
+| Zahnrad | **Einstellungen** |
+| Ein/Aus (rot) | Display aus- und wieder einschalten (das Gerät bleibt verbunden) |
+
+### 5.2 Statusleiste
+
+Darunter steht die Verbindung zum FRN-Server (grüner Punkt = verbunden) und der aktuelle Raum.
+Meldungen wie *WLAN verbunden* oder *Server nicht erreichbar* erscheinen hier kurz als Hinweis.
+
+### 5.3 Das Funkgerät
+
+- **LED-Leiste**: **RX** (blau) bei Empfang, **TX** (magenta) beim Senden, **NET** bei bestehender Verbindung,
+  **BT** ist für Bluetooth vorgesehen.
+- **Uhr** rechts oben. Bis die Zeit aus dem Internet da ist, zeigt sie die Laufzeit seit dem Einschalten.
+- **Raum** (antippen zum Wechseln), Zahl der **Stationen** (ST) und **Akku** in Prozent.
+- **Display**:
+  - Pfeil nach unten = Empfang, Pfeil nach oben = Senden,
+  - **Rufzeichen** und Laufzeit des Durchgangs,
+  - **Name und Ort**,
+  - **Pegel** als LED-Kette: grün = normal, gelb = laut, rot = zu laut.
+- Spricht niemand, steht dort **BEREIT** und wer zuletzt gesprochen hat und wann.
+
+<p align="center"><img src="../../screenshots/tdeck-bereit.png" alt="Bereit"> <img src="../../screenshots/tdeck-senden.png" alt="Senden"></p>
+
+### 5.4 Größe und Ausrichtung
+
+Die Oberfläche richtet sich nach dem Display: hochkant, quer oder sehr flach. Schriften, Abstände und
+Knöpfe wachsen mit. Auf sehr flachen Displays (T-Embed) sitzt alles in einer Zeile, die PTT-Taste entfällt.
+
+| Hochkant 240×320 | Hochkant 320×480 | Sehr flach 320×170 |
+|---|---|---|
+| <img src="../../screenshots/cyd-240x320.png" width="180"> | <img src="../../screenshots/cyd-320x480.png" width="180"> | <img src="../../screenshots/tembed-320x170.png" width="260"> |
+
+---
+
+## 6. Funken
+
+### 6.1 Senden
+
+| Gerät | Senden |
+|---|---|
+| alle mit Touch | große **PTT-Taste** gedrückt halten |
+| T-Deck / T-Deck Plus | Trackball **drücken und halten**, wenn die PTT-Taste ausgewählt ist (auf der Funk-Seite immer) |
+| T-Embed | Drehknopf **gedrückt halten** – auf jeder Seite |
+| CYD | zusätzlich Taste **BOOT** gedrückt halten |
+| T-Deck Pro | zusätzlich **Seitentaste** gedrückt halten |
+
+Loslassen beendet das Senden. Das Gerät fragt beim Server an, ob es senden darf. Ist der Kanal frei, leuchtet
+**TX** und das Display zeigt das eigene Rufzeichen und den Pegel.
+
+**Tipps**
+
+- Erst drücken, kurz warten, dann sprechen – so geht der Anfang nicht verloren.
+- Etwa eine Handbreit Abstand zum Mikrofon. Der Pegel sollte beim Sprechen bis in den **gelben** Bereich gehen,
+  aber selten rot werden. Sonst in den Einstellungen unter **Ton → Mikrofon** anpassen.
+- Nach dem Loslassen kurz Pause lassen, damit andere antworten können.
+
+### 6.2 Empfangen
+
+Spricht jemand im Raum, leuchtet **RX**, das Display zeigt Rufzeichen, Name und Ort. Der Ton beginnt nach
+etwa 0,3 Sekunden – dieser Vorlauf fängt kurze Aussetzer im WLAN ab. Die Lautstärke stellt man unter
+**Ton → Lautstärke** ein.
+
+### 6.3 Betriebsarten
+
+Der grüne Chip über der PTT-Taste zeigt die Betriebsart. Antippen wechselt der Reihe nach:
+
+| | Betriebsart | Bedeutung |
+|---|---|---|
+| **QRV** | hören und senden | normaler Betrieb |
+| **QRL** | nur hören | PTT ist gesperrt, man hört weiter mit |
+| **QRT** | stumm | kein Ton, keine Empfangsanzeige, PTT gesperrt |
+
+<p align="center"><img src="../../screenshots/tdeck-qrl.png" alt="QRL"> <img src="../../screenshots/tdeck-qrt.png" alt="QRT"></p>
+
+Die Betriebsart bleibt nach einem Neustart erhalten.
+
+### 6.4 Raum wechseln
+
+<p align="center"><img src="../../screenshots/tdeck-raum.png" alt="Raum wählen"></p>
+
+Auf der Funk-Seite die **Raum-Zeile** antippen (oder mit Trackball/Drehknopf auswählen und drücken).
+Es erscheinen die Räume des Servers, der aktuelle mit Haken. Ein Tipp wechselt hinein. Der Raum wird
+gespeichert und gilt auch nach dem Neustart.
+
+---
+
+## 7. Chat
+
+<p align="center"><img src="../../screenshots/tdeck-chat.png" alt="Chat"></p>
+
+Im Chat schreibt man Textnachrichten an alle im Raum. Eigene Nachrichten stehen rechts, die der anderen links
+mit Rufzeichen und Uhrzeit.
+
+**Wann der Chat erscheint** (Einstellung *Chat*):
+
+| Einstellung | Verhalten |
+|---|---|
+| Automatisch | sichtbar, sobald eine Tastatur da ist (Standard). Das T-Deck prüft alle zwei Sekunden |
+| Immer an | immer sichtbar; auf Touch-Geräten schreibt man mit der Bildschirmtastatur |
+| Aus | nie sichtbar |
+
+Auf der Chat-Seite ist das Eingabefeld gleich ausgewählt: tippen und **Enter**. Neue Nachrichten, die man
+nicht gesehen hat, zählt die rote Zahl an der Sprechblase.
+
+---
+
+## 8. Stationen
+
+<p align="center"><img src="../../screenshots/tdeck-stationen.png" alt="Stationen"></p>
+
+Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
+
+| Zeichen | Bedeutung |
+|---|---|
+| Lautsprecher | spricht gerade |
+| grüner Punkt | da |
+| gelber Punkt | abwesend |
+| roter Punkt | stumm geschaltet |
+
+---
+
+## 9. Einstellungen
+
+<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-ton.png" alt="Ton"></p>
+
+| Bereich | Einstellung | Bedeutung |
+|---|---|---|
+| Verbindung | – | zeigt WLAN und IP-Adresse |
+| Darstellung | Farbprofil | N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight – wie in den N8-Portalen |
+| | Funkgerät | Design von Gehäuse und Display, wie im N8-Client |
+| | Chat | Automatisch, Immer an, Aus (Kapitel 7) |
+| | Helligkeit | Displayhelligkeit |
+| Ton | Lautstärke | Lautstärke beim Empfang |
+| | Mikrofon | Verstärkung des Mikrofons beim Senden |
+| WLAN | Name, Passwort, Suchen | Kapitel 4.2 |
+| FRN-Konto | Server … Raum | Kapitel 4.3 |
+| Gerät | – | Gerätename, Displaygröße, ob eine Tastatur erkannt ist |
+
+Alles wird im Gerät gespeichert und gilt nach dem Neustart weiter.
+
+### Farbprofile und Designs
+
+<p align="center"><img src="../../screenshots/designs.png" alt="Alle Funkgerät-Designs"></p>
+
+Die 7 Designs: **N8 Nacht**, **Bernstein-LCD**, **Grün-LCD**, **OLED Schwarz**, **Feldfunk Oliv**,
+**Arktis Weiß** und **Röhre & Holz**. Das Farbprofil bestimmt Hintergrund, Kopfzeile und Akzentfarbe,
+das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
+
+<p align="center"><img src="../../screenshots/tdeck-daylight.png" alt="Farbprofil Daylight"></p>
+
+---
+
+## 10. Die Geräte im Einzelnen
+
+### T-Deck und T-Deck Plus
+
+- **Touch**, **Tastatur** und **Trackball**. Trackball rollen wählt Knöpfe aus (Rahmen in Akzentfarbe),
+  drücken löst aus, auf der PTT-Taste drücken und halten sendet.
+- Lautsprecher und Mikrofon eingebaut.
+- Der Chat erscheint, sobald die Tastatur erkannt wird. Steckt man sie ab, verschwindet er.
+- Der Plus hat zusätzlich GPS und einen größeren Akku – für das N8-WalkiTalki macht das keinen Unterschied.
+
+### T-Deck Pro
+
+<p align="center"><img src="../../screenshots/tdeckpro-epaper.png" alt="T-Deck Pro" width="200"></p>
+
+- **E-Paper**: Ein neues Bild braucht rund eine halbe Sekunde. Das Gerät fasst Änderungen zusammen und frischt
+  höchstens zweimal pro Sekunde auf. Alle 40 Bilder kommt einmal ein komplettes Bild (es blinkt kurz) – das
+  entfernt Schatten. Die Oberfläche ist schwarz-weiß; Farbprofile und Designs wirken sich kaum aus.
+- **Tastatur**: Buchstaben direkt. **Alt** (dritte Reihe, ganz links) und dann eine Taste ergibt Zahlen und
+  Zeichen: z. B. Alt+W = `1`, Alt+E = `2`, Alt+P = `@`, Alt+M = `.`, Alt+N = `,`. **Umschalt** schreibt den
+  nächsten Buchstaben groß. Rücktaste und Enter wie gewohnt.
+- **Seitentaste** (BOOT) gedrückt halten sendet.
+- **Akku** über den Ladestands-Chip.
+- **Ton** nur bei der Ausführung mit Lautsprecher. Bei der 4G-Ausführung belegt das Modem diese Pins.
+
+### T-Embed
+
+<p align="center"><img src="../../screenshots/tembed-320x170.png" alt="T-Embed" width="300"></p>
+
+- **Drehknopf**: drehen wählt aus, kurz drücken löst aus, **gedrückt halten sendet** (ab 0,3 s).
+- Kein Touch, keine Tastatur: Texte wie WLAN-Passwort und FRN-Konto tippt man mit der **Bildschirmtastatur**
+  (Feld auswählen, kurz drücken, Tasten mit dem Drehknopf wählen, Haken zum Beenden). Das dauert etwas, ist aber
+  nur einmal nötig.
+- **LED-Ring**: blau bei Empfang, magenta beim Senden.
+- Lautsprecher und Mikrofon wie beim T-Deck.
+
+### CYD 2,8" und 3,5" („Cheap Yellow Display")
+
+- **CYD 2,8"** = ESP32-2432S028R mit resistivem Touch (Stift oder Fingernagel geht am besten).
+- **CYD 3,5"** = ESP32-3248S035**C** mit kapazitivem Touch. Die Ausführung mit resistivem Touch (…035**R**)
+  wird noch nicht unterstützt.
+- **Lautsprecher**: einen kleinen Lautsprecher (8 Ω, 0,5–1 W) an den Stecker **SPEAK** anschließen.
+- **Mikrofon**: hat das CYD nicht. Beim Drücken von PTT erscheint *Kein Mikrofon*, Hören geht trotzdem.
+  Beim 2,8" lässt sich ein I2S-Mikrofon **INMP441** nachrüsten (Image `cyd28-mic`):
+
+  | INMP441 | CYD 2,8" |
+  |---|---|
+  | VDD | 3,3 V |
+  | GND und L/R | GND |
+  | SCK | GPIO 22 |
+  | WS | GPIO 27 |
+  | SD | GPIO 35 |
+
+- **RGB-LED** auf der Rückseite: blau bei Empfang, rot beim Senden.
+- **BOOT-Taste** gedrückt halten sendet.
+- Keine Akku-Anzeige.
+- Das CYD hat wenig Arbeitsspeicher (kein PSRAM). Die Puffer sind deshalb kleiner als bei den anderen Geräten.
+
+---
+
+## 11. Wenn etwas nicht stimmt
+
+### 11.1 Häufige Probleme
+
+| Problem | Lösung |
+|---|---|
+| PC findet das Gerät nicht | Download-Modus (3.3), anderes USB-Kabel (manche laden nur), Treiber beim CYD |
+| Display bleibt dunkel | Ein/Aus-Knopf oben rechts antippen; Helligkeit prüfen |
+| *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; nur 2,4-GHz-WLAN geht |
+| *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es selbst weiter |
+| *falsches Passwort* | Zugangsdaten korrigieren, **Speichern und verbinden** |
+| Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Ton → Mikrofon** erhöhen |
+| Andere hören mich verzerrt | **Ton → Mikrofon** verringern, Pegel soll nicht rot werden |
+| Ich höre nichts | Betriebsart nicht **QRT**? **Ton → Lautstärke**; beim CYD Lautsprecher an SPEAK? |
+| Empfang stottert | WLAN-Empfang verbessern; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
+| Chat fehlt | Tastatur richtig gesteckt? Sonst **Chat: Immer an** |
+| *Kein Mikrofon* | CYD hat keins (Kapitel 10) |
+
+### 11.2 Bild, Farben oder Touch falsch
+
+Die Displays gibt es in leicht unterschiedlichen Ausführungen. Wenn das Bild gespiegelt, auf dem Kopf oder
+in Negativfarben erscheint, lässt sich das beim Selbstbauen in `platformio.ini` unter `build_flags` anpassen:
+
+| Gerät | gespiegelt / gedreht | Farben invertiert | Rot und Blau vertauscht |
+|---|---|---|---|
+| T-Deck | `-DTDECK_MIRROR_X=0`, `-DTDECK_MIRROR_Y=1` | `-DTDECK_INVERT=0` | – |
+| CYD | `-DCYD_MADCTL=0x88` (180°) oder `0x08` | `-DCYD_INVERT=1` | `-DCYD_MADCTL=0x40` |
+| T-Embed | `-DTEMBED_MADCTL=0x60` | `-DTEMBED_INVERT=0` | – |
+
+Trifft der Touch am CYD 2,8" daneben, helfen `-DCYD_TOUCH_X_MIN=…`, `…_X_MAX`, `…_Y_MIN`, `…_Y_MAX`.
+
+Am besten aber: als **Issue auf GitHub** melden, mit Foto und Gerätebezeichnung. Dann wird es für alle behoben.
+
+### 11.3 Serielle Ausgabe
+
+Beim Start schreibt das Gerät über USB, was es gefunden hat, z. B.:
+
+```
+Ton: Lautsprecher an, Mikrofon an (ES7210)
+N8-WalkiTalki auf T-Deck (320x240), Tastatur: ja, FRN
+```
+
+Ansehen mit `pio device monitor` oder im ESP Web Flasher unter **Console** (115200 Baud).
+Diese Zeilen helfen bei jeder Fehlermeldung.
+
+### 11.4 Alles zurücksetzen
+
+Zum Löschen aller Einstellungen im ESP Web Flasher **Erase Flash** ausführen und danach das Image neu
+aufspielen. Danach startet das Gerät wieder im Demo-Betrieb.
+
+---
+
+## 12. Technik
+
+### 12.1 Aufbau
+
+| Teil | Aufgabe |
+|---|---|
+| Oberfläche (LVGL 9) | läuft auf Kern 1, zeichnet nur, was sich ändert |
+| Netzwerk-Task | WLAN, Uhrzeit, TCP-Verbindung zum FRN-Server – auf Kern 0 |
+| Ton-Tasks | Lautsprecher und Mikrofon – auf Kern 0 |
+| FRN-Protokoll | Anmeldung, Räume, Stationen, Chat, Sprache – ohne Geräte-Code, mit Tests |
+| Geräte-Schicht | je Gerät eine Datei für Display, Touch, Tasten, Akku, LEDs und Ton |
+
+### 12.2 Sprache
+
+FRN überträgt Sprache mit **GSM 06.10** bei 8 kHz. Ein Paket enthält 10 GSM-Rahmen (325 Byte) und damit
+200 ms Sprache. Der Codec ist die bewährte *libgsm* der TU Berlin; geprüft wird er gegen dieselben
+Referenzdaten wie im N8-Client. Mikrofone, die nur höhere Raten können, laufen mit 16 kHz; das Gerät rechnet
+mit einem Tiefpass auf 8 kHz herunter.
+
+### 12.3 Bildrate
+
+Die Displays hängen am SPI-Bus. Ein komplettes Bild (320×240) dauert rund 31 ms. Im Betrieb ändern sich aber nur
+kleine Bereiche – Pegel, LEDs, Laufzeit. Diese zeichnet LVGL alle 16 ms neu, die Übertragung läuft per DMA im
+Hintergrund. So wirkt die Anzeige flüssig wie 60 Bilder pro Sekunde. Beim E-Paper gilt das nicht (Kapitel 10).
+
+### 12.4 Gespeicherte Daten
+
+WLAN-Passwort und FRN-Passwort liegen **unverschlüsselt** im Flash des Geräts. Wer das Gerät in die Hand
+bekommt, kann sie auslesen. Vor dem Weitergeben deshalb **Erase Flash** ausführen (11.4).
+
+---
+
+## 13. Begriffe
+
+| Begriff | Bedeutung |
+|---|---|
+| **FRN** | FreeRadioNetwork – verbindet Funk und Internet in Räumen auf FRN-Servern |
+| **Raum** | Gesprächsgruppe auf einem FRN-Server; man hört alle im selben Raum |
+| **PTT** | Push-to-talk, die Sendetaste |
+| **RX / TX** | Empfang / Senden |
+| **QRV** | Funkabkürzung: bereit, hören und senden |
+| **QRL** | Funkabkürzung: beschäftigt – hier: nur hören |
+| **QRT** | Funkabkürzung: Betrieb eingestellt – hier: stumm |
+| **Rufzeichen** | eigener Name im Funk, z. B. DO1ABC |
+| **GSM 06.10** | Sprach-Codec, mit dem FRN Sprache überträgt |
+| **SSID** | Name des WLANs |
+| **NTP** | Protokoll, mit dem das Gerät die Uhrzeit aus dem Internet holt |
+| **E-Paper** | stromsparendes Display wie bei E-Book-Readern; langsam beim Neuzeichnen |
+| **CYD** | „Cheap Yellow Display": günstige ESP32-Platinen mit Display, meist mit gelber Platine |
+| **Image** | die Firmware-Datei zum Aufspielen |
+
+---
+
+N8-WalkiTalki steht unter der GNU GPL v3. Verwendete fremde Bestandteile und ihre Lizenzen:
+siehe [THIRD_PARTY_NOTICES.md](../../../THIRD_PARTY_NOTICES.md).

@@ -33,6 +33,8 @@ typedef struct {
     int preset;            /* Farbprofil */
     int skin;              /* Funkgerät-Design */
     uint8_t brightness;    /* 0..100 */
+    uint8_t volume;        /* Lautstärke 0..100 */
+    uint8_t mic_gain;      /* Mikrofon 0..100 */
     const char *device_name;
 } n8_ui_config_t;
 

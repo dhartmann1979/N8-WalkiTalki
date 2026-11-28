@@ -7,6 +7,7 @@
 Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</a>.</p>
 
 <p align="center">
+  <a href="docs/handbuch/de/Handbuch.md">📖 Handbuch</a> ·
   <a href="docs/anleitung/de/README.md">📘 Anleitung</a> ·
   <a href="docs/plan.md">🗺️ Plan</a> ·
   <a href="CHANGELOG.md">📝 Änderungen</a>
@@ -14,8 +15,9 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 
 <p align="center"><img src="docs/screenshots/geraete.png" alt="Funk-Ansicht auf T-Deck, CYD 2,8&quot;, T-Embed, CYD 3,5&quot; und T-Deck Pro"></p>
 
-> **Stand: Schritt 3 von 4.** Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5":
-> WLAN, FRN-Anmeldung, Sprache und Chat. Als Nächstes kommt das Handbuch. Siehe [Plan](docs/plan.md).
+> **Stand: alle 4 Schritte fertig.** Firmware für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5":
+> WLAN, FRN-Anmeldung, Sprache und Chat. Alles Wichtige steht im [Handbuch](docs/handbuch/de/Handbuch.md)
+> (als PDF bei jedem Build unter *Actions → Build → Artifacts → handbuch*).
 
 ## Was es kann
 

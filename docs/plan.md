@@ -17,7 +17,7 @@ aber als Firmware für ESP32-Geräte. Jeder fertige Schritt kommt mit Code, Doku
 | 1 | **Grundgerüst und Oberfläche**: PlatformIO-Projekt, Geräte-Schicht, Funk-Ansicht in LVGL mit dynamischem Layout, Chat nur mit Tastatur, Stationen, Einstellungen, PC-Simulator mit Bildschirmfotos. Erstes Gerät: T-Deck Plus | ✅ fertig (mit Demo-Daten) |
 | 2 | **FRN-Verbindung und Sprache**: WLAN-Einrichtung, FRN-Konto, Anmeldung, Räume, Stationen, Chat; GSM 06.10 aus dem N8-Client nach C portiert und gegen dieselben Referenzdaten geprüft; Ton über Mikrofon und Lautsprecher des T-Deck Plus; Uhrzeit per NTP | ✅ fertig (Ton noch nicht an echter Hardware geprüft) |
 | 3 | **Weitere Geräte**: T-Deck, T-Deck Pro (E-Paper), CYD 2,8"/3,5", T-Embed – je eine Datei in `src/board/` | ✅ fertig (noch nicht an echter Hardware geprüft) |
-| 4 | **Handbuch**: vollständiges Handbuch mit Bildern je Gerät, Einrichtung, Flashen, Bedienung | offen |
+| 4 | **Handbuch**: vollständiges Handbuch mit Bildern je Gerät, Einrichtung, Flashen, Bedienung | ✅ fertig: [Handbuch](handbuch/de/Handbuch.md), PDF bei jedem Build |
 
 ## Zur Bildrate
 

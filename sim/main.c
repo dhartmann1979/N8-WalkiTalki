@@ -52,7 +52,7 @@ static int save_png(const char *path) {
 
 typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
 
-typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD } extra_t;
+typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD } extra_t;
 
 typedef struct {
     const char *file, *device;
@@ -108,7 +108,7 @@ static void render(const shot_t *s, const char *dir) {
     n8_ui_config_t cfg = {
         .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
         .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
-        .skin = s->skin, .brightness = 80, .device_name = s->device,
+        .skin = s->skin, .brightness = 80, .volume = 80, .mic_gain = 60, .device_name = s->device,
     };
     n8_ui_init(&cfg, NULL);
     n8_account_t acc = {.wifi_ssid = "Funkbude", .wifi_pass = "geheim123", .server = "frn.die-n8schicht.de",
@@ -158,6 +158,13 @@ static void render(const shot_t *s, const char *dir) {
             lv_obj_t *page = lv_obj_get_parent(lv_obj_get_parent(ta));
             lv_obj_scroll_to_y(page, lv_obj_get_y(lv_obj_get_parent(ta)) - 40, LV_ANIM_OFF);
         }
+    } else if (s->extra == EX_SCROLL_TON) {
+        lv_obj_update_layout(scr);
+        lv_obj_t *sl = find_type(settings, &lv_slider_class, 0);  /* Helligkeit, danach kommt TON */
+        if (sl) {
+            lv_obj_t *row = lv_obj_get_parent(sl);
+            lv_obj_scroll_to_y(lv_obj_get_parent(row), lv_obj_get_y(row) - 10, LV_ANIM_OFF);
+        }
     } else if (s->extra == EX_ROOMS) {
         n8_ui_open_rooms();
     } else if (s->extra == EX_KEYBOARD) {
@@ -166,6 +173,16 @@ static void render(const shot_t *s, const char *dir) {
         if (ta) {
             lv_group_focus_obj(ta);
             lv_obj_send_event(ta, LV_EVENT_CLICKED, NULL);
+        }
+    } else if (s->extra == EX_ENC_KEYBOARD) {
+        /* Drehknopf: Feld auswählen und drücken (Bearbeiten-Modus) */
+        lv_obj_update_layout(scr);
+        lv_obj_t *ta = find_type(settings, &lv_textarea_class, 0);
+        if (ta) {
+            lv_textarea_set_text(ta, "Funkbu");
+            lv_group_t *g = lv_obj_get_group(ta);
+            lv_group_focus_obj(ta);
+            lv_group_set_editing(g, true);
         }
     }
     now_ms += 100;
@@ -191,6 +208,8 @@ int main(int argc, char **argv) {
         {"tdeck-einstellungen", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
         {"tdeck-bereit", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV},
         {"tdeck-qrl", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRL},
+        {"tdeck-qrt", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRT},
+        {"tdeck-daylight", "T-Deck Plus", 320, 240, true, true, true, false, 6, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
         /* Funkgerät-Designs am T-Deck */
         {"design-bernstein", "T-Deck Plus", 320, 240, true, true, true, false, 0, 1, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
         {"design-gruen", "T-Deck Plus", 320, 240, true, true, true, false, 0, 2, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
@@ -208,10 +227,12 @@ int main(int argc, char **argv) {
         /* Einstellungen: WLAN und FRN-Konto, Raumwahl, Bildschirmtastatur */
         {"tdeck-wlan", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_WLAN},
         {"tdeck-konto", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_FRN},
+        {"tdeck-ton", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_TON},
         {"tdeck-raum", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV, EX_ROOMS},
         {"cyd-tastatur", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_KEYBOARD},
         {"cyd-480x320-konto", "CYD 3,5\"", 480, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_FRN},
         /* T-Deck Pro: E-Paper 240×320, schwarz-weiß */
+        {"tembed-tastatur", "T-Embed", 320, 170, false, false, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_ENC_KEYBOARD},
         {"tdeckpro-epaper", "T-Deck Pro", 240, 320, true, true, true, true, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
     };
     printf("Bildschirmfotos nach %s:\n", dir);

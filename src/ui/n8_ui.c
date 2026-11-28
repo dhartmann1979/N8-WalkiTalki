@@ -870,9 +870,29 @@ static void settings_cb(lv_event_t *e) {
         case 1: ui.cfg.skin = (int)lv_dropdown_get_selected(t); break;
         case 2: ui.cfg.chat_mode = (n8_chat_mode_t)lv_dropdown_get_selected(t); break;
         case 3: ui.cfg.brightness = (uint8_t)lv_slider_get_value(t); break;
+        case 4: ui.cfg.volume = (uint8_t)lv_slider_get_value(t); break;
+        case 5: ui.cfg.mic_gain = (uint8_t)lv_slider_get_value(t); break;
     }
     if (ui.cb.settings_changed) ui.cb.settings_changed(&ui.cfg);
-    if (which != 3) rebuild();
+    if (which < 3) rebuild();
+}
+
+static lv_obj_t *slider(lv_obj_t *row, int min, int value, intptr_t which) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *s = lv_slider_create(row);
+    lv_slider_set_range(s, min, 100);
+    lv_slider_set_value(s, value, LV_ANIM_OFF);
+    lv_obj_set_width(s, m->big ? 160 : 120);
+    lv_obj_set_height(s, 6);
+    lv_obj_set_style_bg_color(s, l->glass_border, LV_PART_MAIN);
+    lv_obj_set_style_bg_opa(s, 80, LV_PART_MAIN);
+    lv_obj_set_style_bg_color(s, l->accent, LV_PART_INDICATOR);
+    lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
+    lv_obj_set_style_pad_all(s, 4, LV_PART_KNOB);
+    lv_obj_add_event_cb(s, settings_cb, LV_EVENT_VALUE_CHANGED, (void *)which);
+    lv_group_add_obj(ui.group, s);
+    return s;
 }
 
 static lv_obj_t *setting_row(lv_obj_t *page, const char *icon, const char *name) {
@@ -916,10 +936,13 @@ static lv_obj_t *dropdown(lv_obj_t *parent, const char *opts, int sel, intptr_t 
     return d;
 }
 
-/* ---- Bildschirmtastatur (nur ohne Hardware-Tastatur, mit Touch) ---- */
+/* ---- Bildschirmtastatur (nur ohne Hardware-Tastatur) ----
+ * Mit Touch erscheint sie beim Antippen eines Feldes. Mit Drehknopf (T-Embed) erscheint sie, wenn man auf
+ * einem Feld drückt; dann wählt Drehen die Taste und Drücken tippt sie, der Haken beendet. */
 
 static lv_obj_t *kb_page;
 static int kb_page_h;
+static lv_obj_t *kb_enc_ta;  /* Feld, das gerade per Drehknopf beschrieben wird */
 
 static void kb_hide(void) {
     if (ui.kb) lv_obj_add_flag(ui.kb, LV_OBJ_FLAG_HIDDEN);
@@ -931,20 +954,32 @@ static void kb_hide(void) {
 
 static void kb_event(lv_event_t *e) {
     lv_event_code_t c = lv_event_get_code(e);
-    if (c == LV_EVENT_READY || c == LV_EVENT_CANCEL) kb_hide();
+    if (c != LV_EVENT_READY && c != LV_EVENT_CANCEL) return;
+    kb_hide();
+    if (kb_enc_ta) {  /* Fokus zurück aufs Feld */
+        lv_obj_t *ta = kb_enc_ta;
+        kb_enc_ta = NULL;
+        lv_group_remove_obj(ui.kb);
+        lv_group_focus_obj(ta);
+        lv_group_set_editing(ui.group, false);
+    }
 }
 
 static void ta_focus_cb(lv_event_t *e) {
     lv_obj_t *ta = lv_event_get_target(e);
     lv_event_code_t c = lv_event_get_code(e);
+    bool encoder = !ui.cfg.has_touch;
     if (c == LV_EVENT_DEFOCUSED) {
-        kb_hide();
+        if (!kb_enc_ta) kb_hide();  /* beim Drehknopf wandert der Fokus absichtlich auf die Tastatur */
         return;
     }
-    if (ui.cfg.has_keyboard || !ui.cfg.has_touch) return;
+    if (ui.cfg.has_keyboard) return;
+    /* Drehknopf: erst wenn man auf dem Feld drückt (LVGL schaltet dann in den Bearbeiten-Modus) */
+    if (encoder && (kb_enc_ta || !lv_group_get_editing(ui.group))) return;
     if (!ui.kb) {
         ui.kb = lv_keyboard_create(lv_layer_top());
-        lv_obj_set_size(ui.kb, ui.cfg.width, ui.cfg.height * (ui.layout == N8_LAYOUT_PORTRAIT ? 40 : 50) / 100);
+        int pct = ui.layout == N8_LAYOUT_PORTRAIT ? 40 : (ui.layout == N8_LAYOUT_STRIP ? 62 : 50);
+        lv_obj_set_size(ui.kb, ui.cfg.width, ui.cfg.height * pct / 100);
         lv_obj_align(ui.kb, LV_ALIGN_BOTTOM_MID, 0, 0);
         /* Montserrat enthält die Symbole der Tastatur (Umschalten, Löschen, …) */
         lv_obj_set_style_text_font(ui.kb, &lv_font_montserrat_14, LV_PART_ITEMS);
@@ -961,10 +996,16 @@ static void ta_focus_cb(lv_event_t *e) {
         kb_page = page;
         kb_page_h = lv_obj_get_height(page);
         int avail = ui.cfg.height - lv_obj_get_height(ui.kb) - lv_obj_get_y(page) - 2;
-        if (avail > 40 && avail < kb_page_h) lv_obj_set_height(page, avail);
+        if (avail > 20 && avail < kb_page_h) lv_obj_set_height(page, avail);
     }
     lv_obj_update_layout(page);
     lv_obj_scroll_to_view_recursive(ta, LV_ANIM_OFF);
+    if (encoder) {
+        kb_enc_ta = ta;
+        lv_group_add_obj(ui.group, ui.kb);
+        lv_group_focus_obj(ui.kb);
+        lv_group_set_editing(ui.group, true);
+    }
 }
 
 static lv_obj_t *textfield(lv_obj_t *parent, const char *placeholder, bool password, bool one_line) {
@@ -1153,19 +1194,12 @@ static void build_settings_page(lv_obj_t *page) {
     dropdown(setting_row(page, N8_ICON_WALKIE, "Funkgerät"), opts, ui.cfg.skin, 1);
     dropdown(setting_row(page, N8_ICON_CHAT, "Chat"), "Automatisch\nImmer an\nAus", ui.cfg.chat_mode, 2);
 
-    lv_obj_t *r = setting_row(page, N8_ICON_SUN, "Helligkeit");
-    lv_obj_t *s = lv_slider_create(r);
-    lv_slider_set_range(s, 5, 100);
-    lv_slider_set_value(s, ui.cfg.brightness, LV_ANIM_OFF);
-    lv_obj_set_width(s, m->big ? 160 : 120);
-    lv_obj_set_height(s, 6);
-    lv_obj_set_style_bg_color(s, l->glass_border, LV_PART_MAIN);
-    lv_obj_set_style_bg_opa(s, 80, LV_PART_MAIN);
-    lv_obj_set_style_bg_color(s, l->accent, LV_PART_INDICATOR);
-    lv_obj_set_style_bg_color(s, lv_color_white(), LV_PART_KNOB);
-    lv_obj_set_style_pad_all(s, 4, LV_PART_KNOB);
-    lv_obj_add_event_cb(s, settings_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)3);
-    lv_group_add_obj(ui.group, s);
+    slider(setting_row(page, N8_ICON_SUN, "Helligkeit"), 5, ui.cfg.brightness, 3);
+
+    /* Ton */
+    section(page, N8_ICON_SPEAKER, "TON");
+    slider(setting_row(page, N8_ICON_SPEAKER, "Lautstärke"), 0, ui.cfg.volume, 4);
+    slider(setting_row(page, N8_ICON_MIC, "Mikrofon"), 0, ui.cfg.mic_gain, 5);
 
     /* WLAN */
     section(page, N8_ICON_WIFI, "WLAN");

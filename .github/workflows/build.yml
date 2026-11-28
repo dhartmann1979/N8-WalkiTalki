@@ -63,3 +63,17 @@ jobs:
         with:
           name: screenshots
           path: shots/*.png
+
+  handbuch:
+    name: Handbuch (PDF)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Pakete
+        run: sudo apt-get update && sudo apt-get install -y pandoc weasyprint fonts-dejavu-core
+      - name: PDF bauen
+        run: sed -i 's/python3 -m weasyprint/weasyprint/' tools/make_handbuch.sh && sh tools/make_handbuch.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: handbuch
+          path: build/N8-WalkiTalki-Handbuch.pdf
