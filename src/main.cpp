@@ -102,6 +102,11 @@ static void on_settings(const n8_ui_config_t *cfg) {
     board_set_brightness(cfg->brightness);
     board_audio_volume(cfg->volume);
     board_audio_mic_gain(cfg->mic_gain);
+    if (cfg->ptt_mode_toggle != pk_mode_toggle) {
+        pk_mode_toggle = cfg->ptt_mode_toggle;
+        prefs.putBool("pttmode", pk_mode_toggle);
+        Serial.printf("PTT-Modus: %s\n", pk_mode_toggle ? "Umschalten" : "Halten");
+    }
 }
 
 static void on_account(const n8_account_t *a) {
@@ -138,6 +143,7 @@ enum { PK_NONE, PK_KEY, PK_GPIO };
 static uint8_t pk_type;
 static uint32_t pk_val;
 static volatile bool pk_key_down;  /* Zustand über die Tastatur */
+static bool pk_mode_toggle;        /* Hardware-Taste: Umschalten statt Halten (Einstellung „pttmode“) */
 static uint32_t pk_learn_until;
 static uint8_t pk_learn_high;      /* Bitmaske: Kandidaten, die beim Start des Anlernens HIGH waren */
 
@@ -521,7 +527,10 @@ void setup() {
         if (!ok) pk_type = PK_NONE;
     }
     pk_name(cfg.ptt_key, sizeof cfg.ptt_key);
-    cfg.ptt_toggle = pk_type == PK_KEY && !board.kb_release;
+    pk_mode_toggle = prefs.getBool("pttmode", false);
+    cfg.ptt_mode_toggle = pk_mode_toggle;
+    cfg.ptt_toggle_forced = pk_type == PK_KEY && !board.kb_release;
+    cfg.ptt_toggle = cfg.ptt_toggle_forced || pk_mode_toggle;
     board_ptt_gpio = pk_type == PK_GPIO ? (int)pk_val : -1;
     if (pk_type == PK_GPIO) pinMode(pk_val, INPUT_PULLUP);
     board_key_hook = pk_key_hook;
@@ -652,9 +661,16 @@ void loop() {
     }
 
     /* PTT-Taste am Gerät (Drehknopf, BOOT- oder Seitentaste) und die frei belegte Taste */
-    static bool hw_ptt;
+    static bool hw_ptt, raw_prev, latched;
     bool p_key = pk_loop(now);
-    bool p = board_ptt_pressed() || p_key;  /* beide immer abfragen (T-Embed wertet dabei den Knopf aus) */
+    bool p_board = board_ptt_pressed();  /* beide immer abfragen (T-Embed wertet dabei den Knopf aus) */
+    /* T-Deck-Tastatur schaltet schon selbst um; alles andere je nach Modus halten oder umschalten */
+    bool forced = pk_type == PK_KEY && !board.kb_release;
+    bool raw = p_board || (p_key && !forced);
+    if (raw && !raw_prev) latched = !latched;
+    raw_prev = raw;
+    if (!pk_mode_toggle) latched = false;
+    bool p = (pk_mode_toggle ? latched : raw) || (forced && p_key);
     if (p != hw_ptt) {
         hw_ptt = p;
         on_ptt(p);

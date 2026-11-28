@@ -168,7 +168,9 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 
 **Einstellungen → PTT & Tasten → Anlernen**, dann innerhalb von 10 s die Taste drücken: eine Taste der Tastatur
 oder einen Taster an einem GPIO (gegen GND). Am T-Deck schaltet eine Tastatur-Taste das Senden **an und aus**
-(die Tastatur meldet kein Loslassen), am T-Deck Pro und bei GPIO-Tastern gilt **halten = Senden**. Mit belegter
+(die Tastatur meldet kein Loslassen). Bei GPIO-Tastern, der Tastatur des T-Deck Pro und eingebauten
+PTT-Tasten wählt man unter **Modus**: **Halten** (Senden, solange gedrückt) oder **Umschalten** (drücken = an,
+nochmal = aus). Mit belegter
 Taste verschwindet die PTT-Taste auf dem Display und das Oszilloskop zeigt den Ton auf der ganzen Fläche.
 **Löschen** gibt die Taste wieder frei. Welche GPIOs gehen, steht im Handbuch (Kapitel 6.2).
 

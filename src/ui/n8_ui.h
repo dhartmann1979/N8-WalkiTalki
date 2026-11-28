@@ -39,7 +39,9 @@ typedef struct {
     const char *version;   /* Firmware-Version, z. B. „v0.4.1“ */
     bool auto_update;      /* neue Versionen von GitHub selbst holen */
     char ptt_key[32];      /* belegte PTT-Taste, z. B. „Leertaste“ oder „GPIO 0“; leer = keine */
-    bool ptt_toggle;       /* Taste schaltet Senden an/aus (Tastatur ohne Loslassen-Meldung) */
+    bool ptt_toggle;       /* wirksam: Taste schaltet Senden an/aus (sonst halten = Senden) */
+    bool ptt_toggle_forced;/* Tastatur ohne Loslassen-Meldung: geht nur als Umschalter */
+    bool ptt_mode_toggle;  /* Wahl in den Einstellungen für Hardware-Tasten: Umschalten statt Halten */
 } n8_ui_config_t;
 
 typedef enum { N8_SD_REFRESH, N8_SD_BACKUP, N8_SD_RESTORE, N8_SD_FORMAT } n8_sd_action_t;
@@ -70,7 +72,8 @@ void n8_ui_update(const n8_model_t *m);
 void n8_ui_set_dtmf(bool on);
 /* Belegte PTT-Taste anzeigen (leer = keine). Mit Taste verschwindet die PTT auf dem Display, das
  * Oszilloskop füllt die Fläche. */
-void n8_ui_set_ptt_key(const char *name, bool toggle);
+/* forced: Taste kann nur umschalten (T-Deck-Tastatur) */
+void n8_ui_set_ptt_key(const char *name, bool forced);
 /* Wird gerade Text eingegeben (Eingabefeld im Fokus)? Dann gehört jede Taste dem Text. */
 bool n8_ui_typing(void);
 /* Text für Einstellungen → SD-Karte (Karte, Platz, Datenbank) */

@@ -1127,9 +1127,19 @@ static void settings_cb(lv_event_t *e) {
         case 4: ui.cfg.volume = (uint8_t)lv_slider_get_value(t); break;
         case 5: ui.cfg.mic_gain = (uint8_t)lv_slider_get_value(t); break;
         case 6: ui.cfg.auto_update = lv_dropdown_get_selected(t) == 0; break;
+        case 7:
+            ui.cfg.ptt_mode_toggle = lv_dropdown_get_selected(t) == 1;
+            ui.cfg.ptt_toggle = ui.cfg.ptt_toggle_forced || ui.cfg.ptt_mode_toggle;
+            break;
     }
     if (ui.cb.settings_changed) ui.cb.settings_changed(&ui.cfg);
     if (which < 3) rebuild();
+    if (which == 7 && ui.pages[N8_PAGE_SETTINGS]) {
+        /* Text „Belegt: … (halten/drücken)“ und die Anzeige auf der Funk-Seite anpassen */
+        n8_page_t p = ui.page;
+        rebuild();
+        show_page(p);
+    }
 }
 
 static lv_obj_t *slider(lv_obj_t *row, int min, int value, intptr_t which) {
@@ -1482,9 +1492,10 @@ static void ptt_clear_cb(lv_event_t *e) {
     if (ui.cb.ptt_clear) ui.cb.ptt_clear();
 }
 
-void n8_ui_set_ptt_key(const char *name, bool toggle) {
+void n8_ui_set_ptt_key(const char *name, bool forced) {
     snprintf(ui.cfg.ptt_key, sizeof ui.cfg.ptt_key, "%s", name ? name : "");
-    ui.cfg.ptt_toggle = toggle;
+    ui.cfg.ptt_toggle_forced = forced;
+    ui.cfg.ptt_toggle = forced || ui.cfg.ptt_mode_toggle;
     if (!ui.pages[N8_PAGE_SETTINGS]) return;
     n8_page_t p = ui.page;
     rebuild();
@@ -1581,7 +1592,21 @@ static void cat_ptt(lv_obj_t *page) {
     lv_obj_add_event_cb(button(pr, N8_ICON_KEYBOARD, "Anlernen", false), ptt_learn_cb, LV_EVENT_CLICKED, NULL);
     if (ui.cfg.ptt_key[0])
         lv_obj_add_event_cb(button(pr, N8_ICON_TRASH, "Löschen", false), ptt_clear_cb, LV_EVENT_CLICKED, NULL);
-
+    /* Modus für Hardware-Tasten (GPIO, Seiten-/BOOT-Taste, Tastatur mit Loslassen-Meldung) */
+    if ((ui.cfg.ptt_key[0] && !ui.cfg.ptt_toggle_forced) || ui.cfg.has_ptt_key) {
+        dropdown(setting_row(page, N8_ICON_MIC, "Modus"), "Halten\nUmschalten", ui.cfg.ptt_mode_toggle ? 1 : 0, 7);
+        lv_obj_t *h = label(page, &n8_sans_12, l->text_dim,
+                            ui.cfg.ptt_mode_toggle ? "Umschalten: einmal drücken = Senden an, nochmal = aus"
+                                                   : "Halten: Senden, solange die Taste gedrückt ist");
+        lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(h, lv_pct(100));
+    }
+    if (ui.cfg.ptt_toggle_forced) {
+        lv_obj_t *h = label(page, &n8_sans_12, l->text_dim,
+                            "Die T-Deck-Tastatur meldet kein Loslassen – mit ihr geht nur Umschalten.");
+        lv_label_set_long_mode(h, LV_LABEL_LONG_WRAP);
+        lv_obj_set_width(h, lv_pct(100));
+    }
 }
 
 static void cat_look(lv_obj_t *page) {

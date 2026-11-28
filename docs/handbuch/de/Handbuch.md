@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.6"
+version: "0.4.7"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.6 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.7 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -319,11 +319,19 @@ Unter **Einstellungen → PTT & Tasten** lässt sich das Senden auf eine Taste l
    Leertaste) oder einen **Taster an einem GPIO**. *Esc* bricht ab.
 3. Die Meldung zeigt die neue Belegung, sie wird gespeichert.
 
-| Taste | Verhalten |
+Für Hardware-Tasten wählt man darunter den **Modus**:
+
+| Modus | Verhalten |
 |---|---|
-| Tastatur T-Deck / T-Deck Plus | **drücken = Senden an, nochmal drücken = aus** (die Tastatur meldet kein Loslassen) |
-| Tastatur T-Deck Pro | **halten = Senden** |
-| GPIO-Taster | **halten = Senden** |
+| **Halten** (Voreinstellung) | Senden, solange die Taste gedrückt ist |
+| **Umschalten** | einmal drücken = Senden an, nochmal drücken = aus |
+
+| Taste | Modus |
+|---|---|
+| Tastatur T-Deck / T-Deck Plus | immer **Umschalten** (die Tastatur meldet kein Loslassen) |
+| Tastatur T-Deck Pro | wählbar |
+| GPIO-Taster | wählbar |
+| eingebaute PTT (Drehknopf T-Embed, BOOT/Seitentaste) | wählbar |
 
 Mögliche GPIOs (Taster zwischen Pin und **GND**, der Pull-up ist im Chip eingeschaltet):
 

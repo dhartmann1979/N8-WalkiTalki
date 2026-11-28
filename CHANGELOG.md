@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.7 – 2026-11-28
+
+- **PTT-Modus wählbar** (Einstellungen → PTT & Tasten → *Modus*): **Halten** = Senden, solange die Taste gedrückt ist, oder **Umschalten** = drücken an, nochmal aus. Gilt für GPIO-Taster, die Tastatur des T-Deck Pro und die eingebauten PTT-Tasten; die T-Deck-Tastatur kann weiterhin nur umschalten. Der Modus wird gespeichert und auf der SD-Karte mitgesichert.
+- Handbuch 6.2 und Anleitung ergänzt, Bild `tdeck-ptt-einstellung` neu.
+
 ## 0.4.6 – 2026-11-28
 
 - **Mikrofon nicht mehr kratzig** (T-Deck, T-Deck Plus, T-Embed): Der Verstärker im Mikrofon-Chip ES7210 stand fest auf 37,5 dB. Normale Sprache übersteuerte damit schon den Wandler – es klang kratzig, obwohl es nicht laut war. Jetzt stellt der Regler *Mikrofon* den Chip ein (0 % = 0 dB, 60 % = 30 dB), erst über 30 dB wird digital nachgeholfen (bis 50 dB bei 100 %).
