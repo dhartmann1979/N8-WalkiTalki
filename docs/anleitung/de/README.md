@@ -34,7 +34,7 @@
 
 ### Updates
 
-Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → System → Update, *Automatisch: An*): kurz nach dem
+Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → Update & Version, automatische Updates *An*): kurz nach dem
 Verbinden mit dem WLAN und danach zu jeder vollen Stunde. Es lädt nur das
 Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort; klappt es nicht, steht dort der genaue
 Grund (z. B. *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*). Bis 0.4.4 blieb die Prüfung manchmal bei
@@ -116,7 +116,7 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
   Tiefpass, Hochpass 150 Hz gegen Brummen, Begrenzer gegen Übersteuern und eine sanfte Rauschsperre in
   Sprechpausen (Handbuch 9.3). Klingt es kratzig, den Regler *Mikrofon* zurücknehmen – *Ton testen* meldet,
   wenn das Mikrofon übersteuert.
-- **Ton testen** (Einstellungen → Audio): piept zweimal, nimmt danach 3 Sekunden auf und spielt die Aufnahme ab.
+- **Ton testen** (Einstellungen → Audio): piept zweimal, nimmt danach 3 Sekunden auf und spielt die Aufnahme ab. Beim T-Deck und T-Embed prüft es dabei, ob die Bits vom Mikrofon sauber ankommen; meldet es *Bits gestört*, stellt es den Takt zum Mikrofon-Chip selbst um – dann bitte noch einmal testen.
   Die Meldung zeigt, wie laut das Mikrofon war. Über USB (115200 Baud) meldet das Gerät außerdem alle
   10 Sekunden den Pegel beider Mikrofon-Kanäle. Im Demo-Betrieb gibt es keinen Empfangston – zum Prüfen also
   diesen Test nehmen.
@@ -213,24 +213,30 @@ Rufzeichen, Name und Ort. Rechts: Lautsprecher = spricht gerade, grün = da, gel
 
 ### Einstellungen
 
-<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-sd.png" alt="SD-Karte"></p>
+<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-audio.png" alt="Audio"></p>
 
-Oben neben *Menü* wählt man den Bereich, wie im N8-Client; *Alles anzeigen* zeigt alles untereinander.
+Aufgebaut wie im N8-Client auf dem Smartphone: oben **Einstellung suchen …**, darunter die Gruppen
+**FUNKBETRIEB** und **SYSTEM**. Jede Zeile zeigt den aktuellen Stand; antippen öffnet die Seite, der Pfeil
+oben links führt zurück. Abschnitte lassen sich mit einem Tipp auf die Überschrift zu- und aufklappen. Regler
+zeigen rechts, wie viel eingestellt ist (*80 %*, *+30 dB*).
 
-- **Benutzer & Zugang**: FRN-Konto (siehe *Einrichten*), dazu **Verbinden** und **Trennen**, um FRN von Hand
+- **Konto & Server**: FRN-Konto (siehe *Einrichten*), dazu **Verbinden** und **Trennen**, um FRN von Hand
   an- und abzumelden. Getrennt bleibt es bis *Verbinden* oder bis zum nächsten Neustart.
 - **Netz & WLAN**: WLAN, IP-Adresse und WLAN-Signal in dBm; WLAN-Name und Passwort.
-- **Audio**: Lautstärke, Mikrofon-Verstärkung, *Ton testen*.
-- **PTT & Tasten**: Senden auf eine Taste legen (Anlernen) oder die Belegung löschen.
+- **Audio**: *Ton testen*, Lautstärke in %, Mikrofon-Verstärkung in dB (mit Aufteilung Chip/digital).
+- **PTT & Tasten**: Senden auf eine Taste legen (Anlernen), Belegung löschen, *Halten* oder *Umschalten*.
 - **Darstellung**: Farbprofil (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), Funkgerät-Design,
-  Chat, Helligkeit.
-- **SD-Karte & Daten**: Kartentyp, Größe, belegter Platz. **Sichern** schreibt alle Einstellungen nach
+  Chat (Automatisch, Immer, Aus), Helligkeit in %.
+- **Update & Version**: eigene Version, *Jetzt prüfen*, automatische Updates *An/Aus*.
+- **Daten & SD-Karte**: Kartentyp, Größe, belegter Platz. **Sichern** schreibt alle Einstellungen nach
   `n8-walkitalki/einstellungen.txt` auf der Karte, **Wiederherstellen** holt sie zurück und startet neu,
   **Neu einlesen** sucht die Karte nach einem Wechsel, **Formatieren** löscht die Karte (zweimal tippen).
   Achtung: Die Sicherung enthält die Passwörter im Klartext. Auf T-Deck, T-Deck Plus und T-Deck Pro
   speichert das Gerät mit Karte außerdem jede Station und jeden Durchgang in der SQLite-Datenbank
   `n8-walkitalki/n8.db` (Statistik und Avatare).
-- **System**: Update (eigene Version, *Automatisch* an/aus, *Jetzt prüfen*) und Geräte-Infos.
+- **Hardware**: Modell, Display, Tastatur, Chip, Flash, PSRAM, freier Speicher, Laufzeit, Mikrofon (Wandler,
+  Verstärkung, Bit-Güte), Akku, WLAN, IP- und MAC-Adresse, SD-Karte – alle 2 s aktuell.
+- **Über**: Version, Projekt, Lizenzen.
 
 Alles wird im Gerät gespeichert und gilt auch nach dem Neustart.
 
@@ -319,7 +325,7 @@ LVGL wird beim ersten Bauen automatisch geladen.
 | *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; alle Geräte können nur 2,4-GHz-WLAN |
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es von selbst weiter |
 | *falsches Passwort* o. ä. | Zugangsdaten korrigieren und *Speichern und verbinden* |
-| Autoupdate klappt nicht | Text unter *Einstellungen → System → Update* lesen; bis dahin das `…-ota.bin` von Hand an 0x10000 (siehe *Updates*) |
+| Autoupdate klappt nicht | Text unter *Einstellungen → Update & Version* lesen; bis dahin das `…-ota.bin` von Hand an 0x10000 (siehe *Updates*) |
 | SD-Karte wird nicht erkannt | FAT32 oder exFAT? *Neu einlesen*; notfalls *Formatieren* |
 | Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; die serielle Ausgabe zeigt beim Start, welches Mikrofon gefunden wurde – bitte melden |
 | Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,4 s fängt nur kurze Aussetzer ab |

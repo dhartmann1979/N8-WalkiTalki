@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.8"
+version: "0.4.9"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.8 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.9 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -128,7 +128,7 @@ LilyGO-Geräte brauchen keinen.
 30 Sekunden nach dem Verbinden mit dem WLAN und danach **zu jeder vollen Stunde** schaut es nach (solange
 die Uhrzeit aus dem Netz noch fehlt: stündlich ab dem Start). Läuft gerade ein Durchgang, wird direkt danach
 geprüft. Gibt es eine neuere Version, lädt es nur das Programm (`…-ota.bin`), startet neu und behält
-**WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → System → Update** stehen die eigene Version, der
+**WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → Update & Version** stehen die eigene Version, der
 letzte Stand und der Knopf **Jetzt prüfen**; *Automatisch: Aus* schaltet das selbstständige Laden ab.
 Vorabversionen (z. B. `v0.4.1-test4`) werden nicht automatisch verteilt.
 
@@ -150,7 +150,7 @@ auf die SD-Karte sichern (Kapitel 9.2).
 > *SSL – Memory allocation failed* abbrechen (zu wenig interner Speicher für Task und TLS). Ab **0.4.5** ist das behoben – wer davor ist, spielt 0.4.5 einmal von Hand als
 > `…-ota.bin` an 0x10000 auf (siehe unten), danach geht es automatisch.
 
-**Wenn das Autoupdate nicht klappt:** Unter **Einstellungen → System → Update** steht nach *Jetzt prüfen*
+**Wenn das Autoupdate nicht klappt:** Unter **Einstellungen → Update & Version** steht nach *Jetzt prüfen*
 jede Stufe (*Frage github.com …*, *Frage GitHub-API …*, *Lade … %*) und bei einem Fehler genau, an welcher
 Stelle es hängt, z. B. *keine Antwort seit 60 s bei „Frage github.com …“*, *github.com nicht erreichbar*, *Download-Server antwortet 403*
 oder *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*. Diesen Text bitte bei Fehlermeldungen mitschicken.
@@ -182,7 +182,7 @@ FRN-Konto einzutragen. Sobald ein FRN-Konto gespeichert ist, verschwinden die De
 
 <p align="center"><img src="../../screenshots/tdeck-wlan.png" alt="WLAN einrichten"></p>
 
-1. In der Kopfzeile auf das **Zahnrad** (Einstellungen) gehen und nach unten zu **WLAN** blättern.
+1. In der Kopfzeile auf das **Zahnrad** (Einstellungen) gehen und **Netz & WLAN** öffnen.
 2. **Suchen** antippen. Nach ein paar Sekunden stehen die gefundenen Netze in der Liste darunter.
    Ein Netz auswählen trägt den Namen ein. Man kann den Namen auch von Hand schreiben.
 3. Das **WLAN-Passwort** eingeben.
@@ -244,7 +244,7 @@ Klappt es nicht, steht dort der Grund:
 | Sprechblasen | **Chat** – nur mit Tastatur oder wenn eingeschaltet; die rote Zahl zählt ungelesene Nachrichten |
 | Personen | **Stationen** im Raum |
 | Zahnrad | **Einstellungen** |
-| Balken | **WLAN-Signal** (die Zahl in dBm steht unter *Einstellungen → Verbindung*): 4 grün = sehr gut (über -60 dBm), 3 grün = gut, 2 gelb = mäßig, 1 rot = schwach (unter -80 dBm; dann können auch Updates und Ton aussetzen); grau mit rotem Strich = kein WLAN |
+| Balken | **WLAN-Signal** (die Zahl in dBm steht unter *Einstellungen → Netz & WLAN*): 4 grün = sehr gut (über -60 dBm), 3 grün = gut, 2 gelb = mäßig, 1 rot = schwach (unter -80 dBm; dann können auch Updates und Ton aussetzen); grau mit rotem Strich = kein WLAN |
 | Ein/Aus (rot) | Display aus- und wieder einschalten (das Gerät bleibt verbunden) |
 
 <p align="center"><img src="../../screenshots/tdeck-offline.png" alt="Ohne WLAN"></p>
@@ -431,35 +431,37 @@ Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
 
 ## 9. Einstellungen
 
-<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-netz.png" alt="Netz & WLAN"></p>
+<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Übersicht der Einstellungen"> <img src="../../screenshots/tdeck-audio.png" alt="Seite Audio"></p>
 
-Die Einstellungen sind wie im N8-Client in **Bereiche** geteilt. Oben steht neben *Menü* eine Auswahl;
-dort wählt man den Bereich, *Alles anzeigen* zeigt alle Bereiche untereinander. Der zuletzt gewählte
-Bereich bleibt beim nächsten Öffnen stehen.
+Die Einstellungen sind seit 0.4.9 **genau so aufgebaut wie im N8-Client auf dem Smartphone**:
 
-| Bereich | Einstellung | Bedeutung |
+- **Übersicht**: oben ein Suchfeld (*Einstellung suchen …*, nur mit Tastatur oder Touch), darunter die
+  Gruppen **FUNKBETRIEB** und **SYSTEM** als Karten. Jede Zeile hat eine farbige Kachel, den Namen, darunter
+  den aktuellen Stand (z. B. *DO1ADN · Daniel* oder *Lautstärke 80 % · Mikrofon +30 dB · Test*) und rechts
+  einen Pfeil. Antippen (oder mit Trackball/Drehknopf anwählen und drücken) öffnet die Seite.
+- **Seite**: oben ein Kopf mit **Zurück-Pfeil**, Kachel, kurzem Hinweis und Titel. Darunter stehen
+  **aufklappbare Abschnitte**; ein Tipp auf die Überschrift klappt einen Abschnitt zu oder wieder auf.
+- **Regler** zeigen rechts in Akzentfarbe, **wie viel eingestellt ist** (*80 %*, *+30 dB*); beim Mikrofon
+  steht darunter, wie viel davon der Mikrofon-Chip und wie viel die Software verstärkt.
+- **Umschalter** (z. B. *Halten | Umschalten*, *An | Aus*) zeigen die Wahl als hervorgehobenes Feld.
+
+| Gruppe | Seite | Inhalt |
 |---|---|---|
-| Benutzer & Zugang | FRN-Konto | Server … Raum, **Speichern und verbinden** (Kapitel 4.3) |
-| | Verbinden, Trennen | FRN-Verbindung von Hand auf- und abbauen (9.1) |
-| Netz & WLAN | Verbindung | zeigt WLAN, IP-Adresse und **WLAN-Signal** in dBm |
-| | WLAN | Name, Passwort, Suchen (Kapitel 4.2) |
-| Audio | Lautstärke | Lautstärke beim Empfang |
-| | Mikrofon | Verstärkung des Mikrofons beim Senden (9.3) |
-| | Ton testen | Piept zweimal, nimmt dann 3 s auf und spielt sie ab (Kapitel 11.1) |
-| PTT & Tasten | Anlernen, Löschen | Senden auf eine Taste der Tastatur oder einen GPIO legen (Kapitel 6.2) |
-| Darstellung | Farbprofil | N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight – wie in den N8-Portalen |
-| | Funkgerät | Design von Gehäuse und Display, wie im N8-Client |
-| | Chat | Automatisch, Immer an, Aus (Kapitel 7) |
-| | Helligkeit | Displayhelligkeit |
-| SD-Karte & Daten | Sichern, Wiederherstellen, Neu einlesen, Formatieren | Kapitel 9.2 |
-| System | Update | Version, Automatisch, Jetzt prüfen (Kapitel 3.4) |
-| | Gerät | Gerätename, Displaygröße, ob eine Tastatur erkannt ist |
+| Funkbetrieb | **Konto & Server** | FRN-Konto (Server … Raum), **Speichern und verbinden** (4.3); **Verbinden**, **Trennen** (9.1) |
+| | **Netz & WLAN** | Verbindung mit WLAN, IP-Adresse und **WLAN-Signal** in dBm; WLAN-Name, Passwort, **Suchen** (4.2) |
+| | **Audio** | **Schnelltest** (*Ton testen*, 11.1), **Wiedergabe** (Lautstärke in %), **Mikrofon** (Verstärkung in dB, 9.3) |
+| | **PTT & Tasten** | **Sendetaste**: Anlernen, Löschen, *Halten* oder *Umschalten* (6.2) |
+| | **Darstellung** | **Stilvorlagen** (Farbprofil, Funkgerät), **Chat** (Automatisch, Immer, Aus – Kapitel 7), **Display** (Helligkeit in %) |
+| System | **Update & Version** | Version, *Jetzt prüfen*, automatische Updates *An/Aus* (3.4) |
+| | **Daten & SD-Karte** | Karte, Platz, Datenbank, *Neu einlesen*, *Formatieren*; *Sichern*, *Wiederherstellen* (9.2) |
+| | **Hardware** | Gerät, Prozessor & Speicher, Mikrofon, Akku & Netz (9.4) |
+| | **Über** | Version, Projekt, Lizenzen |
 
 Alles wird im Gerät gespeichert und gilt nach dem Neustart weiter.
 
 ### 9.1 FRN verbinden und trennen
 
-Unter **Benutzer & Zugang** stehen unter dem FRN-Konto die Knöpfe **Verbinden** und **Trennen**.
+Unter **Konto & Server** stehen im Abschnitt *Verbindung* die Knöpfe **Verbinden** und **Trennen**.
 *Trennen* meldet das Gerät vom FRN-Server ab; es bleibt so lange getrennt, bis *Verbinden* oder
 *Speichern und verbinden* getippt wird; nach einem Neustart verbindet es sich wieder von selbst. Die
 Statusleiste zeigt FRN dann als getrennt. Das WLAN bleibt verbunden, das Autoupdate läuft weiter.
@@ -468,7 +470,7 @@ Statusleiste zeigt FRN dann als getrennt. Das WLAN bleibt verbunden, das Autoupd
 
 <p align="center"><img src="../../screenshots/tdeck-sd.png" alt="SD-Karte"> <img src="../../screenshots/cyd-sd.png" alt="SD-Karte am CYD"></p>
 
-Steckt eine microSD-Karte (FAT32 oder exFAT), zeigt **SD-Karte & Daten** Kartentyp, Größe und belegten
+Steckt eine microSD-Karte (FAT32 oder exFAT), zeigt **Daten & SD-Karte** Kartentyp, Größe und belegten
 Platz. Alle Dateien des Geräts liegen im Ordner `n8-walkitalki` auf der Karte.
 
 | Knopf | Wirkung |
@@ -508,6 +510,18 @@ zurücknehmen und näher ans Mikrofon (beim T-Deck unten neben der Tastatur) spr
 meldet *Mikrofon übersteuert*, wenn schon am Wandler zu viel ankommt; über USB steht alle 10 s
 *übersteuert bisher …*.
 
+**Was der Regler einstellt:** Rechts am Regler steht die Gesamtverstärkung in dB, darunter die Aufteilung,
+z. B. *24 dB im Mikrofon-Chip + 0 dB digital (48 %)*. Für normale Sprache passt etwa **+12 dB** (Regler um
+25 %); bei leiser Stimme oder großem Abstand mehr.
+
+**Bit-Prüfung (T-Deck, T-Deck Plus, T-Embed):** Die Aufnahmen aus 0.4.8 haben gezeigt, dass das Kratzen nicht
+vom Übersteuern kam: Auf der Datenleitung vom Mikrofon-Chip gingen **Bitwechsel verloren** (die Werte klebten
+an Zweierpotenzen wie 32, 64, −256). *Ton testen* misst das jetzt: Bei Sprache wechseln die unteren 8 Bit im
+Mittel etwa 3,4-mal zwischen Nachbarbits (*Bits sauber*); deutlich darunter (*Bits gestört*, z. B. 1,9) stimmt
+die Übergabe nicht. Dann schaltet das Gerät den **Takt zum Mikrofon-Chip auf die andere Flanke** um und bittet
+um einen zweiten Test. Nach beiden Tests bleibt die bessere Einstellung gespeichert. Den Stand zeigt
+**Hardware → Mikrofon** (*Takt normal/umgedreht*, *Bit-Güte*).
+
 **Abtastrate:** Das Mikrofon wird mit **16 kHz** abgetastet. FRN überträgt Sprache aber immer mit GSM 06.10
 bei **8 kHz** (wie alle FRN-Programme); deshalb rechnet das Gerät mit dem Tiefpass aus Schritt 1 auf 8 kHz
 herunter. Höhere Raten kann das Protokoll nicht übertragen.
@@ -516,6 +530,22 @@ herunter. Höhere Raten kann das Protokoll nicht übertragen.
 `mikrofon-8k.wav` ist der Ton so, wie er gesendet würde, `mikrofon-roh.wav` kommt unverändert vom Wandler
 (16 kHz, Stereo, beide Kanäle). Klingt schon die Rohdatei kratzig, liegt es am Mikrofon oder Wandler,
 sonst an der Aufbereitung danach.
+
+### 9.4 Hardware-Infos
+
+<p align="center"><img src="../../screenshots/tdeck-hardware.png" alt="Hardware"> <img src="../../screenshots/cyd-hardware.png" alt="Hardware am CYD 3,5 Zoll"></p>
+
+**System → Hardware** zeigt, was im Gerät steckt, und erneuert die Werte alle 2 Sekunden, solange die Seite
+offen ist:
+
+| Abschnitt | Zeilen |
+|---|---|
+| Gerät | Modell und Build, Display (Größe, Touch, E-Paper), Tastatur, PTT-Taste |
+| Prozessor & Speicher | Chip mit Revision, Kernen und Takt, Flash, PSRAM (gesamt, frei), Arbeitsspeicher (frei, kleinster Stand seit dem Start), Laufzeit, Firmware |
+| Mikrofon | Wandler und Rate, Kanal, Takt, Verstärkung (Chip + digital), Bit-Güte, übersteuerte Samples |
+| Akku & Netz | Akku in %, WLAN mit Signal und Kanal, IP-Adresse, MAC-Adresse, SD-Karte |
+
+Bei Fehlermeldungen hilft ein Bildschirmfoto dieser Seite.
 
 ### Farbprofile und Designs
 
@@ -605,8 +635,8 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es selbst weiter |
 | *falsches Passwort* | Zugangsdaten korrigieren, **Speichern und verbinden** |
 | Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Audio → Mikrofon** erhöhen |
-| Andere hören mich verzerrt oder kratzig | **Audio → Mikrofon** verringern, *Ton testen* meldet Übersteuern (9.3) |
-| Autoupdate klappt nicht | Text unter **System → Update** ansehen (3.4); bis dahin das `…-ota.bin` an 0x10000 von Hand |
+| Andere hören mich verzerrt oder kratzig | **Audio → Ton testen**: meldet es *Bits gestört*, stellt das Gerät den Takt selbst um – noch einmal testen. Sonst **Audio → Mikrofon** verringern (9.3) |
+| Autoupdate klappt nicht | Text unter **Update & Version** ansehen (3.4); bis dahin das `…-ota.bin` an 0x10000 von Hand |
 | SD-Karte wird nicht erkannt | FAT32/exFAT? Fest eingesteckt? **Neu einlesen**; sonst **Formatieren** |
 | Ich höre nichts | **Audio → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |
 | Mikrofon prüfen | **Audio → Ton testen**: Nach dem Piepen 3 s sprechen. Die Meldung nennt die Spitze; *keine Daten* oder *nur Stille* bitte mit der USB-Ausgabe melden |

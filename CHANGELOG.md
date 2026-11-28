@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.4.9 – 2026-11-28
+
+- **Einstellungen wie im N8-Client auf dem Smartphone**: Übersicht mit Suchfeld und den Gruppen *Funkbetrieb* (Konto & Server, Netz & WLAN, Audio, PTT & Tasten, Darstellung) und *System* (Update & Version, Daten & SD-Karte, Hardware, Über) – farbige Kacheln, aktueller Stand unter jedem Namen, Pfeil. Jede Seite hat einen Kopf mit Zurück-Pfeil und aufklappbare Abschnitte; Umschalter (*Halten | Umschalten*, *An | Aus*, Chat) statt Auswahllisten. Die Auswahl *Menü* / *Alles anzeigen* entfällt.
+- **Werte an den Reglern**: Lautstärke und Helligkeit in %, Mikrofon in dB mit Aufteilung (*24 dB im Mikrofon-Chip + 0 dB digital*).
+- **System → Hardware**: Modell, Display, Tastatur, PTT-Taste, Chip mit Revision und Takt, Flash, PSRAM, freier Speicher, Laufzeit, Mikrofon (Wandler, Kanal, Takt, Verstärkung, Bit-Güte, Übersteuern), Akku, WLAN, IP, MAC, SD-Karte; alle 2 s aktuell.
+- **Mikrofon T-Deck/T-Embed – Kratzen**: Die WAV-Aufnahmen aus 0.4.8 zeigen kein Übersteuern, sondern verlorene Bitwechsel auf der Datenleitung vom ES7210. *Ton testen* misst jetzt die Bit-Güte; ist sie schlecht, wird der Takt zum Mikrofon-Chip auf die andere Flanke gelegt und um einen zweiten Test gebeten, danach bleibt die bessere Einstellung (gespeichert, auch in der SD-Sicherung). Takte mit stärkerem Treiber, Datenleitung ohne Pull-Widerstände.
+- Neue Icons (Person, Chip, Info, SD-Karte, Neu laden, Lupe, Winkel).
+- Handbuch Kapitel 9 neu (9.4 Hardware-Infos, Bit-Prüfung in 9.3), Anleitung, Bilder `tdeck-audio`, `tdeck-hardware`, `tdeck-update`, `cyd-einstellungen`, `cyd-hardware`.
+
 ## 0.4.8 – 2026-11-28
 
 - Mikrofon T-Deck/T-Embed: Der Regler stellt nur noch MIC3/4 ein (dort hängt das Mikrofon), MIC1/2 bleiben auf 0 dB wie im LilyGO-Beispiel. In 0.4.6 rauschten beide Kanäle gleich laut, die automatische Kanalwahl konnte hin- und herspringen und knacken; gewechselt wird jetzt nur noch, wenn der andere Kanal 4× lauter ist, höchstens alle 2 s.
