@@ -228,7 +228,7 @@ Klappt es nicht, steht dort der Grund:
 | Sprechblasen | **Chat** – nur mit Tastatur oder wenn eingeschaltet; die rote Zahl zählt ungelesene Nachrichten |
 | Personen | **Stationen** im Raum |
 | Zahnrad | **Einstellungen** |
-| Balken | **WLAN-Signal** (die Zahl in dBm steht unter *Einstellungen → Verbindung*): 4 grün = sehr gut, 3 grün = gut, 2 gelb = mäßig, 1 rot = schwach; grau mit rotem Strich = kein WLAN |
+| Balken | **WLAN-Signal** (die Zahl in dBm steht unter *Einstellungen → Verbindung*): 4 grün = sehr gut (über -60 dBm), 3 grün = gut, 2 gelb = mäßig, 1 rot = schwach (unter -80 dBm; dann können auch Updates und Ton aussetzen); grau mit rotem Strich = kein WLAN |
 | Ein/Aus (rot) | Display aus- und wieder einschalten (das Gerät bleibt verbunden) |
 
 <p align="center"><img src="../../screenshots/tdeck-offline.png" alt="Ohne WLAN"></p>

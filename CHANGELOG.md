@@ -4,7 +4,7 @@
 
 - **DTMF-Tastenfeld**: Der Knopf **#** neben der Betriebsart schaltet zwischen PTT-Taste und Tastenfeld (0–9, *, #, A–D) um. Jeder Tipp tastet selbst auf, sendet den Ton und lässt wieder los; mehrere Tasten gehen als Folge in einem Durchgang. Der Ton ist leise im eigenen Lautsprecher zu hören. Gedacht zum Prüfen der Tonübertragung.
 - Autoupdate prüft jetzt **zu jeder vollen Stunde** (vorher alle 12 Stunden); fällt die volle Stunde in einen Durchgang, wird direkt danach geprüft.
-- WLAN-Balken in der Kopfzeile größer.
+- WLAN-Balken in der Kopfzeile größer. Bei sehr schwachem Signal (unter -85 dBm) blieben bisher alle Balken grau, jetzt leuchtet dann ein roter Balken. Neue Stufen: über -60 dBm 4, über -70 dBm 3, über -80 dBm 2, sonst 1.
 - Handbuch und Anleitung: DTMF, stündliches Update, wo WLAN-Signal und Update in den Einstellungen stehen; neue Bilder `tdeck-dtmf` und `cyd-dtmf`.
 
 ## 0.4.1 – 2026-11-28

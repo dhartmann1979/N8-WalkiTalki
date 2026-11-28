@@ -256,7 +256,7 @@ static void set_sig_text(bool up, int rssi) {
     char b[48];
     if (!up) snprintf(b, sizeof b, "WLAN-Signal: keine Verbindung");
     else {
-        const char *q = rssi > -55 ? "sehr gut" : rssi > -65 ? "gut" : rssi > -75 ? "mäßig" : "schwach";
+        const char *q = rssi > -60 ? "sehr gut" : rssi > -70 ? "gut" : rssi > -80 ? "mäßig" : "schwach";
         snprintf(b, sizeof b, "WLAN-Signal: %d dBm (%s)", rssi, q);
     }
     lv_label_set_text(ui.sig_info, b);

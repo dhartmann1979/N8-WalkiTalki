@@ -390,7 +390,8 @@ void loop() {
         t_slow = now;
         wifi_up = WiFi.status() == WL_CONNECTED;
         wifi_rssi = wifi_up ? (int8_t)WiFi.RSSI() : 0;
-        wifi_bars = !wifi_up ? 0 : (wifi_rssi > -55 ? 4 : wifi_rssi > -65 ? 3 : wifi_rssi > -75 ? 2 : wifi_rssi > -85 ? 1 : 0);
+        /* verbunden heißt immer mindestens ein (roter) Balken, auch bei sehr schwachem Signal */
+        wifi_bars = !wifi_up ? 0 : (wifi_rssi > -60 ? 4 : wifi_rssi > -70 ? 3 : wifi_rssi > -80 ? 2 : 1);
         static int8_t log_bars = -1;
         if (wifi_bars != log_bars) {
             log_bars = wifi_bars;
