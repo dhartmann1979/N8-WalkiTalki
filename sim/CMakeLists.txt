@@ -20,7 +20,7 @@ endif()
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 file(GLOB_RECURSE LVGL_SRC ${LVGL_DIR}/src/*.c)
-file(GLOB UI_SRC ${ROOT}/src/ui/*.c ${ROOT}/src/ui/fonts/*.c ${ROOT}/src/app/*.c)
+file(GLOB UI_SRC ${ROOT}/src/ui/*.c ${ROOT}/src/ui/fonts/*.c ${ROOT}/src/app/demo.c)  # app.c braucht Netzwerk und Ton der Firmware
 
 add_library(lvgl STATIC ${LVGL_SRC})
 target_include_directories(lvgl PUBLIC ${LVGL_DIR} ${LVGL_DIR}/src ${ROOT}/include)
