@@ -146,8 +146,8 @@ danach müssen WLAN und FRN-Konto neu eingetragen werden. Wer die Einstellungen 
 Danach startet das Gerät mit allen bisherigen Einstellungen. Zusätzlich lassen sich die Einstellungen vorher
 auf die SD-Karte sichern (Kapitel 9.2).
 
-> Bis einschließlich 0.4.4 konnte die Prüfung bei *Suche nach Updates …* stehen bleiben (der Update-Task
-> fand keinen Speicher). Ab **0.4.5** ist das behoben – wer davor ist, spielt 0.4.5 einmal von Hand als
+> Bis einschließlich 0.4.4 konnte die Prüfung bei *Suche nach Updates …* stehen bleiben oder mit
+> *SSL – Memory allocation failed* abbrechen (zu wenig interner Speicher für Task und TLS). Ab **0.4.5** ist das behoben – wer davor ist, spielt 0.4.5 einmal von Hand als
 > `…-ota.bin` an 0x10000 auf (siehe unten), danach geht es automatisch.
 
 **Wenn das Autoupdate nicht klappt:** Unter **Einstellungen → System → Update** steht nach *Jetzt prüfen*

@@ -7,6 +7,7 @@
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
+#include <mbedtls/platform.h>
 
 #ifndef N8_ENV
 #define N8_ENV ""  /* Name des Images (tdeck, cyd28 …), kommt aus dem CI; leer = kein Autoupdate */
@@ -330,7 +331,33 @@ static void ota_task(void *) {
     }
 }
 
+/* TLS-Speicher in den PSRAM: mbedTLS holt sich für jede Verbindung rund 40 KB (zwei 16-KB-Puffer und
+ * mehr), im Arduino-Kern nur aus dem internen RAM. Den teilen sich LVGL, WLAN und Ton, deshalb kam beim
+ * Update „SSL – Memory allocation failed“. Große Blöcke kommen jetzt aus dem PSRAM, kleine bevorzugt
+ * intern. */
+#if defined(BOARD_HAS_PSRAM) && defined(MBEDTLS_PLATFORM_MEMORY) && !defined(MBEDTLS_PLATFORM_CALLOC_MACRO)
+#define OTA_TLS_PSRAM 1
+static void *tls_calloc(size_t n, size_t size) {
+    size_t total = n * size;
+    void *p;
+    if (total >= 512)
+        p = heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT);
+    else
+        p = heap_caps_calloc_prefer(n, size, 2, MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT, MALLOC_CAP_SPIRAM | MALLOC_CAP_8BIT);
+    return p;
+}
+static void tls_free(void *p) { heap_caps_free(p); }
+#endif
+
 void ota_init(void) {
+#if defined(OTA_TLS_PSRAM)
+    if (psramFound()) {
+        mbedtls_platform_set_calloc_free(tls_calloc, tls_free);
+        Serial.println("Update: TLS-Speicher im PSRAM");
+    }
+#else
+    Serial.println("Update: TLS-Speicher intern");
+#endif
     if (ota_handle) return;
     if (xTaskCreatePinnedToCore(ota_task, "ota", OTA_STACK, NULL, 2, &ota_handle, 0) != pdPASS) ota_handle = NULL;
     Serial.printf("Update: Task %s\n", ota_handle ? "bereit" : "NICHT angelegt");

@@ -3,6 +3,7 @@
 ## 0.4.5 – 2026-11-28
 
 - **Autoupdate repariert**: Die Anzeige blieb bei „Suche nach Updates …“ stehen. Ursache: Der Update-Task wurde bei jeder Prüfung neu angelegt und fand mit laufender Oberfläche, WLAN und Ton keine 16 KB internen Speicher am Stück mehr – er startete nie, ohne Fehlermeldung. Jetzt wird er gleich beim Einschalten angelegt und wartet auf Aufträge.
+- **„SSL – Memory allocation failed“ beim Update behoben** (T-Deck, T-Deck Plus, T-Deck Pro, T-Embed): Die TLS-Verbindung braucht rund 40 KB und bekam die bisher nur aus dem knappen internen RAM. Jetzt kommen die großen TLS-Puffer aus dem PSRAM.
 - Jede Stufe zeigt sich unter *System → Update* (*Frage github.com …*, *Frage GitHub-API …*, *Lade … %*); TLS-Aufbau bricht nach 20 s ab, und hängt eine Stufe länger als 60 s, steht dort *keine Antwort seit 60 s bei …*.
 - Handbuch 3.4 und Fehlersuche ergänzt.
 
