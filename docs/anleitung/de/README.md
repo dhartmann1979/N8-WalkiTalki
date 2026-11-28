@@ -151,6 +151,16 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 
 <p align="center"><img src="../../screenshots/tdeck-qrl.png" alt="Betriebsart QRL"></p>
 
+### PTT auf eine Taste legen
+
+<p align="center"><img src="../../screenshots/tdeck-ptt-taste.png" alt="PTT auf der Leertaste"></p>
+
+**Einstellungen → PTT-Taste → Anlernen**, dann innerhalb von 10 s die Taste drücken: eine Taste der Tastatur
+oder einen Taster an einem GPIO (gegen GND). Am T-Deck schaltet eine Tastatur-Taste das Senden **an und aus**
+(die Tastatur meldet kein Loslassen), am T-Deck Pro und bei GPIO-Tastern gilt **halten = Senden**. Mit belegter
+Taste verschwindet die PTT-Taste auf dem Display und das Oszilloskop zeigt den Ton auf der ganzen Fläche.
+**Löschen** gibt die Taste wieder frei. Welche GPIOs gehen, steht im Handbuch (Kapitel 6.2).
+
 ### DTMF-Töne
 
 <p align="center"><img src="../../screenshots/tdeck-dtmf.png" alt="DTMF-Tastenfeld"></p>
@@ -198,6 +208,7 @@ Rufzeichen, Name und Ort. Rechts: Lautsprecher = spricht gerade, grün = da, gel
 - **Helligkeit** des Displays.
 - **Verbindung**: WLAN, IP-Adresse und WLAN-Signal in dBm.
 - **Ton**: Lautstärke und Mikrofon-Verstärkung.
+- **PTT-Taste**: Senden auf eine Taste legen (Anlernen) oder die Belegung löschen.
 - **WLAN** und **FRN-Konto**: siehe *Einrichten*.
 - **Update**: eigene Version, *Automatisch* an/aus, *Jetzt prüfen*.
 

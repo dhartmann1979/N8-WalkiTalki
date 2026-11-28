@@ -196,6 +196,7 @@ static void keyboard_read(lv_indev_t *indev, lv_indev_data_t *data) {
     if (c == '\r' || c == '\n') k = LV_KEY_ENTER;
     else if (c == 0x08) k = LV_KEY_BACKSPACE;
     else if (c == 0x1B) k = LV_KEY_ESC;
+    if (board_key_hook && board_key_hook(k, true)) return;  /* PTT-Taste */
     last_key = k;
     pressed = true;
     data->key = k;
@@ -215,7 +216,8 @@ static void trackball_read(lv_indev_t *indev, lv_indev_data_t *data) {
     interrupts();
     data->enc_diff = (int16_t)s;
     /* gedrückt halten = PTT, wenn die PTT-Taste im Fokus ist */
-    data->state = digitalRead(PIN_TB_CLICK) == LOW ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
+    data->state = digitalRead(PIN_TB_CLICK) == LOW && board_ptt_gpio != PIN_TB_CLICK ? LV_INDEV_STATE_PRESSED
+                                                                                   : LV_INDEV_STATE_RELEASED;
 }
 
 /* ---------------------------------------------------------------- Akku */
@@ -300,6 +302,13 @@ void board_loop(void) {}
 
 /* PTT geht am T-Deck über den Trackball (Fokus auf der PTT-Taste), LEDs gibt es keine */
 bool board_ptt_pressed(void) { return false; }
+
+/* Trackball-Klick (GPIO 0); an den Steckern ist beim T-Deck nichts frei */
+int board_ptt_gpio_candidates(const uint8_t **pins) {
+    static const uint8_t p[] = {PIN_TB_CLICK};
+    *pins = p;
+    return sizeof p;
+}
 void board_status_led(int state) { (void)state; }
 
 #endif  // BOARD_TDECK

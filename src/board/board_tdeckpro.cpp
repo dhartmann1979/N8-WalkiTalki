@@ -198,10 +198,16 @@ static void keyboard_read(lv_indev_t *, lv_indev_data_t *data) {
     while (rd8(ADDR_KB, 0x03, &cnt, 1) && (cnt & 0x0F)) {
         uint8_t ev = 0;
         if (!rd8(ADDR_KB, 0x04, &ev, 1)) break;
-        if (!(ev & 0x80)) continue;  /* nur Drücken */
+        bool down = (ev & 0x80) != 0;
         int k = (ev & 0x7F) - 1;
         if (k < 0 || k >= 40) continue;
         char c = keymap[k / 10][9 - k % 10];
+        /* PTT-Taste: bekommt Drücken und Loslassen, mit der Grundbelegung der Taste */
+        if (c != 'A' && c != 'S' && board_key_hook) {
+            uint32_t base = c == 'B' ? LV_KEY_BACKSPACE : (c == 'E' ? LV_KEY_ENTER : (uint8_t)c);
+            if (board_key_hook(base, down)) continue;
+        }
+        if (!down) continue;  /* sonst nur Drücken */
         uint32_t key = 0;
         if (c == 'A') alt_on = !alt_on;
         else if (c == 'S') shift_on = !shift_on;
@@ -299,6 +305,14 @@ void board_init(board_info_t *info) {
     info->has_ptt_key = false;  /* Seitentaste geht zusätzlich, PTT bleibt auf dem Display */
     info->has_battery = board_battery_percent() >= 0;
     info->monochrome = true;
+    info->kb_release = true;
+}
+
+/* Seitentaste (GPIO 0) */
+int board_ptt_gpio_candidates(const uint8_t **pins) {
+    static const uint8_t p[] = {PIN_BOOT};
+    *pins = p;
+    return sizeof p;
 }
 
 void board_loop(void) { epd_refresh(); }

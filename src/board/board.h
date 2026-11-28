@@ -22,6 +22,7 @@ typedef struct {
     bool has_ptt_key;       /* Taste am Gerät, die als PTT dient */
     bool has_battery;
     bool monochrome;        /* E-Paper */
+    bool kb_release;        /* Tastatur meldet auch das Loslassen (sonst nur Drücken) */
 } board_info_t;
 
 /* Hardware einschalten, LVGL-Display und Eingabegeräte anlegen. lv_init() muss vorher laufen. */
@@ -66,6 +67,16 @@ bool board_audio_dtmf_busy(void);
 /* Zustand einer Hardware-Taste, die direkt PTT auslöst (z. B. Drehknopf am T-Embed, BOOT-Taste am CYD).
  * Wird in loop() abgefragt; false, wenn es keine gibt. */
 bool board_ptt_pressed(void);
+
+/* Frei belegbare PTT-Taste. Jede Taste der Tastatur geht zuerst an board_key_hook (down = gedrückt,
+ * false = losgelassen; Tastaturen ohne Loslassen-Meldung rufen nur mit true auf). Gibt der Haken true
+ * zurück, ist die Taste verbraucht und geht nicht an die Oberfläche. */
+typedef bool (*board_key_hook_t)(uint32_t key, bool down);
+extern board_key_hook_t board_key_hook;
+/* GPIO, das als PTT-Taste belegt ist (-1 = keins); das Gerät nutzt ihn dann nicht mehr anders */
+extern int board_ptt_gpio;
+/* GPIOs, an denen eine PTT-Taste sein kann (Taste gegen GND, interner Pull-up); Anzahl */
+int board_ptt_gpio_candidates(const uint8_t **pins);
 
 /* Status-LED(s): 0 = aus, 1 = Empfang, 2 = Senden */
 void board_status_led(int state);

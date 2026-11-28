@@ -7,6 +7,9 @@
 #include "audio_common.h"
 #include "board.h"
 
+board_key_hook_t board_key_hook;
+int board_ptt_gpio = -1;
+
 static AudioRing<8000> play_ring;  /* 1 s */
 static AudioRing<4000> rec_ring;   /* 0,5 s */
 static volatile bool mic_on, playing;

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.3 – 2026-11-28
+
+- **PTT auf eine Taste legen** (Einstellungen → PTT-Taste → *Anlernen*): eine Taste der Tastatur oder ein Taster an einem GPIO gegen GND. T-Deck-Tastatur: drücken schaltet Senden an/aus (die Tastatur meldet kein Loslassen); T-Deck Pro und GPIO: halten = Senden. *Löschen* gibt die Taste wieder frei; gespeichert wird die Belegung im Gerät.
+- Mit belegter Taste verschwindet die PTT-Taste auf dem Display; das Oszilloskop zeigt den Ton live auf der ganzen Fläche, unten steht die Taste (rot beim Senden).
+- Beim Tippen in ein Eingabefeld löst die PTT-Taste nicht aus.
+- Handbuch Kapitel 6.2 neu (mit Liste der möglichen GPIOs), Anleitung ergänzt, neue Bilder `tdeck-ptt-taste`, `tdeck-ptt-einstellung`, `cyd-ptt-taste`.
+
 ## 0.4.2 – 2026-11-28
 
 - **DTMF-Tastenfeld**: Der Knopf **#** neben der Betriebsart schaltet zwischen PTT-Taste und Tastenfeld (0–9, *, #, A–D) um. Jeder Tipp tastet selbst auf, sendet den Ton und lässt wieder los; mehrere Tasten gehen als Folge in einem Durchgang. Der Ton ist leise im eigenen Lautsprecher zu hören. Gedacht zum Prüfen der Tonübertragung.

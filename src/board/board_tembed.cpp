@@ -96,6 +96,13 @@ static void encoder_read(lv_indev_t *, lv_indev_data_t *data) {
     }
 }
 
+/* Der Drehknopf ist schon PTT; frei sind die Pins am UART-Stecker */
+int board_ptt_gpio_candidates(const uint8_t **pins) {
+    static const uint8_t p[] = {43, 44};
+    *pins = p;
+    return sizeof p;
+}
+
 bool board_ptt_pressed(void) {
     button_poll();
     return ptt_active;

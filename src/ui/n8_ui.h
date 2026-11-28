@@ -38,6 +38,8 @@ typedef struct {
     const char *device_name;
     const char *version;   /* Firmware-Version, z. B. „v0.4.1“ */
     bool auto_update;      /* neue Versionen von GitHub selbst holen */
+    char ptt_key[32];      /* belegte PTT-Taste, z. B. „Leertaste“ oder „GPIO 0“; leer = keine */
+    bool ptt_toggle;       /* Taste schaltet Senden an/aus (Tastatur ohne Loslassen-Meldung) */
 } n8_ui_config_t;
 
 typedef struct {
@@ -52,6 +54,8 @@ typedef struct {
     void (*audio_test)(void);  /* Einstellungen → Ton testen */
     void (*update_check)(void);  /* Einstellungen → Update → Jetzt prüfen */
     void (*dtmf)(char key);      /* DTMF-Tastenfeld: Ton senden */
+    void (*ptt_learn)(void);     /* Einstellungen → PTT-Taste → Anlernen */
+    void (*ptt_clear)(void);     /* Einstellungen → PTT-Taste → Löschen */
 } n8_ui_callbacks_t;
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
@@ -60,6 +64,11 @@ void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
 void n8_ui_update(const n8_model_t *m);
 /* DTMF-Tastenfeld statt PTT-Taste zeigen (Umschalter „#“ neben der Betriebsart) */
 void n8_ui_set_dtmf(bool on);
+/* Belegte PTT-Taste anzeigen (leer = keine). Mit Taste verschwindet die PTT auf dem Display, das
+ * Oszilloskop füllt die Fläche. */
+void n8_ui_set_ptt_key(const char *name, bool toggle);
+/* Wird gerade Text eingegeben (Eingabefeld im Fokus)? Dann gehört jede Taste dem Text. */
+bool n8_ui_typing(void);
 
 /* Stationsliste ersetzen */
 void n8_ui_set_stations(const n8_station_t *list, int count);

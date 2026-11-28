@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.2"
+version: "0.4.3"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.2 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.3 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -280,6 +280,7 @@ Knöpfe wachsen mit. Auf sehr flachen Displays (T-Embed) sitzt alles in einer Ze
 | T-Embed | Drehknopf **gedrückt halten** – auf jeder Seite |
 | CYD | zusätzlich Taste **BOOT** gedrückt halten |
 | T-Deck Pro | zusätzlich **Seitentaste** gedrückt halten |
+| alle | eine selbst gewählte **PTT-Taste** (Kapitel 6.2) |
 
 Loslassen beendet das Senden. Das Gerät fragt beim Server an, ob es senden darf. Ist der Kanal frei, leuchtet
 **TX** und das Display zeigt das eigene Rufzeichen und den Pegel.
@@ -291,13 +292,46 @@ Loslassen beendet das Senden. Das Gerät fragt beim Server an, ob es senden darf
   aber selten rot werden. Sonst in den Einstellungen unter **Ton → Mikrofon** anpassen.
 - Nach dem Loslassen kurz Pause lassen, damit andere antworten können.
 
-### 6.2 Empfangen
+### 6.2 PTT auf eine Taste legen
+
+<p align="center"><img src="../../screenshots/tdeck-ptt-einstellung.png" alt="PTT-Taste anlernen"> <img src="../../screenshots/tdeck-ptt-taste.png" alt="Funk-Seite mit PTT-Taste"></p>
+
+Unter **Einstellungen → PTT-Taste** lässt sich das Senden auf eine Taste legen:
+
+1. **Anlernen** antippen.
+2. Innerhalb von 10 Sekunden die gewünschte Taste drücken: eine Taste der **Tastatur** (z. B. die
+   Leertaste) oder einen **Taster an einem GPIO**. *Esc* bricht ab.
+3. Die Meldung zeigt die neue Belegung, sie wird gespeichert.
+
+| Taste | Verhalten |
+|---|---|
+| Tastatur T-Deck / T-Deck Plus | **drücken = Senden an, nochmal drücken = aus** (die Tastatur meldet kein Loslassen) |
+| Tastatur T-Deck Pro | **halten = Senden** |
+| GPIO-Taster | **halten = Senden** |
+
+Mögliche GPIOs (Taster zwischen Pin und **GND**, der Pull-up ist im Chip eingeschaltet):
+
+| Gerät | GPIO |
+|---|---|
+| T-Deck / T-Deck Plus | 0 (Trackball drücken – der Trackball wählt dann nichts mehr aus) |
+| T-Deck Pro | 0 (Seitentaste) |
+| T-Embed | 43, 44 (UART-Stecker); der Drehknopf ist ohnehin PTT |
+| CYD 2,8" | 0 (BOOT), 22, 27 (Stecker CN1/P3; nicht beim Image mit Mikrofon) |
+| CYD 3,5" | 0 (BOOT) |
+
+Ist eine Taste belegt, **verschwindet die PTT-Taste auf dem Display**. Das Oszilloskop zeigt dann auf der ganzen
+Fläche den Ton live, unten steht die belegte Taste; beim Senden leuchtet dieser Hinweis rot. Beim Tippen in ein
+Eingabefeld (z. B. Chat) gehört die Taste dem Text, nicht dem Senden.
+
+**Löschen** in denselben Einstellungen gibt die Taste wieder frei, die PTT-Taste auf dem Display kommt zurück.
+
+### 6.3 Empfangen
 
 Spricht jemand im Raum, leuchtet **RX**, das Display zeigt Rufzeichen, Name und Ort. Der Ton beginnt nach
 etwa 0,3 Sekunden – dieser Vorlauf fängt kurze Aussetzer im WLAN ab. Die Lautstärke stellt man unter
 **Ton → Lautstärke** ein.
 
-### 6.3 Betriebsarten
+### 6.4 Betriebsarten
 
 Der grüne Chip über der PTT-Taste zeigt die Betriebsart. Antippen wechselt der Reihe nach:
 
@@ -311,7 +345,7 @@ Der grüne Chip über der PTT-Taste zeigt die Betriebsart. Antippen wechselt der
 
 Die Betriebsart bleibt nach einem Neustart erhalten.
 
-### 6.4 DTMF-Töne senden
+### 6.5 DTMF-Töne senden
 
 <p align="center"><img src="../../screenshots/tdeck-dtmf.png" alt="DTMF-Tastenfeld"> <img src="../../screenshots/cyd-dtmf.png" alt="DTMF am CYD"></p>
 
@@ -324,7 +358,7 @@ sprechen. Gesendet wird nur in **QRV**; im Demo-Betrieb ist der Ton nur im Lauts
 Noch einmal **#** antippen bringt die PTT-Taste zurück. Am T-Embed (PTT am Drehknopf) gibt es das
 Tastenfeld noch nicht.
 
-### 6.5 Raum wechseln
+### 6.6 Raum wechseln
 
 <p align="center"><img src="../../screenshots/tdeck-raum.png" alt="Raum wählen"></p>
 
@@ -383,6 +417,7 @@ Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
 | Ton | Lautstärke | Lautstärke beim Empfang |
 | | Mikrofon | Verstärkung des Mikrofons beim Senden |
 | | Ton testen | Piept zweimal, nimmt dann 3 s auf und spielt sie ab (Kapitel 11.1) |
+| PTT-Taste | Anlernen, Löschen | Senden auf eine Taste der Tastatur oder einen GPIO legen (Kapitel 6.2) |
 | WLAN | Name, Passwort, Suchen | Kapitel 4.2 |
 | FRN-Konto | Server … Raum | Kapitel 4.3 |
 | Update | Version, Automatisch, Jetzt prüfen | Kapitel 3.4 |

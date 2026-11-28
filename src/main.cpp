@@ -129,6 +129,126 @@ static void on_scan(void) { net_scan(); }
 
 static void on_update_check(void) { ota_start(true); }
 
+/* ---------------------------------------------------------------- Frei belegbare PTT-Taste
+ * Tastatur: T-Deck meldet nur das Drücken → Taste schaltet Senden an und aus; T-Deck Pro meldet auch
+ * das Loslassen → halten = Senden. GPIO: Taste gegen GND, halten = Senden. Gespeichert als
+ * „pttk_t“ (0 keine, 1 Tastatur, 2 GPIO) und „pttk_v“ (Tastencode bzw. GPIO-Nummer). */
+enum { PK_NONE, PK_KEY, PK_GPIO };
+static uint8_t pk_type;
+static uint32_t pk_val;
+static volatile bool pk_key_down;  /* Zustand über die Tastatur */
+static uint32_t pk_learn_until;
+static uint8_t pk_learn_high;      /* Bitmaske: Kandidaten, die beim Start des Anlernens HIGH waren */
+
+static void pk_name(char *b, size_t n) {
+    if (pk_type == PK_GPIO) snprintf(b, n, "GPIO %u", (unsigned)pk_val);
+    else if (pk_type != PK_KEY) b[0] = 0;
+    else if (pk_val == ' ') snprintf(b, n, "Leertaste");
+    else if (pk_val == LV_KEY_ENTER) snprintf(b, n, "Enter");
+    else if (pk_val == LV_KEY_BACKSPACE) snprintf(b, n, "Rücktaste");
+    else if (pk_val == LV_KEY_ESC) snprintf(b, n, "Esc");
+    else if (pk_val > ' ' && pk_val < 127) snprintf(b, n, "Taste %c", (char)pk_val);
+    else snprintf(b, n, "Taste %u", (unsigned)pk_val);
+}
+
+static void pk_apply(bool save) {
+    board_ptt_gpio = pk_type == PK_GPIO ? (int)pk_val : -1;
+    if (pk_type == PK_GPIO) pinMode(pk_val, INPUT_PULLUP);
+    pk_key_down = false;
+    if (save) {
+        prefs.putUChar("pttk_t", pk_type);
+        prefs.putUInt("pttk_v", pk_val);
+    }
+    char nm[32];
+    pk_name(nm, sizeof nm);
+    n8_ui_set_ptt_key(nm, pk_type == PK_KEY && !board.kb_release);
+    Serial.printf("PTT-Taste: %s\n", nm[0] ? nm : "keine");
+}
+
+static void pk_assigned(void) {
+    pk_learn_until = 0;
+    pk_apply(true);
+    char nm[32], t[64];
+    pk_name(nm, sizeof nm);
+    snprintf(t, sizeof t, "PTT liegt jetzt auf %s", nm);
+    n8_ui_toast(t, false);
+}
+
+static bool pk_key_hook(uint32_t key, bool down) {
+    if (pk_learn_until) {
+        if (!down) return true;
+        if (key == LV_KEY_ESC) {  /* Esc bricht das Anlernen ab */
+            pk_learn_until = 0;
+            n8_ui_toast("Anlernen abgebrochen", false);
+            return true;
+        }
+        pk_type = PK_KEY;
+        pk_val = key;
+        pk_assigned();
+        return true;
+    }
+    if (pk_type != PK_KEY || key != pk_val || n8_ui_typing()) return false;
+    if (board.kb_release) pk_key_down = down;
+    else if (down) pk_key_down = !pk_key_down;
+    return true;
+}
+
+static void on_ptt_learn(void) {
+    const uint8_t *pins;
+    int n = board_ptt_gpio_candidates(&pins);
+    pk_learn_high = 0;
+    for (int i = 0; i < n && i < 8; i++) {
+        if (pk_type != PK_GPIO || pins[i] != pk_val) pinMode(pins[i], INPUT_PULLUP);
+        if (digitalRead(pins[i]) == HIGH) pk_learn_high |= 1 << i;
+    }
+    pk_learn_until = millis() + 10000;
+    char t[96] = "PTT anlernen: jetzt die Taste drücken (10 s)";
+    if (!board.has_keyboard) {
+        int len = snprintf(t, sizeof t, "PTT anlernen: Taste an GPIO");
+        for (int i = 0; i < n && len < (int)sizeof t - 8; i++) len += snprintf(t + len, sizeof t - len, "%s %u", i ? "," : "", pins[i]);
+        snprintf(t + len, sizeof t - len, " drücken");
+    }
+    n8_ui_toast(t, false);
+}
+
+static void on_ptt_clear(void) {
+    pk_type = PK_NONE;
+    pk_val = 0;
+    pk_apply(true);
+    n8_ui_toast("PTT-Taste gelöscht – PTT wieder auf dem Display", false);
+}
+
+/* aus loop(): Anlernen über GPIO und Zustand der PTT-Taste */
+static bool pk_loop(uint32_t now) {
+    if (pk_learn_until) {
+        if ((int32_t)(now - pk_learn_until) > 0) {
+            pk_learn_until = 0;
+            n8_ui_toast("Keine Taste erkannt", true);
+        } else {
+            const uint8_t *pins;
+            int n = board_ptt_gpio_candidates(&pins);
+            for (int i = 0; i < n && i < 8; i++)
+                if ((pk_learn_high & (1 << i)) && digitalRead(pins[i]) == LOW) {
+                    pk_type = PK_GPIO;
+                    pk_val = pins[i];
+                    pk_assigned();
+                    return false;
+                }
+        }
+        return false;
+    }
+    if (pk_type == PK_GPIO) {
+        /* entprellt: 30 ms stabil */
+        static bool st, raw;
+        static uint32_t since;
+        bool r = digitalRead(pk_val) == LOW;
+        if (r != raw) raw = r, since = now;
+        else if (now - since >= 30) st = raw;
+        return st;
+    }
+    return pk_type == PK_KEY && pk_key_down;
+}
+
 static void on_dtmf(char key) {
     Serial.printf("DTMF %c\n", key);
     if (demo) board_audio_dtmf(key, 150);  /* Demo: nur im Lautsprecher */
@@ -310,6 +430,21 @@ void setup() {
     cfg.device_name = board.name;
     cfg.version = N8_VERSION;
     cfg.auto_update = prefs.getBool("autoupd", true);
+    pk_type = prefs.getUChar("pttk_t", PK_NONE);
+    pk_val = prefs.getUInt("pttk_v", 0);
+    {
+        /* gespeicherten GPIO nur übernehmen, wenn er an diesem Gerät erlaubt ist */
+        const uint8_t *pins;
+        int n = board_ptt_gpio_candidates(&pins);
+        bool ok = pk_type != PK_GPIO;
+        for (int i = 0; i < n; i++) ok |= pins[i] == pk_val;
+        if (!ok) pk_type = PK_NONE;
+    }
+    pk_name(cfg.ptt_key, sizeof cfg.ptt_key);
+    cfg.ptt_toggle = pk_type == PK_KEY && !board.kb_release;
+    board_ptt_gpio = pk_type == PK_GPIO ? (int)pk_val : -1;
+    if (pk_type == PK_GPIO) pinMode(pk_val, INPUT_PULLUP);
+    board_key_hook = pk_key_hook;
     board_set_brightness(cfg.brightness);
     board_audio_volume(cfg.volume);
     board_audio_mic_gain(cfg.mic_gain);
@@ -317,6 +452,8 @@ void setup() {
     n8_ui_callbacks_t cb = {};
     cb.ptt = on_ptt;
     cb.dtmf = on_dtmf;
+    cb.ptt_learn = on_ptt_learn;
+    cb.ptt_clear = on_ptt_clear;
     cb.mode = on_mode;
     cb.send_text = on_send;
     cb.settings_changed = on_settings;
@@ -427,9 +564,10 @@ void loop() {
         if (n > 0) n8_ui_scope_push(sb, n);
     }
 
-    /* PTT-Taste am Gerät (Drehknopf, BOOT- oder Seitentaste) */
+    /* PTT-Taste am Gerät (Drehknopf, BOOT- oder Seitentaste) und die frei belegte Taste */
     static bool hw_ptt;
-    bool p = board_ptt_pressed();
+    bool p_key = pk_loop(now);
+    bool p = board_ptt_pressed() || p_key;  /* beide immer abfragen (T-Embed wertet dabei den Knopf aus) */
     if (p != hw_ptt) {
         hw_ptt = p;
         on_ptt(p);

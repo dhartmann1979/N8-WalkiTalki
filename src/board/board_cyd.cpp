@@ -261,6 +261,17 @@ bool board_keyboard_present(void) { return false; }
 int board_battery_percent(void) { return -1; }
 bool board_ptt_pressed(void) { return digitalRead(PIN_BOOT) == LOW; }
 
+/* BOOT-Taste; beim 2,8" ohne Mikrofon auch GPIO 22 und 27 (Stecker CN1/P3) */
+int board_ptt_gpio_candidates(const uint8_t **pins) {
+#if defined(BOARD_CYD28) && !(defined(CYD_MIC) && CYD_MIC)
+    static const uint8_t p[] = {PIN_BOOT, 22, 27};
+#else
+    static const uint8_t p[] = {PIN_BOOT};
+#endif
+    *pins = p;
+    return sizeof p;
+}
+
 void board_status_led(int state) {
     /* leuchtet bei LOW: Empfang blau, Senden rot */
     digitalWrite(PIN_LED_R, state == 2 ? LOW : HIGH);

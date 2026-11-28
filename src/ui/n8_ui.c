@@ -55,6 +55,7 @@ static struct {
     lv_obj_t *ptt, *ptt_icon, *ptt_lbl, *chip, *chip_icon, *chip_lbl;
     lv_obj_t *scope;       /* Oszilloskop hinter der PTT-Taste */
     lv_obj_t *dtmf_btn, *dtmf_pad;  /* Umschalter und DTMF-Tastenfeld */
+    lv_obj_t *ptt_hint;    /* „PTT: Leertaste“ auf dem Oszilloskop, wenn eine Taste belegt ist */
     bool dtmf_on;
     /* Chat */
     lv_obj_t *chat_list, *chat_ta, *chat_title;
@@ -695,12 +696,13 @@ static void style_dtmf_btn(void) {
 
 static void show_dtmf(void) {
     style_dtmf_btn();
-    if (!ui.dtmf_pad || !ui.ptt) return;
+    if (!ui.dtmf_pad) return;
+    lv_obj_t *other = ui.ptt ? ui.ptt : ui.ptt_hint;
     if (ui.dtmf_on) {
-        lv_obj_add_flag(ui.ptt, LV_OBJ_FLAG_HIDDEN);
+        if (other) lv_obj_add_flag(other, LV_OBJ_FLAG_HIDDEN);
         lv_obj_remove_flag(ui.dtmf_pad, LV_OBJ_FLAG_HIDDEN);
     } else {
-        lv_obj_remove_flag(ui.ptt, LV_OBJ_FLAG_HIDDEN);
+        if (other) lv_obj_remove_flag(other, LV_OBJ_FLAG_HIDDEN);
         lv_obj_add_flag(ui.dtmf_pad, LV_OBJ_FLAG_HIDDEN);
     }
 }
@@ -819,9 +821,35 @@ static void place_ptt(lv_obj_t *page, lv_obj_t *panel) {
     if (d > sh * 86 / 100) d = sh * 86 / 100;
     if (d > 180) d = 180;
     if (d < 44) d = 44;
-    build_ptt(scr, d);
-    lv_obj_add_flag(ui.ptt, LV_OBJ_FLAG_IGNORE_LAYOUT);
-    lv_obj_center(ui.ptt);
+    if (ui.cfg.ptt_key[0]) {
+        /* PTT liegt auf einer Taste: keine Bildschirm-PTT, das Oszilloskop zeigt den Ton allein.
+         * Unten ein Hinweis, welche Taste sendet. */
+        lv_obj_t *h = ui.ptt_hint = box(scr);
+        lv_obj_add_flag(h, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_set_size(h, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+        lv_obj_align(h, LV_ALIGN_BOTTOM_MID, 0, -4);
+        lv_obj_set_style_radius(h, 8, 0);
+        lv_obj_set_style_pad_hor(h, 8, 0);
+        lv_obj_set_style_pad_ver(h, 2, 0);
+        lv_obj_set_style_bg_color(h, ui.cfg.monochrome ? lv_color_white() : lv_color_black(), 0);
+        lv_obj_set_style_bg_opa(h, ui.cfg.monochrome ? LV_OPA_COVER : 120, 0);
+        lv_obj_set_style_border_width(h, ui.cfg.monochrome ? 1 : 0, 0);
+        lv_obj_set_flex_flow(h, LV_FLEX_FLOW_ROW);
+        lv_obj_set_flex_align(h, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_set_style_pad_column(h, 4, 0);
+        if (sw >= 150) label(h, &n8_icons_14, ui.cfg.monochrome ? lv_color_black() : lv_color_white(), N8_ICON_KEYBOARD);
+        char t[48];
+        /* schmale Fläche: nur der Name der Taste */
+        snprintf(t, sizeof t, sw < 150 ? "%s" : "PTT: %s", ui.cfg.ptt_key);
+        lv_obj_t *tl = label(h, sw < 150 ? &n8_sans_bold_12 : ui.m.f_bold,
+                             ui.cfg.monochrome ? lv_color_black() : lv_color_white(), t);
+        (void)tl;
+        lv_obj_set_style_pad_hor(h, sw < 150 ? 5 : 8, 0);
+    } else {
+        build_ptt(scr, d);
+        lv_obj_add_flag(ui.ptt, LV_OBJ_FLAG_IGNORE_LAYOUT);
+        lv_obj_center(ui.ptt);
+    }
     build_dtmf_pad(scr);
     show_dtmf();
 }
@@ -1395,6 +1423,31 @@ static void update_cb(lv_event_t *e) {
     else n8_ui_toast("Update gibt es nur am Gerät", false);
 }
 
+static void ptt_learn_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.cb.ptt_learn) ui.cb.ptt_learn();
+    else n8_ui_toast("Tasten anlernen gibt es nur am Gerät", false);
+}
+
+static void ptt_clear_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.cb.ptt_clear) ui.cb.ptt_clear();
+}
+
+void n8_ui_set_ptt_key(const char *name, bool toggle) {
+    snprintf(ui.cfg.ptt_key, sizeof ui.cfg.ptt_key, "%s", name ? name : "");
+    ui.cfg.ptt_toggle = toggle;
+    if (!ui.pages[N8_PAGE_SETTINGS]) return;
+    n8_page_t p = ui.page;
+    rebuild();
+    show_page(p);
+}
+
+bool n8_ui_typing(void) {
+    lv_obj_t *f = ui.group ? lv_group_get_focused(ui.group) : NULL;
+    return f && lv_obj_check_type(f, &lv_textarea_class);
+}
+
 static void build_settings_page(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
@@ -1437,6 +1490,22 @@ static void build_settings_page(lv_obj_t *page) {
     slider(setting_row(page, N8_ICON_MIC, "Mikrofon"), 0, ui.cfg.mic_gain, 5);
     lv_obj_t *tr = row(page, 6);
     lv_obj_add_event_cb(button(tr, N8_ICON_SPEAKER, "Ton testen", false), audio_test_cb, LV_EVENT_CLICKED, NULL);
+
+    /* PTT-Taste */
+    section(page, N8_ICON_KEYBOARD, "PTT-TASTE");
+    char pk[96];
+    if (ui.cfg.ptt_key[0])
+        snprintf(pk, sizeof pk, "Belegt: %s (%s)", ui.cfg.ptt_key,
+                 ui.cfg.ptt_toggle ? "drücken = Senden an/aus" : "halten = Senden");
+    else
+        snprintf(pk, sizeof pk, "Keine Taste belegt – PTT auf dem Display");
+    lv_obj_t *pl = label(page, &n8_sans_12, ui.cfg.ptt_key[0] ? l->text : l->text_dim, pk);
+    lv_label_set_long_mode(pl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(pl, lv_pct(100));
+    lv_obj_t *pr = row(page, 6);
+    lv_obj_add_event_cb(button(pr, N8_ICON_KEYBOARD, "Anlernen", false), ptt_learn_cb, LV_EVENT_CLICKED, NULL);
+    if (ui.cfg.ptt_key[0])
+        lv_obj_add_event_cb(button(pr, N8_ICON_TRASH, "Löschen", false), ptt_clear_cb, LV_EVENT_CLICKED, NULL);
 
     /* WLAN */
     section(page, N8_ICON_WIFI, "WLAN");
@@ -1648,7 +1717,7 @@ static void build(void) {
     memset(ui.pages, 0, sizeof ui.pages);
     ui.strip = ui.st_count = NULL;
     ui.chip = ui.ptt = NULL;
-    ui.dtmf_btn = ui.dtmf_pad = NULL;
+    ui.dtmf_btn = ui.dtmf_pad = ui.ptt_hint = NULL;
     ui.chat_list = ui.chat_ta = NULL;
     ui.st_list = NULL;
     ui.sig_info = ui.upd_info = NULL;
@@ -1842,6 +1911,10 @@ void n8_ui_update(const n8_model_t *m) {
 
     /* PTT und Betriebsart */
     if (all || m->tx != c->tx || m->mode != c->mode) {
+        if (ui.ptt_hint && !ui.cfg.monochrome) {
+            lv_obj_set_style_bg_color(ui.ptt_hint, m->tx ? lv_color_hex(N8_TX) : lv_color_black(), 0);
+            lv_obj_set_style_bg_opa(ui.ptt_hint, m->tx ? 220 : 120, 0);
+        }
         style_ptt(m->tx, m->mode);
         style_chip(m->mode);
         ui.ptt_tx = m->tx;
