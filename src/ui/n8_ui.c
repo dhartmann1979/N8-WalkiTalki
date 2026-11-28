@@ -7,7 +7,9 @@
 
 #include "n8_ui.h"
 
+#include <stddef.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 
 #include "n8_fonts.h"
@@ -54,6 +56,16 @@ static struct {
     int chat_count;
     /* Stationen */
     lv_obj_t *st_list, *st_title;
+
+    /* Einstellungen: WLAN und FRN-Konto */
+    n8_account_t acc;
+    lv_obj_t *net_info, *ssid_ta, *kb, *toast;
+    char net_text[96];
+    char wifi_list[12][33];
+    int wifi_count;
+    char rooms[32][32];
+    int room_count;
+    lv_obj_t *room_popup;
 
     n8_model_t cur;
     bool have_cur;
@@ -167,6 +179,9 @@ static void metrics(void) {
 /* ------------------------------------------------------------------ Kopfzeile */
 
 static void show_page(n8_page_t p);
+static void room_open_cb(lv_event_t *e);
+static void rebuild(void);
+static void chat_replay(void);
 
 static void nav_cb(lv_event_t *e) {
     show_page((n8_page_t)(intptr_t)lv_event_get_user_data(e));
@@ -492,6 +507,8 @@ static void build_radio(lv_obj_t *parent) {
 
     /* Raum, Stationen, Akku */
     lv_obj_t *r2 = row(r, 4);
+    lv_obj_add_flag(r2, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(r2, room_open_cb, LV_EVENT_CLICKED, NULL);
     ui.room = label(r2, m->f_room, lcd_tint, "–");
     lv_obj_set_style_text_letter_space(ui.room, m->big ? 1 : 0, 0);
     lv_label_set_long_mode(ui.room, LV_LABEL_LONG_CLIP);
@@ -689,7 +706,40 @@ static void build_chat_page(lv_obj_t *page) {
     lv_obj_add_event_cb(send, chat_send_cb, LV_EVENT_CLICKED, NULL);
 }
 
+typedef struct {
+    char from[40], time[8], text[160];
+    bool own, system;
+} chat_line_t;
+static chat_line_t s_chat[MAX_CHAT];
+static int s_chat_n, s_chat_head;
+static bool s_replay;
+
+static void chat_add_obj(const char *from, const char *time, const char *text, bool own, bool system);
+
 void n8_ui_chat_add(const char *from, const char *time, const char *text, bool own, bool system) {
+    if (!s_replay) {
+        chat_line_t *c = &s_chat[(s_chat_head + s_chat_n) % MAX_CHAT];
+        if (s_chat_n == MAX_CHAT) s_chat_head = (s_chat_head + 1) % MAX_CHAT;
+        else s_chat_n++;
+        snprintf(c->from, sizeof c->from, "%s", from ? from : "");
+        snprintf(c->time, sizeof c->time, "%s", time ? time : "");
+        snprintf(c->text, sizeof c->text, "%s", text ? text : "");
+        c->own = own;
+        c->system = system;
+    }
+    chat_add_obj(from, time, text, own, system);
+}
+
+static void chat_replay(void) {
+    s_replay = true;
+    for (int i = 0; i < s_chat_n; i++) {
+        chat_line_t *c = &s_chat[(s_chat_head + i) % MAX_CHAT];
+        chat_add_obj(c->from, c->time, c->text, c->own, c->system);
+    }
+    s_replay = false;
+}
+
+static void chat_add_obj(const char *from, const char *time, const char *text, bool own, bool system) {
     if (!ui.chat_list) return;
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
@@ -843,7 +893,7 @@ static lv_obj_t *dropdown(lv_obj_t *parent, const char *opts, int sel, intptr_t 
     lv_obj_t *d = lv_dropdown_create(parent);
     lv_dropdown_set_options(d, opts);
     lv_dropdown_set_selected(d, sel);
-    lv_obj_set_width(d, m->big ? 170 : 130);
+    lv_obj_set_width(d, m->big ? 170 : (ui.cfg.width < 300 ? 112 : 130));
     lv_obj_set_style_text_font(d, m->f_body, 0);
     lv_obj_set_style_text_color(d, l->text, 0);
     lv_obj_set_style_bg_color(d, l->input, 0);
@@ -866,20 +916,228 @@ static lv_obj_t *dropdown(lv_obj_t *parent, const char *opts, int sel, intptr_t 
     return d;
 }
 
+/* ---- Bildschirmtastatur (nur ohne Hardware-Tastatur, mit Touch) ---- */
+
+static lv_obj_t *kb_page;
+static int kb_page_h;
+
+static void kb_hide(void) {
+    if (ui.kb) lv_obj_add_flag(ui.kb, LV_OBJ_FLAG_HIDDEN);
+    if (kb_page) {
+        lv_obj_set_height(kb_page, kb_page_h);
+        kb_page = NULL;
+    }
+}
+
+static void kb_event(lv_event_t *e) {
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_READY || c == LV_EVENT_CANCEL) kb_hide();
+}
+
+static void ta_focus_cb(lv_event_t *e) {
+    lv_obj_t *ta = lv_event_get_target(e);
+    lv_event_code_t c = lv_event_get_code(e);
+    if (c == LV_EVENT_DEFOCUSED) {
+        kb_hide();
+        return;
+    }
+    if (ui.cfg.has_keyboard || !ui.cfg.has_touch) return;
+    if (!ui.kb) {
+        ui.kb = lv_keyboard_create(lv_layer_top());
+        lv_obj_set_size(ui.kb, ui.cfg.width, ui.cfg.height * (ui.layout == N8_LAYOUT_PORTRAIT ? 40 : 50) / 100);
+        lv_obj_align(ui.kb, LV_ALIGN_BOTTOM_MID, 0, 0);
+        /* Montserrat enthält die Symbole der Tastatur (Umschalten, Löschen, …) */
+        lv_obj_set_style_text_font(ui.kb, &lv_font_montserrat_14, LV_PART_ITEMS);
+        lv_obj_set_style_bg_color(ui.kb, ui.look.popup, 0);
+        lv_obj_set_style_bg_opa(ui.kb, LV_OPA_COVER, 0);
+        lv_obj_add_event_cb(ui.kb, kb_event, LV_EVENT_ALL, NULL);
+    }
+    lv_keyboard_set_textarea(ui.kb, ta);
+    lv_obj_remove_flag(ui.kb, LV_OBJ_FLAG_HIDDEN);
+    /* Seite oberhalb der Tastatur verkleinern, damit das Feld sichtbar bleibt */
+    lv_obj_update_layout(ui.kb);
+    lv_obj_t *page = ui.pages[ui.page];
+    if (page && !kb_page) {
+        kb_page = page;
+        kb_page_h = lv_obj_get_height(page);
+        int avail = ui.cfg.height - lv_obj_get_height(ui.kb) - lv_obj_get_y(page) - 2;
+        if (avail > 40 && avail < kb_page_h) lv_obj_set_height(page, avail);
+    }
+    lv_obj_update_layout(page);
+    lv_obj_scroll_to_view_recursive(ta, LV_ANIM_OFF);
+}
+
+static lv_obj_t *textfield(lv_obj_t *parent, const char *placeholder, bool password, bool one_line) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *ta = lv_textarea_create(parent);
+    lv_textarea_set_one_line(ta, one_line);
+    lv_textarea_set_password_mode(ta, password);
+    lv_textarea_set_placeholder_text(ta, placeholder);
+    lv_obj_set_style_text_font(ta, m->f_body, 0);
+    lv_obj_set_style_text_color(ta, l->text, 0);
+    lv_obj_set_style_bg_color(ta, l->input, 0);
+    lv_obj_set_style_bg_opa(ta, l->input_opa, 0);
+    lv_obj_set_style_border_color(ta, l->glass_border, 0);
+    lv_obj_set_style_border_opa(ta, l->glass_border_opa, 0);
+    lv_obj_set_style_border_color(ta, l->accent, LV_STATE_FOCUSED);
+    lv_obj_set_style_border_opa(ta, 140, LV_STATE_FOCUSED);
+    lv_obj_set_style_radius(ta, 10, 0);
+    lv_obj_set_style_pad_ver(ta, m->big ? 6 : 3, 0);
+    lv_obj_set_style_pad_hor(ta, 8, 0);
+    lv_obj_set_style_text_color(ta, l->text_faint, LV_PART_TEXTAREA_PLACEHOLDER);
+    lv_obj_add_event_cb(ta, ta_focus_cb, LV_EVENT_FOCUSED, NULL);
+    lv_obj_add_event_cb(ta, ta_focus_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_add_event_cb(ta, ta_focus_cb, LV_EVENT_DEFOCUSED, NULL);
+    lv_group_add_obj(ui.group, ta);
+    return ta;
+}
+
+/* Kontofelder: Zeiger in ui.acc, Größe */
+typedef struct {
+    const char *label, *placeholder;
+    size_t off, size;
+    bool password, number;
+} field_t;
+
+#define F(name, ph, member, pw) {name, ph, offsetof(n8_account_t, member), sizeof(((n8_account_t *)0)->member), pw, false}
+static const field_t wifi_fields[] = {
+    F("WLAN-Name (SSID)", "Mein WLAN", wifi_ssid, false),
+    F("WLAN-Passwort", "", wifi_pass, true),
+};
+static const field_t frn_fields[] = {
+    F("Server", "frn.example.org", server, false),
+    {"Port", "10024", 0, 0, false, true},
+    F("E-Mail", "name@example.org", email, false),
+    F("FRN-Passwort", "", password, true),
+    F("Rufzeichen", "DO1ABC", callsign, false),
+    F("Name", "Vorname", name, false),
+    F("Ort", "Minden - JO42", city, false),
+    F("Land", "Germany", country, false),
+    F("Band / Beschreibung", "PC Only", band, false),
+    F("Raum", "Test", room, false),
+};
+#undef F
+
+static void field_cb(lv_event_t *e) {
+    lv_obj_t *ta = lv_event_get_target(e);
+    const field_t *f = (const field_t *)lv_event_get_user_data(e);
+    const char *t = lv_textarea_get_text(ta);
+    if (f->number) {
+        ui.acc.port = (uint16_t)atoi(t);
+        return;
+    }
+    char *dst = (char *)&ui.acc + f->off;
+    snprintf(dst, f->size, "%s", t);
+}
+
+static void form(lv_obj_t *page, const field_t *fields, int n) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    bool two = ui.cfg.width >= 400;  /* breite Displays: Beschriftung links, Feld rechts */
+    for (int i = 0; i < n; i++) {
+        const field_t *f = &fields[i];
+        lv_obj_t *r = box(page);
+        lv_obj_set_width(r, lv_pct(100));
+        lv_obj_set_flex_flow(r, two ? LV_FLEX_FLOW_ROW : LV_FLEX_FLOW_COLUMN);
+        lv_obj_set_flex_align(r, LV_FLEX_ALIGN_START, two ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
+        lv_obj_set_style_pad_row(r, 2, 0);
+        lv_obj_set_style_pad_column(r, 8, 0);
+        lv_obj_t *lb = label(r, &n8_sans_12, l->text_dim, f->label);
+        if (two) lv_obj_set_width(lb, 150);
+        lv_obj_t *ta = textfield(r, f->placeholder, f->password, true);
+        if (two) lv_obj_set_flex_grow(ta, 1);
+        else lv_obj_set_width(ta, lv_pct(100));
+        if (f->number) {
+            char b[8];
+            snprintf(b, sizeof b, "%u", ui.acc.port ? ui.acc.port : 10024);
+            lv_textarea_set_text(ta, b);
+            lv_textarea_set_accepted_chars(ta, "0123456789");
+        } else {
+            lv_textarea_set_text(ta, (const char *)&ui.acc + f->off);
+        }
+        lv_obj_add_event_cb(ta, field_cb, LV_EVENT_VALUE_CHANGED, (void *)f);
+        if (f == &wifi_fields[0]) ui.ssid_ta = ta;
+        (void)m;
+    }
+}
+
+static lv_obj_t *section(lv_obj_t *page, const char *icon, const char *title) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *hd = row(page, 6);
+    lv_obj_set_style_pad_top(hd, m->big ? 8 : 6, 0);
+    label(hd, &n8_icons_14, l->text_dim, icon);
+    label(hd, m->f_bold, l->text_dim, title);
+    return hd;
+}
+
+static lv_obj_t *button(lv_obj_t *parent, const char *icon, const char *text, bool primary) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    lv_obj_t *b = lv_button_create(parent);
+    lv_obj_remove_style_all(b);
+    lv_obj_set_size(b, LV_SIZE_CONTENT, m->big ? 34 : 28);
+    lv_obj_set_style_radius(b, 14, 0);
+    lv_obj_set_style_pad_hor(b, 12, 0);
+    lv_obj_set_style_bg_color(b, l->accent, 0);
+    lv_obj_set_style_bg_opa(b, primary ? LV_OPA_COVER : 40, 0);
+    lv_obj_set_style_bg_opa(b, primary ? 200 : 90, LV_STATE_PRESSED);
+    lv_obj_set_style_border_width(b, 1, 0);
+    lv_obj_set_style_border_color(b, l->accent, 0);
+    lv_obj_set_style_border_opa(b, 120, 0);
+    lv_obj_set_flex_flow(b, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(b, 6, 0);
+    focus_style(b);
+    lv_color_t fg = primary ? lv_color_hex(0x0B1224) : l->accent;
+    if (icon) label(b, &n8_icons_14, fg, icon);
+    label(b, m->f_bold, fg, text);
+    lv_group_add_obj(ui.group, b);
+    return b;
+}
+
+static void save_cb(lv_event_t *e) {
+    (void)e;
+    kb_hide();
+    if (!ui.acc.port) ui.acc.port = 10024;
+    if (ui.cb.account_changed) ui.cb.account_changed(&ui.acc);
+    n8_ui_toast("Gespeichert – verbinde …", false);
+}
+
+static void scan_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.cb.wifi_scan) ui.cb.wifi_scan();
+    if (ui.net_info) lv_label_set_text(ui.net_info, "Suche WLANs …");
+}
+
+static void wifi_pick_cb(lv_event_t *e) {
+    lv_obj_t *dd = lv_event_get_target(e);
+    int i = (int)lv_dropdown_get_selected(dd);
+    if (i < 0 || i >= ui.wifi_count) return;
+    snprintf(ui.acc.wifi_ssid, sizeof ui.acc.wifi_ssid, "%s", ui.wifi_list[i]);
+    if (ui.ssid_ta) lv_textarea_set_text(ui.ssid_ta, ui.acc.wifi_ssid);
+}
+
 static void build_settings_page(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
     glass(page, m->radius);
     lv_obj_add_flag(page, LV_OBJ_FLAG_SCROLLABLE);
-    lv_obj_set_scrollbar_mode(page, LV_SCROLLBAR_MODE_OFF);
+    lv_obj_set_scroll_dir(page, LV_DIR_VER);
+    lv_obj_set_scrollbar_mode(page, LV_SCROLLBAR_MODE_ACTIVE);
     lv_obj_set_style_pad_all(page, m->big ? 10 : 6, 0);
-    lv_obj_set_style_pad_row(page, m->big ? 8 : 4, 0);
+    lv_obj_set_style_pad_row(page, m->big ? 6 : 4, 0);
     lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
 
-    lv_obj_t *hd = row(page, 6);
-    label(hd, &n8_icons_14, l->text_dim, N8_ICON_GEAR);
-    label(hd, m->f_bold, l->text_dim, "EINSTELLUNGEN");
+    /* Verbindung */
+    section(page, N8_ICON_WIFI, "VERBINDUNG");
+    ui.net_info = label(page, &n8_sans_12, l->text, ui.net_text[0] ? ui.net_text : "–");
+    lv_label_set_long_mode(ui.net_info, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(ui.net_info, lv_pct(100));
 
+    /* Darstellung */
+    section(page, N8_ICON_PALETTE, "DARSTELLUNG");
     char opts[256];
     opts[0] = 0;
     for (int i = 0; i < N8_PRESET_COUNT; i++) {
@@ -909,12 +1167,153 @@ static void build_settings_page(lv_obj_t *page) {
     lv_obj_add_event_cb(s, settings_cb, LV_EVENT_VALUE_CHANGED, (void *)(intptr_t)3);
     lv_group_add_obj(ui.group, s);
 
+    /* WLAN */
+    section(page, N8_ICON_WIFI, "WLAN");
+    form(page, wifi_fields, 2);
+    lv_obj_t *wr = row(page, 6);
+    lv_obj_add_event_cb(button(wr, N8_ICON_WIFI, "Suchen", false), scan_cb, LV_EVENT_CLICKED, NULL);
+    if (ui.wifi_count) {
+        char list[12 * 34] = "";
+        for (int i = 0; i < ui.wifi_count; i++) {
+            strcat(list, ui.wifi_list[i]);
+            if (i < ui.wifi_count - 1) strcat(list, "\n");
+        }
+        lv_obj_t *dd = dropdown(wr, list, 0, -1);
+        lv_dropdown_set_text(dd, "Gefunden …");
+        lv_obj_set_flex_grow(dd, 1);
+        lv_obj_remove_event_cb(dd, settings_cb);
+        lv_obj_add_event_cb(dd, wifi_pick_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    }
+
+    /* FRN-Konto */
+    section(page, N8_ICON_TOWER, "FRN-KONTO");
+    form(page, frn_fields, (int)(sizeof frn_fields / sizeof frn_fields[0]));
+    lv_obj_t *sr = row(page, 6);
+    lv_obj_set_style_pad_top(sr, 4, 0);
+    lv_obj_add_event_cb(button(sr, N8_ICON_CHECK, "Speichern und verbinden", true), save_cb, LV_EVENT_CLICKED, NULL);
+
+    /* Gerät */
+    section(page, N8_ICON_GEAR, "GERÄT");
     char info[96];
     snprintf(info, sizeof info, "%s · %u×%u · Tastatur: %s", ui.cfg.device_name ? ui.cfg.device_name : "Gerät",
              ui.cfg.width, ui.cfg.height, ui.cfg.has_keyboard ? "ja" : "nein");
     lv_obj_t *il = label(page, &n8_sans_12, l->text_dim, info);
     lv_label_set_long_mode(il, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(il, lv_pct(100));
+}
+
+void n8_ui_set_account(const n8_account_t *acc) {
+    ui.acc = *acc;
+    if (ui.pages[N8_PAGE_SETTINGS]) {
+        n8_page_t p = ui.page;
+        rebuild();
+        show_page(p);
+    }
+}
+
+void n8_ui_set_wifi_list(const char *const *ssids, int count) {
+    if (count > 12) count = 12;
+    ui.wifi_count = count;
+    for (int i = 0; i < count; i++) snprintf(ui.wifi_list[i], sizeof ui.wifi_list[i], "%s", ssids[i]);
+    if (ui.page == N8_PAGE_SETTINGS) rebuild();
+}
+
+void n8_ui_set_net_info(const char *text) {
+    if (strcmp(ui.net_text, text) == 0) return;
+    snprintf(ui.net_text, sizeof ui.net_text, "%s", text);
+    if (ui.net_info) lv_label_set_text(ui.net_info, text);
+}
+
+static void toast_del(lv_timer_t *t) {
+    if (ui.toast) lv_obj_add_flag(ui.toast, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_delete(t);
+}
+
+void n8_ui_toast(const char *text, bool error) {
+    const n8_look_t *l = &ui.look;
+    if (!ui.toast) {
+        ui.toast = lv_label_create(lv_layer_top());
+        lv_obj_set_style_radius(ui.toast, 12, 0);
+        lv_obj_set_style_pad_hor(ui.toast, 12, 0);
+        lv_obj_set_style_pad_ver(ui.toast, 6, 0);
+        lv_obj_set_style_bg_opa(ui.toast, 240, 0);
+        lv_obj_set_style_border_width(ui.toast, 1, 0);
+        lv_label_set_long_mode(ui.toast, LV_LABEL_LONG_WRAP);
+    }
+    lv_obj_set_width(ui.toast, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_width(ui.toast, ui.cfg.width - 24, 0);
+    lv_obj_set_style_bg_color(ui.toast, l->popup, 0);
+    lv_obj_set_style_text_color(ui.toast, error ? lv_color_hex(0xFF8A80) : l->text, 0);
+    lv_obj_set_style_border_color(ui.toast, error ? lv_color_hex(N8_RED) : l->accent, 0);
+    lv_obj_set_style_text_font(ui.toast, ui.m.f_body, 0);
+    lv_label_set_text(ui.toast, text);
+    lv_obj_align(ui.toast, LV_ALIGN_TOP_MID, 0, ui.m.pad + ui.m.header_h + 4);
+    lv_obj_remove_flag(ui.toast, LV_OBJ_FLAG_HIDDEN);
+    lv_timer_create(toast_del, error ? 6000 : 3000, NULL);
+}
+
+/* ---- Raumwahl ---- */
+
+static void room_pick_cb(lv_event_t *e) {
+    const char *r = (const char *)lv_event_get_user_data(e);
+    if (ui.cb.room_selected) ui.cb.room_selected(r);
+    if (ui.room_popup) {
+        lv_obj_delete(ui.room_popup);
+        ui.room_popup = NULL;
+    }
+}
+
+static void room_close_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.room_popup) {
+        lv_obj_delete_async(ui.room_popup);
+        ui.room_popup = NULL;
+    }
+}
+
+static void room_open_cb(lv_event_t *e) {
+    (void)e;
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    if (ui.room_popup || !ui.room_count) return;
+    lv_obj_t *bg = ui.room_popup = lv_obj_create(lv_layer_top());
+    lv_obj_remove_style_all(bg);
+    lv_obj_set_size(bg, ui.cfg.width, ui.cfg.height);
+    lv_obj_set_style_bg_color(bg, lv_color_black(), 0);
+    lv_obj_set_style_bg_opa(bg, 120, 0);
+    lv_obj_add_flag(bg, LV_OBJ_FLAG_CLICKABLE);
+    lv_obj_add_event_cb(bg, room_close_cb, LV_EVENT_CLICKED, NULL);
+    lv_obj_t *p = box(bg);
+    lv_obj_add_flag(p, LV_OBJ_FLAG_CLICKABLE | LV_OBJ_FLAG_SCROLLABLE);
+    lv_obj_set_size(p, ui.cfg.width * 3 / 4, LV_SIZE_CONTENT);
+    lv_obj_set_style_max_height(p, ui.cfg.height * 4 / 5, 0);
+    lv_obj_center(p);
+    lv_obj_set_style_bg_color(p, l->popup, 0);
+    lv_obj_set_style_bg_opa(p, LV_OPA_COVER, 0);
+    lv_obj_set_style_radius(p, 14, 0);
+    lv_obj_set_style_border_width(p, 1, 0);
+    lv_obj_set_style_border_color(p, l->glass_border, 0);
+    lv_obj_set_style_pad_all(p, 6, 0);
+    lv_obj_set_style_pad_row(p, 2, 0);
+    lv_obj_set_flex_flow(p, LV_FLEX_FLOW_COLUMN);
+    lv_obj_t *t = label(p, m->f_bold, l->text_dim, "RAUM WÄHLEN");
+    lv_obj_set_style_pad_bottom(t, 4, 0);
+    for (int i = 0; i < ui.room_count; i++) {
+        bool cur = strcmp(ui.rooms[i], ui.cur.room) == 0;
+        lv_obj_t *b = button(p, cur ? N8_ICON_CHECK : N8_ICON_TOWER, ui.rooms[i], cur);
+        lv_obj_set_width(b, lv_pct(100));
+        lv_obj_set_flex_align(b, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+        lv_obj_add_event_cb(b, room_pick_cb, LV_EVENT_CLICKED, ui.rooms[i]);
+        if (cur) lv_group_focus_obj(b);
+    }
+}
+
+void n8_ui_open_rooms(void) { room_open_cb(NULL); }
+
+void n8_ui_set_rooms(const char (*rooms)[32], int count) {
+    if (count > 32) count = 32;
+    ui.room_count = count;
+    for (int i = 0; i < count; i++) snprintf(ui.rooms[i], 32, "%s", rooms[i]);
 }
 
 /* ------------------------------------------------------------------ Aufbau */
@@ -1010,6 +1409,12 @@ static void build(void) {
             case N8_PAGE_SETTINGS: build_settings_page(p); break;
         }
     }
+    chat_replay();
+    ui.kb = NULL;
+    kb_page = NULL;
+    ui.toast = NULL;
+    ui.room_popup = NULL;
+    lv_obj_clean(lv_layer_top());
     ui.have_cur = false;
     ui.ptt_tx = false;
     style_ptt(false, ui.cur.mode);

@@ -30,3 +30,17 @@ int board_battery_percent(void);
 
 /* Helligkeit 0..100 */
 void board_set_brightness(uint8_t percent);
+
+/* ---- Ton (8 kHz, 16 Bit mono) ---- */
+
+/* Lautsprecher und Mikrofon einrichten; false = Gerät hat keinen Ton */
+bool board_audio_init(void);
+/* Samples zur Wiedergabe einreihen (kehrt sofort zurück; bei vollem Puffer wird verworfen) */
+void board_audio_play(const int16_t *pcm, int n);
+/* Mikrofon ein/aus */
+void board_audio_mic(bool on);
+/* Aufgenommene Samples abholen; liefert die Anzahl (0 = noch nichts da) */
+int board_audio_record(int16_t *pcm, int max);
+/* Lautstärke 0..100 und Mikrofonverstärkung 0..100 */
+void board_audio_volume(uint8_t percent);
+void board_audio_mic_gain(uint8_t percent);

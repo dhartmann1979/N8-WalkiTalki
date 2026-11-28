@@ -42,6 +42,9 @@ typedef struct {
     void (*send_text)(const char *text);
     void (*settings_changed)(const n8_ui_config_t *cfg);
     void (*power)(void);
+    void (*account_changed)(const n8_account_t *acc);  /* „Speichern und verbinden“ */
+    void (*room_selected)(const char *room);
+    void (*wifi_scan)(void);
 } n8_ui_callbacks_t;
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
@@ -57,6 +60,20 @@ void n8_ui_chat_add(const char *from, const char *time, const char *text, bool o
 
 /* Tastatur wurde (ab-)gesteckt oder Einstellung geändert */
 void n8_ui_set_keyboard(bool present);
+
+/* WLAN/FRN-Konto in die Einstellungen übernehmen */
+void n8_ui_set_account(const n8_account_t *acc);
+/* Räume des Servers für die Raumwahl (Raumname im Funkgerät antippen) */
+void n8_ui_set_rooms(const char (*rooms)[32], int count);
+/* Gefundene WLANs (nach wifi_scan) */
+void n8_ui_set_wifi_list(const char *const *ssids, int count);
+/* Zustand von WLAN und Server in den Einstellungen */
+void n8_ui_set_net_info(const char *text);
+/* Kurze Meldung oben einblenden (z. B. „Passwort falsch“) */
+void n8_ui_toast(const char *text, bool error);
+
+/* Raumwahl öffnen (wie Antippen des Raumnamens) */
+void n8_ui_open_rooms(void);
 
 void n8_ui_show_page(n8_page_t page);
 n8_page_t n8_ui_page(void);

@@ -1,0 +1,11 @@
+{
+  "name": "libgsm",
+  "version": "1.0.16",
+  "description": "GSM 06.10 Full-Rate-Codec (Jutta Degener, Carsten Bormann, TU Berlin) mit WAV49-Rahmen wie FRN",
+  "license": "TU-Berlin-2.0",
+  "build": {
+    "srcDir": "src",
+    "includeDir": "include",
+    "flags": ["-DWAV49", "-DNeedFunctionPrototypes=1", "-DSASR", "-O2", "-w"]
+  }
+}

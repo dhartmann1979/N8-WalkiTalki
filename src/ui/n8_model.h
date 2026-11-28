@@ -51,6 +51,22 @@ typedef struct {
     char own_call[16];
 } n8_model_t;
 
+/* WLAN und FRN-Konto (Einstellungen) */
+typedef struct {
+    char wifi_ssid[33];
+    char wifi_pass[65];
+    char server[64];
+    uint16_t port;
+    char email[64];
+    char password[64];
+    char callsign[16];
+    char name[32];
+    char city[48];
+    char country[24];
+    char band[32];
+    char room[32];
+} n8_account_t;
+
 #ifdef __cplusplus
 }
 #endif

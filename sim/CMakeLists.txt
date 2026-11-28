@@ -31,3 +31,17 @@ find_package(PNG REQUIRED)
 add_executable(n8sim main.c ${UI_SRC})
 target_link_libraries(n8sim lvgl PNG::PNG m)
 target_compile_options(n8sim PRIVATE -Wall -Wno-unused-function)
+
+# GSM-Codec (libgsm) und Tests ohne Hardware:  build/sim/n8test test/fixtures
+file(GLOB GSM_SRC ${ROOT}/lib/gsm/src/*.c)
+add_library(gsm STATIC ${GSM_SRC})
+target_include_directories(gsm PUBLIC ${ROOT}/lib/gsm/include)
+target_compile_definitions(gsm PRIVATE WAV49 NeedFunctionPrototypes=1 SASR)
+target_compile_options(gsm PRIVATE -w)
+
+add_executable(n8test ${ROOT}/test/test_main.c ${ROOT}/test/test_gsm.c ${ROOT}/test/test_frn.c
+                      ${ROOT}/src/frn/frn_gsm.c ${ROOT}/src/frn/frn_client.c)
+target_link_libraries(n8test gsm)
+target_compile_options(n8test PRIVATE -Wall -Wno-format-truncation)
+enable_testing()
+add_test(NAME n8test COMMAND n8test ${ROOT}/test/fixtures)

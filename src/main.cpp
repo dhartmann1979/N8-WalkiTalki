@@ -1,36 +1,81 @@
 // N8-WalkiTalki – FRN-Funkgerät für ESP32-Geräte (T-Deck, CYD, T-Embed, …)
 //
-// Schritt 1: Oberfläche wie der N8-Client mit Demo-Daten. Die FRN-Verbindung und der Ton
-// kommen in Schritt 2 dazu (siehe docs/plan.md).
+// Ablauf: Die Oberfläche (LVGL) läuft in loop() auf Kern 1. WLAN, FRN-Verbindung und Ton laufen in
+// eigenen Tasks auf Kern 0 (net_esp32.cpp, board/*_audio.cpp). app/app.c verbindet beide Seiten.
+// Ist noch kein FRN-Konto eingetragen, zeigt das Gerät Demo-Daten.
 
 #include <Arduino.h>
 #include <Preferences.h>
 
+#include "app/app.h"
 #include "app/demo.h"
 #include "board/board.h"
 #include "lvgl.h"
+#include "net_esp32.h"
 #include "ui/n8_ui.h"
 
 static board_info_t board;
 static n8_model_t model;
 static Preferences prefs;
+static bool demo;
 
 static uint32_t tick_cb(void) { return millis(); }
 
+/* ---------------------------------------------------------------- Einstellungen */
+
+static void load_account(n8_account_t *a) {
+    memset(a, 0, sizeof *a);
+    prefs.getString("ssid", a->wifi_ssid, sizeof a->wifi_ssid);
+    prefs.getString("wpass", a->wifi_pass, sizeof a->wifi_pass);
+    prefs.getString("server", a->server, sizeof a->server);
+    a->port = prefs.getUShort("port", 10024);
+    prefs.getString("email", a->email, sizeof a->email);
+    prefs.getString("pass", a->password, sizeof a->password);
+    prefs.getString("call", a->callsign, sizeof a->callsign);
+    prefs.getString("name", a->name, sizeof a->name);
+    prefs.getString("city", a->city, sizeof a->city);
+    prefs.getString("country", a->country, sizeof a->country);
+    prefs.getString("band", a->band, sizeof a->band);
+    prefs.getString("room", a->room, sizeof a->room);
+    if (!a->country[0]) strcpy(a->country, "Germany");
+    if (!a->band[0]) strcpy(a->band, "PC Only");
+}
+
+static void save_account(const n8_account_t *a) {
+    prefs.putString("ssid", a->wifi_ssid);
+    prefs.putString("wpass", a->wifi_pass);
+    prefs.putString("server", a->server);
+    prefs.putUShort("port", a->port);
+    prefs.putString("email", a->email);
+    prefs.putString("pass", a->password);
+    prefs.putString("call", a->callsign);
+    prefs.putString("name", a->name);
+    prefs.putString("city", a->city);
+    prefs.putString("country", a->country);
+    prefs.putString("band", a->band);
+    prefs.putString("room", a->room);
+}
+
+/* ---------------------------------------------------------------- Rückmeldungen der Oberfläche */
+
 static void on_ptt(bool pressed) {
-    demo_ptt(&model, pressed, millis());
-    n8_ui_update(&model);
+    if (demo) {
+        demo_ptt(&model, pressed, millis());
+        n8_ui_update(&model);
+    } else {
+        app_ui_ptt(pressed);
+    }
 }
 
 static void on_mode(n8_mode_t mode) {
     model.mode = mode;
     prefs.putUChar("mode", (uint8_t)mode);
+    app_ui_mode(mode);
 }
 
 static void on_send(const char *text) {
-    char t[6];
-    snprintf(t, sizeof t, "%s", model.clock);
-    n8_ui_chat_add(model.own_call, t, text, true, false);
+    n8_ui_chat_add(model.own_call, model.clock, text, true, false);
+    if (!demo) app_ui_send_text(text);
 }
 
 static void on_settings(const n8_ui_config_t *cfg) {
@@ -41,18 +86,44 @@ static void on_settings(const n8_ui_config_t *cfg) {
     board_set_brightness(cfg->brightness);
 }
 
+static void on_account(const n8_account_t *a) {
+    const n8_account_t *old = app_account();
+    bool wifi_changed = strcmp(old->wifi_ssid, a->wifi_ssid) || strcmp(old->wifi_pass, a->wifi_pass);
+    save_account(a);
+    app_set_account(a);
+    if (wifi_changed) net_set_wifi(a->wifi_ssid, a->wifi_pass);
+    if (app_configured() && demo) {
+        demo = false;  /* ab jetzt echte Daten */
+        n8_ui_set_stations(NULL, 0);
+        model.rx = model.tx = false;
+        model.last[0] = 0;
+    }
+}
+
+static void on_room(const char *room) {
+    app_set_room(room);
+    prefs.putString("room", room);
+    char t[64];
+    snprintf(t, sizeof t, "Wechsle in den Raum %s …", room);
+    n8_ui_toast(t, false);
+}
+
+static void on_scan(void) { net_scan(); }
+
 static void on_power(void) {
-    /* Schritt 1: Display aus/an. Später: Verbindung trennen bzw. Tiefschlaf. */
     static bool off;
     off = !off;
     board_set_brightness(off ? 0 : n8_ui_config()->brightness);
 }
+
+/* ---------------------------------------------------------------- Start */
 
 void setup() {
     Serial.begin(115200);
     lv_init();
     lv_tick_set_cb(tick_cb);
     board_init(&board);
+    board_audio_init();
 
     prefs.begin("n8", false);
     n8_ui_config_t cfg = {};
@@ -69,6 +140,7 @@ void setup() {
     cfg.brightness = prefs.getUChar("bright", 80);
     cfg.device_name = board.name;
     board_set_brightness(cfg.brightness);
+    board_audio_volume(prefs.getUChar("vol", 80));
 
     n8_ui_callbacks_t cb = {};
     cb.ptt = on_ptt;
@@ -76,16 +148,33 @@ void setup() {
     cb.send_text = on_send;
     cb.settings_changed = on_settings;
     cb.power = on_power;
+    cb.account_changed = on_account;
+    cb.room_selected = on_room;
+    cb.wifi_scan = on_scan;
     n8_ui_init(&cfg, &cb);
 
-    demo_init(&model);
-    model.mode = (n8_mode_t)prefs.getUChar("mode", N8_MODE_QRV);
+    n8_account_t acc;
+    load_account(&acc);
+    n8_mode_t mode = (n8_mode_t)prefs.getUChar("mode", N8_MODE_QRV);
+    app_init(&acc, mode);
+    n8_ui_set_account(&acc);
+    net_start();
+    net_set_wifi(acc.wifi_ssid, acc.wifi_pass);
+
+    demo = !app_configured();
+    if (demo) {
+        demo_init(&model);
+        int n;
+        n8_ui_set_stations(demo_stations(&n), n);
+        n8_ui_toast("Demo – bitte WLAN und FRN-Konto in den Einstellungen eintragen", false);
+    } else {
+        memset(&model, 0, sizeof model);
+    }
+    model.mode = mode;
     if (!board.has_battery) model.battery = -1;
-    int n;
-    n8_ui_set_stations(demo_stations(&n), n);
     n8_ui_update(&model);
-    Serial.printf("N8-WalkiTalki auf %s (%ux%u), Tastatur: %s\n", board.name, board.width, board.height,
-                  board.has_keyboard ? "ja" : "nein");
+    Serial.printf("N8-WalkiTalki auf %s (%ux%u), Tastatur: %s, %s\n", board.name, board.width, board.height,
+                  board.has_keyboard ? "ja" : "nein", demo ? "Demo" : "FRN");
 }
 
 void loop() {
@@ -95,21 +184,40 @@ void loop() {
     /* Zustand alle 20 ms – gezeichnet wird nur, was sich geändert hat */
     if (now - t_model >= 20) {
         t_model = now;
-        demo_tick(&model, now);
-        uint32_t up = now / 60000;  /* bis zur Zeit aus dem Netz (Schritt 2): Laufzeit seit dem Start */
-        snprintf(model.clock, sizeof model.clock, "%02lu:%02lu", (unsigned long)(up / 60 % 24), (unsigned long)(up % 60));
+        if (demo) {
+            demo_tick(&model, now);
+            app_ui_sync(&model, now);  /* WLAN-Status und Meldungen auch im Demo-Betrieb */
+            if (demo) {                /* Demo-Daten nicht überschreiben */
+                model.net = N8_NET_ONLINE;
+                strcpy(model.room, "Nachtschicht");
+                model.stations = 7;
+            }
+        } else {
+            app_ui_sync(&model, now);
+        }
         if (n8_ui_page() == N8_PAGE_CHAT) model.unread = 0;
         n8_ui_update(&model);
     }
 
-    /* Alle 2 s: Akku und Tastatur */
-    if (now - t_slow >= 2000) {
+    /* Alle 500 ms: Akku, Tastatur, WLAN-Suche */
+    if (now - t_slow >= 500) {
         t_slow = now;
-        if (board.has_battery) model.battery = (int8_t)board_battery_percent();
-        bool kb = board_keyboard_present();
-        if (kb != board.has_keyboard) {
-            board.has_keyboard = kb;
-            n8_ui_set_keyboard(kb);
+        static uint8_t k;
+        if (++k % 4 == 0) {
+            if (board.has_battery) model.battery = (int8_t)board_battery_percent();
+            bool kb = board_keyboard_present();
+            if (kb != board.has_keyboard) {
+                board.has_keyboard = kb;
+                n8_ui_set_keyboard(kb);
+            }
+        }
+        char list[12][33];
+        int n = net_scan_result(list, 12);
+        if (n >= 0) {
+            const char *p[12];
+            for (int i = 0; i < n; i++) p[i] = list[i];
+            n8_ui_set_wifi_list(p, n);
+            if (!n) n8_ui_toast("Kein WLAN gefunden", true);
         }
     }
 

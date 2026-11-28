@@ -52,6 +52,8 @@ static int save_png(const char *path) {
 
 typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
 
+typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD } extra_t;
+
 typedef struct {
     const char *file, *device;
     int w, h;
@@ -60,7 +62,27 @@ typedef struct {
     n8_page_t page;
     scene_state_t state;
     n8_mode_t mode;
+    extra_t extra;
 } shot_t;
+
+static int seen;
+static lv_obj_t *find_type_r(lv_obj_t *o, const lv_obj_class_t *cls, int skip);
+static lv_obj_t *find_type(lv_obj_t *o, const lv_obj_class_t *cls, int skip) {
+    seen = 0;
+    return find_type_r(o, cls, skip);
+}
+static lv_obj_t *find_type_r(lv_obj_t *o, const lv_obj_class_t *cls, int skip) {
+    if (!o) return NULL;
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    if (lv_obj_check_type(o, cls)) {
+        if (seen++ == skip) return o;
+    }
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *r = find_type_r(lv_obj_get_child(o, i), cls, skip);
+        if (r) return r;
+    }
+    return NULL;
+}
 
 static void fill_chat(void) {
     n8_ui_chat_add("", "", "Willkommen auf der NachtSchicht – Runde jeden Abend ab 21 Uhr.", false, true);
@@ -89,6 +111,14 @@ static void render(const shot_t *s, const char *dir) {
         .skin = s->skin, .brightness = 80, .device_name = s->device,
     };
     n8_ui_init(&cfg, NULL);
+    n8_account_t acc = {.wifi_ssid = "Funkbude", .wifi_pass = "geheim123", .server = "frn.die-n8schicht.de",
+                        .port = 10024, .email = "do1adn@example.org", .password = "geheim",
+                        .callsign = "DO1ADN", .name = "Daniel", .city = "Minden - JO42", .country = "Germany",
+                        .band = "PC Only", .room = "Nachtschicht"};
+    n8_ui_set_account(&acc);
+    static const char rooms[][32] = {"Test", "Nachtschicht", "Ruhrgebiet", "Hamburg"};
+    n8_ui_set_rooms(rooms, 4);
+    n8_ui_set_net_info("WLAN Funkbude verbunden (192.168.1.42) · FRN online, Server 4.15.0 · Zugang OK");
 
     n8_model_t m;
     demo_init(&m);
@@ -118,6 +148,26 @@ static void render(const shot_t *s, const char *dir) {
     }
     n8_ui_update(&m);
     n8_ui_show_page(s->page);
+    lv_obj_t *scr = lv_screen_active();
+    lv_obj_t *settings = scr;  /* die anderen Seiten sind versteckt und werden übersprungen */
+    if (s->extra == EX_SCROLL_WLAN || s->extra == EX_SCROLL_FRN) {
+        lv_obj_update_layout(scr);
+        /* zur Überschrift WLAN bzw. FRN-Konto blättern */
+        lv_obj_t *ta = find_type(settings, &lv_textarea_class, s->extra == EX_SCROLL_WLAN ? 0 : 3);
+        if (ta) {
+            lv_obj_t *page = lv_obj_get_parent(lv_obj_get_parent(ta));
+            lv_obj_scroll_to_y(page, lv_obj_get_y(lv_obj_get_parent(ta)) - 40, LV_ANIM_OFF);
+        }
+    } else if (s->extra == EX_ROOMS) {
+        n8_ui_open_rooms();
+    } else if (s->extra == EX_KEYBOARD) {
+        lv_obj_update_layout(scr);
+        lv_obj_t *ta = find_type(settings, &lv_textarea_class, 4);
+        if (ta) {
+            lv_group_focus_obj(ta);
+            lv_obj_send_event(ta, LV_EVENT_CLICKED, NULL);
+        }
+    }
     now_ms += 100;
     lv_refr_now(disp);
 
@@ -155,6 +205,12 @@ int main(int argc, char **argv) {
         {"cyd-480x320", "CYD 3,5\"", 480, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
         /* T-Embed: 320×170, sehr flach, PTT über den Drehknopf */
         {"tembed-320x170", "T-Embed", 320, 170, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        /* Einstellungen: WLAN und FRN-Konto, Raumwahl, Bildschirmtastatur */
+        {"tdeck-wlan", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_WLAN},
+        {"tdeck-konto", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_FRN},
+        {"tdeck-raum", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV, EX_ROOMS},
+        {"cyd-tastatur", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_KEYBOARD},
+        {"cyd-480x320-konto", "CYD 3,5\"", 480, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_FRN},
         /* T-Deck Pro: E-Paper 240×320, schwarz-weiß */
         {"tdeckpro-epaper", "T-Deck Pro", 240, 320, true, true, true, true, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
     };
