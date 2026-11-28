@@ -124,8 +124,19 @@ LilyGO-Geräte brauchen keinen.
 
 ### 3.4 Update
 
-Ein Update geht genauso: neues Image an 0x0 schreiben. Einstellungen, WLAN und FRN-Konto bleiben erhalten,
-weil sie in einem eigenen Speicherbereich liegen.
+**Automatisch (empfohlen):** Ab Version 0.4.1 holt sich das Gerät neue Versionen selbst von GitHub.
+30 Sekunden nach dem Verbinden mit dem WLAN und danach alle 12 Stunden schaut es nach; während eines
+Durchgangs nie. Gibt es eine neuere Version, lädt es nur das Programm (`…-ota.bin`), startet neu und behält
+**WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → Update** stehen die eigene Version, der
+letzte Stand und der Knopf **Jetzt prüfen**; *Automatisch: Aus* schaltet das selbstständige Laden ab.
+Vorabversionen (z. B. `v0.4.1-test4`) werden nicht automatisch verteilt.
+
+**Von Hand:** Das volle Image an 0x0 überschreibt auch den Speicher der Einstellungen – danach müssen WLAN
+und FRN-Konto neu eingetragen werden. Wer die Einstellungen behalten will, schreibt nur
+`n8-walkitalki-<gerät>-ota.bin` an Adresse **0x10000** (Haken bei *Erase flash* nicht setzen).
+
+> Beim CYD hat sich mit 0.4.1 die Aufteilung des Speichers geändert (Platz für das Autoupdate). Einmal muss
+> deshalb das volle Image an 0x0, danach geht es automatisch.
 
 ### 3.5 Selbst bauen
 

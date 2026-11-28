@@ -36,6 +36,8 @@ typedef struct {
     uint8_t volume;        /* Lautstärke 0..100 */
     uint8_t mic_gain;      /* Mikrofon 0..100 */
     const char *device_name;
+    const char *version;   /* Firmware-Version, z. B. „v0.4.1“ */
+    bool auto_update;      /* neue Versionen von GitHub selbst holen */
 } n8_ui_config_t;
 
 typedef struct {
@@ -48,6 +50,7 @@ typedef struct {
     void (*room_selected)(const char *room);
     void (*wifi_scan)(void);
     void (*audio_test)(void);  /* Einstellungen → Ton testen */
+    void (*update_check)(void);  /* Einstellungen → Update → Jetzt prüfen */
 } n8_ui_callbacks_t;
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
@@ -72,6 +75,8 @@ void n8_ui_set_rooms(const char (*rooms)[32], int count);
 void n8_ui_set_wifi_list(const char *const *ssids, int count);
 /* Zustand von WLAN und Server in den Einstellungen */
 void n8_ui_set_net_info(const char *text);
+/* Stand des Updates in den Einstellungen (z. B. „Neueste Version“, „Lade v0.5.0 … 42 %“) */
+void n8_ui_set_update_info(const char *text);
 /* Kurze Meldung oben einblenden (z. B. „Passwort falsch“) */
 void n8_ui_toast(const char *text, bool error);
 

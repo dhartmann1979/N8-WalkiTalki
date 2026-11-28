@@ -61,8 +61,9 @@ static struct {
 
     /* Einstellungen: WLAN und FRN-Konto */
     n8_account_t acc;
-    lv_obj_t *net_info, *ssid_ta, *kb, *toast;
+    lv_obj_t *net_info, *ssid_ta, *kb, *toast, *upd_info;
     char net_text[96];
+    char upd_text[96];
     char wifi_list[12][33];
     int wifi_count;
     char rooms[32][32];
@@ -934,6 +935,7 @@ static void settings_cb(lv_event_t *e) {
         case 3: ui.cfg.brightness = (uint8_t)lv_slider_get_value(t); break;
         case 4: ui.cfg.volume = (uint8_t)lv_slider_get_value(t); break;
         case 5: ui.cfg.mic_gain = (uint8_t)lv_slider_get_value(t); break;
+        case 6: ui.cfg.auto_update = lv_dropdown_get_selected(t) == 0; break;
     }
     if (ui.cb.settings_changed) ui.cb.settings_changed(&ui.cfg);
     if (which < 3) rebuild();
@@ -1228,6 +1230,12 @@ static void audio_test_cb(lv_event_t *e) {
     else n8_ui_toast("Ton-Test gibt es nur am Gerät", false);
 }
 
+static void update_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.cb.update_check) ui.cb.update_check();
+    else n8_ui_toast("Update gibt es nur am Gerät", false);
+}
+
 static void build_settings_page(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
@@ -1294,6 +1302,18 @@ static void build_settings_page(lv_obj_t *page) {
     lv_obj_set_style_pad_top(sr, 4, 0);
     lv_obj_add_event_cb(button(sr, N8_ICON_CHECK, "Speichern und verbinden", true), save_cb, LV_EVENT_CLICKED, NULL);
 
+    /* Update */
+    section(page, N8_ICON_CHECK, "UPDATE");
+    char vb[48];
+    snprintf(vb, sizeof vb, "Version %s", ui.cfg.version ? ui.cfg.version : "?");
+    label(page, m->f_bold, l->text, vb);
+    ui.upd_info = label(page, &n8_sans_12, l->text_dim, ui.upd_text[0] ? ui.upd_text : "Noch nicht geprüft");
+    lv_label_set_long_mode(ui.upd_info, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(ui.upd_info, lv_pct(100));
+    dropdown(setting_row(page, N8_ICON_CHECK, "Automatisch"), "An\nAus", ui.cfg.auto_update ? 0 : 1, 6);
+    lv_obj_t *ur = row(page, 6);
+    lv_obj_add_event_cb(button(ur, N8_ICON_CHECK, "Jetzt prüfen", false), update_cb, LV_EVENT_CLICKED, NULL);
+
     /* Gerät */
     section(page, N8_ICON_GEAR, "GERÄT");
     char info[96];
@@ -1324,6 +1344,12 @@ void n8_ui_set_net_info(const char *text) {
     if (strcmp(ui.net_text, text) == 0) return;
     snprintf(ui.net_text, sizeof ui.net_text, "%s", text);
     if (ui.net_info) lv_label_set_text(ui.net_info, text);
+}
+
+void n8_ui_set_update_info(const char *text) {
+    if (strcmp(ui.upd_text, text) == 0) return;
+    snprintf(ui.upd_text, sizeof ui.upd_text, "%s", text);
+    if (ui.upd_info) lv_label_set_text(ui.upd_info, text);
 }
 
 static void toast_del(lv_timer_t *t) {

@@ -40,6 +40,13 @@ jobs:
           key: pio-${{ runner.os }}-${{ hashFiles('platformio.ini') }}
       - name: PlatformIO installieren
         run: pip install platformio esptool
+      - name: Version eintragen
+        run: |
+          VER="${{ inputs.release }}"
+          case "$GITHUB_REF" in refs/tags/v*) VER="$GITHUB_REF_NAME" ;; esac
+          [ -n "$VER" ] || VER="dev"
+          printf '#pragma once\n#define N8_VERSION "%s"\n#define N8_ENV "%s"\n' "$VER" "${{ matrix.env }}" > include/n8_version.h
+          cat include/n8_version.h
       - name: Bauen
         run: pio run -e ${{ matrix.env }}
       - name: Ein Image zum Flashen ab 0x0 erzeugen
@@ -48,11 +55,13 @@ jobs:
           BOOT_APP0=$(find ~/.platformio/packages/framework-arduinoespressif32 -name boot_app0.bin | head -1)
           python -m esptool --chip ${{ matrix.chip }} merge_bin -o $B/n8-walkitalki-${{ matrix.env }}.bin \
             ${{ matrix.boot }} $B/bootloader.bin 0x8000 $B/partitions.bin 0xe000 $BOOT_APP0 0x10000 $B/firmware.bin
+          cp $B/firmware.bin $B/n8-walkitalki-${{ matrix.env }}-ota.bin
       - uses: actions/upload-artifact@v4
         with:
           name: firmware-${{ matrix.env }}
           path: |
             .pio/build/${{ matrix.env }}/n8-walkitalki-${{ matrix.env }}.bin
+            .pio/build/${{ matrix.env }}/n8-walkitalki-${{ matrix.env }}-ota.bin
             .pio/build/${{ matrix.env }}/firmware.bin
 
   simulator:
@@ -123,7 +132,8 @@ jobs:
 
           | Datei | Inhalt |
           |---|---|
-          | `n8-walkitalki-<gerät>.bin` | Firmware zum Aufspielen an Adresse **0x0** (z. B. mit dem [ESP Web Flasher](https://espressif.github.io/esptool-js/)) |
+          | `n8-walkitalki-<gerät>.bin` | Firmware zum ersten Aufspielen an Adresse **0x0** (z. B. mit dem [ESP Web Flasher](https://espressif.github.io/esptool-js/)) – löscht die Einstellungen |
+          | `n8-walkitalki-<gerät>-ota.bin` | nur das Programm: holt sich das Gerät beim Autoupdate selbst; von Hand an **0x10000**, die Einstellungen bleiben |
           | `N8-WalkiTalki-Handbuch.pdf` | Handbuch |
           | `N8-WalkiTalki-Anleitung.pdf` | Kurzanleitung |
           | `N8-WalkiTalki-Bilder.zip` | Bildschirmfotos aller Geräte und Designs |

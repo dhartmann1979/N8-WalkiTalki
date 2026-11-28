@@ -13,6 +13,13 @@
 #include "board/board.h"
 #include "lvgl.h"
 #include "net_esp32.h"
+#include "ota_esp32.h"
+#ifdef N8_ENV
+#define N8_ENV_NAME N8_ENV
+#else
+#define N8_ENV_NAME "lokal gebaut"
+#endif
+#include <WiFi.h>
 #include "ui/n8_ui.h"
 
 static board_info_t board;
@@ -90,6 +97,7 @@ static void on_settings(const n8_ui_config_t *cfg) {
     prefs.putUChar("bright", cfg->brightness);
     prefs.putUChar("vol", cfg->volume);
     prefs.putUChar("micgain", cfg->mic_gain);
+    prefs.putBool("autoupd", cfg->auto_update);
     board_set_brightness(cfg->brightness);
     board_audio_volume(cfg->volume);
     board_audio_mic_gain(cfg->mic_gain);
@@ -118,6 +126,27 @@ static void on_room(const char *room) {
 }
 
 static void on_scan(void) { net_scan(); }
+
+static void on_update_check(void) { ota_start(true); }
+
+/* Autoupdate: 30 s nach dem ersten WLAN-Kontakt, danach alle 12 Stunden; nie während eines Durchgangs */
+static void update_loop(uint32_t now) {
+    static uint32_t next;
+    bool changed, err;
+    const char *st = ota_status(&changed, &err);
+    if (changed) {
+        n8_ui_set_update_info(st);
+        /* Fortschritt nur in den Einstellungen, Wichtiges auch als Meldung */
+        bool important = err || strstr(st, "installiert") || strstr(st, "verfügbar") ||
+                         (strstr(st, "Lade") && !strstr(st, "%"));
+        if (important) n8_ui_toast(st, err);
+    }
+    if (!n8_ui_config()->auto_update || WiFi.status() != WL_CONNECTED || ota_busy()) return;
+    if (!next) next = now + 30000;
+    if ((int32_t)(now - next) < 0 || model.tx || model.rx) return;
+    next = now + 12UL * 3600 * 1000;
+    if (strcmp(N8_VERSION, "dev") != 0) ota_start(true);
+}
 
 /* ---------------------------------------------------------------- Ton-Test (Einstellungen → Ton testen)
  * 1. zwei Pieptöne über den Lautsprecher, 2. drei Sekunden aufnehmen, 3. Aufnahme abspielen.
@@ -251,6 +280,8 @@ void setup() {
     cfg.volume = prefs.getUChar("vol", 80);
     cfg.mic_gain = prefs.getUChar("micgain", 60);
     cfg.device_name = board.name;
+    cfg.version = N8_VERSION;
+    cfg.auto_update = prefs.getBool("autoupd", true);
     board_set_brightness(cfg.brightness);
     board_audio_volume(cfg.volume);
     board_audio_mic_gain(cfg.mic_gain);
@@ -265,6 +296,7 @@ void setup() {
     cb.room_selected = on_room;
     cb.wifi_scan = on_scan;
     cb.audio_test = on_audio_test;
+    cb.update_check = on_update_check;
     BOOT_LOG("Oberfläche …");
     n8_ui_init(&cfg, &cb);
     BOOT_LOG("Oberfläche fertig");
@@ -291,6 +323,7 @@ void setup() {
     model.mode = mode;
     if (!board.has_battery) model.battery = -1;
     n8_ui_update(&model);
+    Serial.printf("N8-WalkiTalki %s (%s)\n", N8_VERSION, N8_ENV_NAME);
     Serial.printf("N8-WalkiTalki auf %s (%ux%u), Tastatur: %s, %s\n", board.name, board.width, board.height,
                   board.has_keyboard ? "ja" : "nein", demo ? "Demo" : "FRN");
 }
@@ -341,6 +374,7 @@ void loop() {
 
     /* Ton-Test und Oszilloskop (echte Samples, ~30 Bilder/s) */
     audio_test_loop(now);
+    update_loop(now);
     static uint32_t t_scope;
     if (now - t_scope >= 33) {
         t_scope = now;

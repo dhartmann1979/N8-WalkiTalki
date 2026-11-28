@@ -30,6 +30,13 @@
    *Connect*, die Datei `n8-walkitalki-….bin` an Adresse **0x0** eintragen, *Program*.
    **Achtung:** Der Flasher schlägt **0x1000** vor – das unbedingt auf **0x0** ändern, sonst bleibt das Display schwarz.
    Das gilt für alle Geräte – das Image enthält Bootloader, Partitionen und Programm.
+   Das volle Image löscht dabei auch WLAN und FRN-Konto.
+
+### Updates
+
+Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → Update, *Automatisch: An*), lädt nur das
+Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort. Von Hand geht es ohne Datenverlust mit
+`n8-walkitalki-<gerät>-ota.bin` an Adresse **0x10000**.
 
 ### Selbst bauen
 
