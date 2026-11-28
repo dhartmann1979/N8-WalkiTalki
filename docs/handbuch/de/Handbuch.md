@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.10"
+version: "0.4.11"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.10 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.11 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -601,6 +601,10 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
   sendet zusätzlich die **Seitentaste**, solange sie gedrückt ist; der Akkustand kommt vom Ladechip, das
   Mikrofon ist ein PDM-Mikrofon. *Hardware* in den Einstellungen zeigt, welche Ausführung erkannt wurde.
   Bis 0.4.9 kannte die Firmware nur das ältere Gerät; am CC1101 blieb das Display schwarz.
+- Beim **CC1101** steht das Bild **hochkant** (170×320), so wie man das Gerät hält; das WLAN-Symbol in der
+  Kopfzeile entfällt dort aus Platzgründen (Signal unter *Netz & WLAN*).
+
+<p align="center"><img src="../../screenshots/tembed-cc1101.png" alt="T-Embed CC1101 hochkant"> <img src="../../screenshots/tembed-cc1101-einstellungen.png" alt="Einstellungen am T-Embed CC1101"></p>
 
 ### CYD 2,8" und 3,5" („Cheap Yellow Display")
 

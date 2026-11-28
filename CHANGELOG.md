@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.11 – 2026-11-28
+
+- **T-Embed CC1101: Bild hochkant.** Das Display zeigt jetzt etwas, stand aber um 90° verdreht. Beim CC1101 läuft die Oberfläche nun hochkant mit 170×320 (wie TFT_eSPI-Drehung 2); das ältere T-Embed bleibt quer.
+- Sehr schmale Displays: kleinere Schrift für das Rufzeichen, WLAN-Symbol in der Kopfzeile ausgeblendet, damit die Knöpfe nicht überlappen.
+- Handbuch Kapitel 10, Bilder `tembed-cc1101` und `tembed-cc1101-einstellungen`.
+
 ## 0.4.10 – 2026-11-28
 
 - **T-Embed CC1101: Display bleibt nicht mehr schwarz.** Die Firmware kannte nur das ältere T-Embed; das neuere T-Embed CC1101 hat andere Pins (Display an SPI 11/9, CS 41, DC 16, Licht 21, Versorgung über GPIO 15). Jetzt erkennt `tembed` beim Start die Ausführung am Ladechip (BQ27220/BQ25896 auf I2C) und nimmt die passenden Pins für Display, Drehknopf (4/5/0), Ton (I2S-Verstärker 46/40/7, PDM-Mikrofon 39/42), LEDs (8 × WS2812 an 14) und Akkustand. Die **Seitentaste** sendet, solange sie gedrückt ist.

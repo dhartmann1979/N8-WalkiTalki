@@ -71,6 +71,10 @@ bool board_tembed_cc1101(void) { return cc1101; }
 #ifndef TEMBED_MADCTL
 #define TEMBED_MADCTL (LCD_MV | LCD_MY)   /* wie TFT_eSPI setRotation(3) */
 #endif
+/* CC1101: hochkant 170×320 – das Querbild stand um 90° verdreht (Rückmeldung am Gerät) */
+#ifndef TEMBED_CC_MADCTL
+#define TEMBED_CC_MADCTL (LCD_MX | LCD_MY)   /* wie TFT_eSPI setRotation(2) */
+#endif
 #ifndef TEMBED_INVERT
 #define TEMBED_INVERT 1
 #endif
@@ -293,11 +297,19 @@ void board_init(board_info_t *info) {
     }
     board_status_led(0);
     c.init_bus = true;
-    c.width = LCD_W;
-    c.height = LCD_H;
-    c.x_gap = 0;
-    c.y_gap = 35;  /* 170 Zeilen mittig im 240er Speicher des ST7789 */
-    c.madctl = TEMBED_MADCTL;
+    if (cc1101) {
+        c.width = LCD_H;  /* hochkant */
+        c.height = LCD_W;
+        c.x_gap = 35;     /* 170 Spalten mittig im 240er Speicher des ST7789 */
+        c.y_gap = 0;
+        c.madctl = TEMBED_CC_MADCTL;
+    } else {
+        c.width = LCD_W;
+        c.height = LCD_H;
+        c.x_gap = 0;
+        c.y_gap = 35;  /* 170 Zeilen mittig im 240er Speicher des ST7789 */
+        c.madctl = TEMBED_MADCTL;
+    }
     c.invert = TEMBED_INVERT;
     c.init = lcd_init_seq;
     c.buf_lines = 40;
@@ -317,8 +329,8 @@ void board_init(board_info_t *info) {
     lv_indev_set_read_cb(enc, encoder_read);
 
     info->name = cc1101 ? "T-Embed CC1101" : "T-Embed";
-    info->width = LCD_W;
-    info->height = LCD_H;
+    info->width = cc1101 ? LCD_H : LCD_W;
+    info->height = cc1101 ? LCD_W : LCD_H;
     info->has_touch = false;
     info->has_keyboard = false;
     info->has_ptt_key = true;  /* Drehknopf gedrückt halten (CC1101 auch Seitentaste) */

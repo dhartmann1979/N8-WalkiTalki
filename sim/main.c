@@ -138,7 +138,7 @@ static void render(const shot_t *s, const char *dir) {
         .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
         .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
         .skin = s->skin, .brightness = 80, .volume = 80, .mic_gain = 60, .device_name = s->device,
-        .version = "v0.4.10", .auto_update = true,
+        .version = "v0.4.11", .auto_update = true,
     };
     n8_ui_callbacks_t cb = {.mic_gain_text = mic_text};
     n8_ui_init(&cfg, &cb);
@@ -362,6 +362,9 @@ int main(int argc, char **argv) {
         {"cyd-480x320", "CYD 3,5\"", 480, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
         /* T-Embed: 320×170, sehr flach, PTT über den Drehknopf */
         {"tembed-320x170", "T-Embed", 320, 170, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        /* T-Embed CC1101: hochkant 170×320 */
+        {"tembed-cc1101", "T-Embed CC1101", 170, 320, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        {"tembed-cc1101-einstellungen", "T-Embed CC1101", 170, 320, false, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
         /* Einstellungen: WLAN und FRN-Konto, Raumwahl, Bildschirmtastatur */
         {"tdeck-wlan", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_WLAN},
         {"tdeck-konto", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_FRN},

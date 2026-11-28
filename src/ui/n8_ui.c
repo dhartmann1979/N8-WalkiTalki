@@ -198,7 +198,7 @@ static void metrics(void) {
     m->f_bold_l = m->big ? &n8_sans_bold_20 : &n8_sans_bold_16;
     m->f_mono_s = m->big ? &n8_mono_14 : &n8_mono_12;
     m->f_room = m->big ? &n8_mono_14 : &n8_mono_12;
-    m->f_call = m->big ? &n8_mono_28 : &n8_mono_20;
+    m->f_call = m->big ? &n8_mono_28 : (w < 200 ? &n8_mono_14 : &n8_mono_20);
     m->f_time = m->big ? &n8_mono_20 : &n8_mono_14;
     m->f_seg = m->big ? &n8_seg_28 : &n8_seg_20;
     m->f_icon_s = &n8_icons_14;
@@ -341,6 +341,12 @@ static void build_header(lv_obj_t *scr) {
     lv_obj_t *p = ui.power = round_btn(rc, m->nav, N8_ICON_POWER, fi);
     /* feste Breite: die automatische Breite ließ das WLAN-Symbol außen vor */
     lv_obj_set_size(rc, lv_obj_get_style_width(wf, 0) + (m->big ? 8 : 5) + m->nav, m->nav);
+    if (ui.cfg.width < 200) {
+        /* sehr schmal (T-Embed CC1101 hochkant): kein Platz für das WLAN-Symbol neben den Knöpfen;
+         * das Signal steht in den Einstellungen und in der Statusleiste */
+        lv_obj_add_flag(wf, LV_OBJ_FLAG_HIDDEN);
+        lv_obj_set_size(rc, m->nav, m->nav);
+    }
     lv_obj_set_style_bg_color(p, lv_color_hex(N8_RED), 0);
     lv_obj_set_style_bg_opa(p, 60, 0);
     lv_obj_set_style_border_color(p, lv_color_hex(N8_RED), 0);
