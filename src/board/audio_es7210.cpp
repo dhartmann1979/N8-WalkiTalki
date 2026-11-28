@@ -124,6 +124,7 @@ bool board_audio_init(void) {
     spk.dma_buf_count = 6;
     spk.dma_buf_len = AUDIO_CHUNK;
     spk.tx_desc_auto_clear = true;
+    BOOT_LOG("Ton: Lautsprecher …");
     if (i2s_driver_install(I2S_NUM_0, &spk, 0, NULL) != ESP_OK) return false;
     i2s_pin_config_t sp = {};
     sp.mck_io_num = I2S_PIN_NO_CHANGE;
@@ -153,6 +154,7 @@ bool board_audio_init(void) {
         mp.data_in_num = PIN_MIC_DIN;
         i2s_set_pin(I2S_NUM_1, &mp);
         delay(10);  /* MCLK muss laufen, bevor der ES7210 eingestellt wird */
+        BOOT_LOG("Ton: Mikrofon (ES7210) …");
         have_mic = es7210_init();
     }
 

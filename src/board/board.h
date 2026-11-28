@@ -6,6 +6,14 @@
 #include <stdbool.h>
 #include <stdint.h>
 
+/* Startmeldung über USB (115200 Baud) – hilft, wenn das Gerät beim Start hängen bleibt */
+#if defined(ARDUINO)
+#include <Arduino.h>
+#define BOOT_LOG(...) do { Serial.printf("[%6lu] ", (unsigned long)millis()); Serial.printf(__VA_ARGS__); Serial.println(); Serial.flush(); } while (0)
+#else
+#define BOOT_LOG(...) do { } while (0)
+#endif
+
 typedef struct {
     const char *name;       /* z. B. „T-Deck Plus“ */
     uint16_t width, height; /* Displaygröße in der genutzten Ausrichtung */

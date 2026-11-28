@@ -272,11 +272,14 @@ void board_init(board_info_t *info) {
     pinMode(PIN_TFT_BL, OUTPUT);
     digitalWrite(PIN_TFT_BL, LOW);
 
+    BOOT_LOG("T-Deck: Display …");
     display_init();
+    BOOT_LOG("T-Deck: Display fertig, Licht an");
     board_set_brightness(80);
 
     delay(500);  /* Tastatur-Controller und Touch brauchen etwas zum Starten */
     Wire.begin(PIN_I2C_SDA, PIN_I2C_SCL, 400000);
+    BOOT_LOG("T-Deck: I2C an");
 
     pinMode(PIN_TOUCH_INT, INPUT);
     gt911_addr = i2c_probe(GT911_ADDR1) ? GT911_ADDR1 : (i2c_probe(GT911_ADDR2) ? GT911_ADDR2 : 0);
@@ -286,7 +289,9 @@ void board_init(board_info_t *info) {
         lv_indev_set_read_cb(t, touch_read);
     }
 
+    BOOT_LOG("T-Deck: Touch %s", gt911_addr ? "gefunden" : "nicht gefunden");
     board_keyboard_present();
+    BOOT_LOG("T-Deck: Tastatur %s", kb_present ? "gefunden" : "nicht gefunden");
     lv_indev_t *kb = lv_indev_create();
     lv_indev_set_type(kb, LV_INDEV_TYPE_KEYPAD);
     lv_indev_set_read_cb(kb, keyboard_read);

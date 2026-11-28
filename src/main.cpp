@@ -6,6 +6,7 @@
 
 #include <Arduino.h>
 #include <Preferences.h>
+#include <esp_system.h>
 
 #include "app/app.h"
 #include "app/demo.h"
@@ -128,10 +129,17 @@ static void on_power(void) {
 
 void setup() {
     Serial.begin(115200);
+    delay(1500);  /* USB-Anschluss Zeit geben, damit die ersten Meldungen ankommen */
+    BOOT_LOG("N8-WalkiTalki startet, Grund des letzten Neustarts: %d, PSRAM: %u KB, freier RAM: %u KB",
+             (int)esp_reset_reason(), (unsigned)(ESP.getPsramSize() / 1024), (unsigned)(ESP.getFreeHeap() / 1024));
     lv_init();
     lv_tick_set_cb(tick_cb);
+    BOOT_LOG("LVGL bereit, Geräte-Schicht …");
     board_init(&board);
+    BOOT_LOG("Geräte-Schicht fertig: %s %ux%u, Touch %d, Tastatur %d", board.name, board.width, board.height,
+             board.has_touch, board.has_keyboard);
     board_audio_init();
+    BOOT_LOG("Ton fertig");
 
     prefs.begin("n8", false);
     n8_ui_config_t cfg = {};
@@ -162,15 +170,19 @@ void setup() {
     cb.account_changed = on_account;
     cb.room_selected = on_room;
     cb.wifi_scan = on_scan;
+    BOOT_LOG("Oberfläche …");
     n8_ui_init(&cfg, &cb);
+    BOOT_LOG("Oberfläche fertig");
 
     n8_account_t acc;
     load_account(&acc);
     n8_mode_t mode = (n8_mode_t)prefs.getUChar("mode", N8_MODE_QRV);
     app_init(&acc, mode);
     n8_ui_set_account(&acc);
+    BOOT_LOG("Netzwerk …");
     net_start();
     net_set_wifi(acc.wifi_ssid, acc.wifi_pass);
+    BOOT_LOG("Netzwerk gestartet");
 
     demo = !app_configured();
     if (demo) {
