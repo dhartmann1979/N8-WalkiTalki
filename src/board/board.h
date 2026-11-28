@@ -25,6 +25,11 @@ typedef struct {
     bool kb_release;        /* Tastatur meldet auch das Loslassen (sonst nur Drücken) */
 } board_info_t;
 
+#if defined(BOARD_TEMBED)
+/* T-Embed: neue Ausführung mit CC1101 (andere Pins, PDM-Mikrofon) erkannt? Gilt nach board_init(). */
+bool board_tembed_cc1101(void);
+#endif
+
 /* Hardware einschalten, LVGL-Display und Eingabegeräte anlegen. lv_init() muss vorher laufen. */
 void board_init(board_info_t *info);
 

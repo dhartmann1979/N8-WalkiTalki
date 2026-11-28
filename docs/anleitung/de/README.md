@@ -16,7 +16,7 @@
 | LilyGO T-Deck Plus | `n8-walkitalki-tdeck-plus.bin` | Trackball gedrückt halten, Reset drücken, loslassen |
 | LilyGO T-Deck | `n8-walkitalki-tdeck.bin` | wie oben |
 | LilyGO T-Deck Pro | `n8-walkitalki-tdeck-pro.bin` | Seitentaste (BOOT) gedrückt halten, Reset drücken |
-| LilyGO T-Embed | `n8-walkitalki-tembed.bin` | Drehknopf gedrückt halten, Reset drücken |
+| LilyGO T-Embed und T-Embed CC1101 | `n8-walkitalki-tembed.bin` (erkennt die Ausführung selbst) | Drehknopf gedrückt halten, Reset drücken |
 | CYD 2,8" (ESP32-2432S028R) | `n8-walkitalki-cyd28.bin` | BOOT gedrückt halten, RST drücken |
 | CYD 2,8" mit nachgerüstetem Mikrofon | `n8-walkitalki-cyd28-mic.bin` | wie oben |
 | CYD 3,5" (ESP32-3248S035C, kapazitiver Touch) | `n8-walkitalki-cyd35.bin` | wie oben |
@@ -274,6 +274,8 @@ Tastatur erkannt wird.
 
 Drehknopf, kein Touch. Drehen wählt aus, kurz drücken löst aus, **gedrückt halten sendet**. Deshalb gibt es
 auf dem Display keine große PTT-Taste. Der **LED-Ring** leuchtet blau bei Empfang und magenta beim Senden.
+Das neuere **T-Embed CC1101** erkennt die Firmware selbst (gleiches Image); dort sendet auch die
+**Seitentaste**, solange sie gedrückt ist.
 
 ### CYD (Cheap Yellow Display)
 

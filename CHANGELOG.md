@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.10 – 2026-11-28
+
+- **T-Embed CC1101: Display bleibt nicht mehr schwarz.** Die Firmware kannte nur das ältere T-Embed; das neuere T-Embed CC1101 hat andere Pins (Display an SPI 11/9, CS 41, DC 16, Licht 21, Versorgung über GPIO 15). Jetzt erkennt `tembed` beim Start die Ausführung am Ladechip (BQ27220/BQ25896 auf I2C) und nimmt die passenden Pins für Display, Drehknopf (4/5/0), Ton (I2S-Verstärker 46/40/7, PDM-Mikrofon 39/42), LEDs (8 × WS2812 an 14) und Akkustand. Die **Seitentaste** sendet, solange sie gedrückt ist.
+- Ton für T-Deck Pro und T-Embed CC1101 in einem gemeinsamen Treiber (`audio_pdm.cpp`).
+- Handbuch Kapitel 10 (T-Embed), Anleitung, README.
+
 ## 0.4.9 – 2026-11-28
 
 - **Einstellungen wie im N8-Client auf dem Smartphone**: Übersicht mit Suchfeld und den Gruppen *Funkbetrieb* (Konto & Server, Netz & WLAN, Audio, PTT & Tasten, Darstellung) und *System* (Update & Version, Daten & SD-Karte, Hardware, Über) – farbige Kacheln, aktueller Stand unter jedem Namen, Pfeil. Jede Seite hat einen Kopf mit Zurück-Pfeil und aufklappbare Abschnitte; Umschalter (*Halten | Umschalten*, *An | Aus*, Chat) statt Auswahllisten. Die Auswahl *Menü* / *Alles anzeigen* entfällt.

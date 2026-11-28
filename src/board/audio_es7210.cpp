@@ -13,6 +13,7 @@
 #include <soc/i2s_periph.h>
 
 #include "audio_common.h"
+#include "audio_pdm.h"
 #include "board.h"
 
 #define PIN_SPK_BCK   7
@@ -223,6 +224,12 @@ int board_audio_mic_clock(int set) {
 }
 
 void board_audio_mic_info(char *buf, int n) {
+#if defined(BOARD_TEMBED)
+    if (board_tembed_cc1101()) {
+        snprintf(buf, n, "%s", board_audio_has_mic() ? "PDM · 16 kHz → 8 kHz" : "keins");
+        return;
+    }
+#endif
     if (!have_mic) {
         snprintf(buf, n, "nicht gefunden");
         return;
@@ -232,6 +239,13 @@ void board_audio_mic_info(char *buf, int n) {
 }
 
 bool board_audio_init(void) {
+#if defined(BOARD_TEMBED)
+    /* T-Embed CC1101: kein ES7210, sondern I2S-Verstärker und PDM-Mikrofon (LilyGO utilities.h) */
+    if (board_tembed_cc1101()) {
+        static const audio_pdm_pins_t p = {46, 40, 7, 39, 42};
+        return audio_pdm_init(&p, "I2S-Verstärker");
+    }
+#endif
     i2s_config_t spk = {};
     spk.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);
     spk.sample_rate = AUDIO_RATE;

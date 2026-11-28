@@ -43,7 +43,7 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
 | LilyGO **T-Deck Plus** | 320×240 | Touch, Tastatur, Trackball | `tdeck-plus` |
 | LilyGO **T-Deck** | 320×240 | Touch, Tastatur, Trackball | `tdeck` |
 | LilyGO **T-Deck Pro** | E-Paper 240×320 | Touch, Tastatur, Seitentaste | `tdeck-pro` |
-| LilyGO **T-Embed** | 320×170 | Drehknopf (halten = PTT), LED-Ring | `tembed` |
+| LilyGO **T-Embed** / **T-Embed CC1101** | 320×170 | Drehknopf (halten = PTT), LED-Ring; CC1101 auch Seitentaste | `tembed` (beide) |
 | **CYD 2,8"** ESP32-2432S028R | 240×320 | resistiver Touch | `cyd28`, `cyd28-mic` |
 | **CYD 3,5"** ESP32-3248S035C | 320×480 | kapazitiver Touch | `cyd35` |
 
