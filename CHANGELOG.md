@@ -1,5 +1,10 @@
 # Änderungen
 
+## 0.4.12 – 2026-11-29
+
+- **T-Embed: SD-Karte wird erkannt.** Für das T-Embed gab es noch keinen Kartenleser-Treiber, daher hieß es immer *Keine SD-Karte*. Beim CC1101 hängt die Karte jetzt am SPI-Bus des Displays (SCK 11, MISO 10, MOSI 9, CS 13), beim älteren T-Embed an einem eigenen Bus (SCK 40, MISO 38, MOSI 41, CS 39). Sichern, Wiederherstellen, Formatieren und Aufnahmen von *Ton testen* gehen damit auch hier.
+- Handbuch Kapitel 10, Anleitung.
+
 ## 0.4.11 – 2026-11-28
 
 - **T-Embed CC1101: Bild hochkant.** Das Display zeigt jetzt etwas, stand aber um 90° verdreht. Beim CC1101 läuft die Oberfläche nun hochkant mit 170×320 (wie TFT_eSPI-Drehung 2); das ältere T-Embed bleibt quer.

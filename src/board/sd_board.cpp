@@ -2,7 +2,8 @@
 //   T-Deck / T-Deck Plus: am SPI-Bus des Displays (SPI2, ESP-IDF-Treiber), CS 39
 //   T-Deck Pro:           am SPI-Bus des E-Papers (Arduino-SPI), CS 48
 //   CYD:                  eigener Bus VSPI (SCK 18, MISO 19, MOSI 23), CS 5
-//   T-Embed:              noch nicht
+//   T-Embed CC1101:       am SPI-Bus des Displays (SPI2: SCK 11, MISO 10, MOSI 9), CS 13
+//   T-Embed (ältere):     eigener Bus SPI3 (SCK 40, MISO 38, MOSI 41), CS 39
 // Danach gehen alle Dateizugriffe über /sd (fopen, opendir …), egal welcher Treiber dahinter steckt.
 #if defined(ARDUINO)
 
@@ -10,8 +11,8 @@
 
 #include "board.h"
 
-#if defined(BOARD_TDECK)
-/* ---------------------------------------------------------------- ESP-IDF sdspi am Display-Bus */
+#if defined(BOARD_TDECK) || defined(BOARD_TEMBED)
+/* ---------------------------------------------------------------- ESP-IDF sdspi */
 #include <driver/sdspi_host.h>
 #include <esp_vfs_fat.h>
 #include <sdmmc_cmd.h>
@@ -20,17 +21,50 @@
 #include "diskio_sdmmc.h"
 #include "ff.h"
 
-#define SD_CS 39
 static sdmmc_card_t *card;
+
+#if defined(BOARD_TEMBED)
+/* CC1101: Karte hängt am Display-Bus (schon eingerichtet). Ältere: eigener Bus, hier einrichten. */
+static spi_host_device_t sd_host(int *cs) {
+    if (board_tembed_cc1101()) {
+        *cs = 13;
+        return SPI2_HOST;
+    }
+    *cs = 39;
+    static bool bus;
+    if (!bus) {
+        spi_bus_config_t b = {};
+        b.sclk_io_num = 40;
+        b.mosi_io_num = 41;
+        b.miso_io_num = 38;
+        b.quadwp_io_num = -1;
+        b.quadhd_io_num = -1;
+        b.max_transfer_sz = 4096;
+        esp_err_t e = spi_bus_initialize(SPI3_HOST, &b, SPI_DMA_CH_AUTO);
+        bus = e == ESP_OK || e == ESP_ERR_INVALID_STATE;
+        if (!bus) Serial.printf("SD: SPI-Bus nicht eingerichtet (%s)\n", esp_err_to_name(e));
+    }
+    return SPI3_HOST;
+}
+#else
+static spi_host_device_t sd_host(int *cs) {
+    *cs = 39;
+    return SPI2_HOST;
+}
+#endif
 
 bool board_sd_mount(void) {
     if (card) return true;
+    int cs;
+    spi_host_device_t h = sd_host(&cs);
+    pinMode(cs, OUTPUT);
+    digitalWrite(cs, HIGH);
     sdmmc_host_t host = SDSPI_HOST_DEFAULT();
-    host.slot = SPI2_HOST;
+    host.slot = h;
     host.max_freq_khz = 20000;
     sdspi_device_config_t dev = SDSPI_DEVICE_CONFIG_DEFAULT();
-    dev.gpio_cs = (gpio_num_t)SD_CS;
-    dev.host_id = SPI2_HOST;
+    dev.gpio_cs = (gpio_num_t)cs;
+    dev.host_id = h;
     esp_vfs_fat_sdmmc_mount_config_t mc = {};
     mc.format_if_mount_failed = false;
     mc.max_files = 4;

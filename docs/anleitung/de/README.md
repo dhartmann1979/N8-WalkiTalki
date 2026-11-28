@@ -275,7 +275,7 @@ Tastatur erkannt wird.
 Drehknopf, kein Touch. Drehen wählt aus, kurz drücken löst aus, **gedrückt halten sendet**. Deshalb gibt es
 auf dem Display keine große PTT-Taste. Der **LED-Ring** leuchtet blau bei Empfang und magenta beim Senden.
 Das neuere **T-Embed CC1101** erkennt die Firmware selbst (gleiches Image); dort sendet auch die
-**Seitentaste**, solange sie gedrückt ist.
+**Seitentaste**, solange sie gedrückt ist. Die **SD-Karte** wird ab 0.4.12 auch am T-Embed erkannt.
 
 ### CYD (Cheap Yellow Display)
 
