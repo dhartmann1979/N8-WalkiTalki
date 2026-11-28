@@ -142,6 +142,12 @@ static void render(const shot_t *s, const char *dir) {
         m.talk_ms = 14000;
         m.level = 86;
     }
+    if (strstr(s->file, "offline")) {  /* ohne WLAN: graue Balken mit rotem Strich */
+        m.wifi = false;
+        m.wifi_rssi_bars = 0;
+        m.net = N8_NET_OFFLINE;
+        m.rx = false;
+    }
     n8_ui_set_stations(list, n);
     if (s->keyboard) {
         fill_chat();
@@ -293,6 +299,7 @@ int main(int argc, char **argv) {
         {"tdeck-einstellungen", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
         {"tdeck-bereit", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV},
         {"tdeck-qrl", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRL},
+        {"tdeck-offline", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV},
         {"tdeck-qrt", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRT},
         {"tdeck-daylight", "T-Deck Plus", 320, 240, true, true, true, false, 6, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
         /* Funkgerät-Designs am T-Deck */

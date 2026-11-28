@@ -43,6 +43,7 @@ static struct {
 
     /* Kopfzeile */
     lv_obj_t *header, *nav_btn[N8_PAGE_COUNT], *badge, *badge_lbl, *power;
+    lv_obj_t *wifi_bar[4], *wifi_x;  /* WLAN-Signal in der Kopfzeile */
     /* Statusleiste */
     lv_obj_t *strip, *st_dot_net, *st_net, *st_dot_room, *st_room, *st_count;
     /* Seiten */
@@ -74,6 +75,7 @@ static struct {
     bool have_cur;
     int lit;               /* leuchtende Pegelsegmente */
     bool ptt_tx;           /* PTT-Taste zeigt „Sendet“ */
+    int ptt_glow;
 } ui;
 
 /* ------------------------------------------------------------------ Hilfen */
@@ -221,6 +223,43 @@ static lv_obj_t *round_btn(lv_obj_t *parent, int d, const char *icon, const lv_f
     return b;
 }
 
+/* WLAN-Signal: vier ansteigende Balken; ohne Verbindung grau mit rotem Strich */
+static lv_obj_t *build_wifi(lv_obj_t *parent) {
+    const metrics_t *m = &ui.m;
+    int bw = m->big ? 4 : 3, step = m->big ? 4 : 3, h0 = m->big ? 5 : 4;
+    lv_obj_t *w = box(parent);
+    lv_obj_set_size(w, 4 * bw + 3 * 2, h0 + 3 * step);
+    for (int i = 0; i < 4; i++) {
+        lv_obj_t *b = ui.wifi_bar[i] = box(w);
+        lv_obj_set_size(b, bw, h0 + i * step);
+        lv_obj_align(b, LV_ALIGN_BOTTOM_LEFT, i * (bw + 2), 0);
+        lv_obj_set_style_radius(b, 1, 0);
+        lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+        lv_obj_set_style_bg_color(b, ui.look.text_faint, 0);
+    }
+    /* Strich quer über die Balken, wenn kein WLAN da ist */
+    lv_obj_t *x = ui.wifi_x = box(w);
+    lv_obj_set_size(x, 4 * bw + 3 * 2 + 2, 2);
+    lv_obj_center(x);
+    lv_obj_set_style_transform_rotation(x, -350, 0);
+    lv_obj_set_style_transform_pivot_x(x, lv_pct(50), 0);
+    lv_obj_set_style_transform_pivot_y(x, lv_pct(50), 0);
+    lv_obj_set_style_bg_opa(x, LV_OPA_COVER, 0);
+    lv_obj_set_style_bg_color(x, lv_color_hex(N8_RED), 0);
+    return w;
+}
+
+static void set_wifi(bool up, int bars) {
+    if (!ui.wifi_bar[0]) return;
+    if (!up) bars = 0;
+    lv_color_t on = ui.cfg.monochrome ? lv_color_black()
+                                      : lv_color_hex(bars >= 3 ? N8_GREEN : (bars == 2 ? N8_AMBER : N8_RED));
+    for (int i = 0; i < 4; i++)
+        lv_obj_set_style_bg_color(ui.wifi_bar[i], i < bars ? on : ui.look.text_faint, 0);
+    if (up) lv_obj_add_flag(ui.wifi_x, LV_OBJ_FLAG_HIDDEN);
+    else lv_obj_remove_flag(ui.wifi_x, LV_OBJ_FLAG_HIDDEN);
+}
+
 static void build_header(lv_obj_t *scr) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
@@ -265,8 +304,15 @@ static void build_header(lv_obj_t *scr) {
     ui.badge_lbl = label(ui.badge, &n8_sans_bold_12, lv_color_white(), "");
     lv_obj_center(ui.badge_lbl);
 
-    /* Ein/Aus */
-    lv_obj_t *p = ui.power = round_btn(h, m->nav, N8_ICON_POWER, fi);
+    /* Rechts: WLAN-Signal und Ein/Aus */
+    lv_obj_t *rc = box(h);
+    lv_obj_set_flex_flow(rc, LV_FLEX_FLOW_ROW);
+    lv_obj_set_flex_align(rc, LV_FLEX_ALIGN_END, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    lv_obj_set_style_pad_column(rc, m->big ? 8 : 5, 0);
+    lv_obj_t *wf = build_wifi(rc);
+    lv_obj_t *p = ui.power = round_btn(rc, m->nav, N8_ICON_POWER, fi);
+    /* feste Breite: die automatische Breite ließ das WLAN-Symbol außen vor */
+    lv_obj_set_size(rc, lv_obj_get_style_width(wf, 0) + (m->big ? 8 : 5) + m->nav, m->nav);
     lv_obj_set_style_bg_color(p, lv_color_hex(N8_RED), 0);
     lv_obj_set_style_bg_opa(p, 60, 0);
     lv_obj_set_style_border_color(p, lv_color_hex(N8_RED), 0);
@@ -1483,6 +1529,7 @@ static void build(void) {
         if (t == LV_INDEV_TYPE_KEYPAD || t == LV_INDEV_TYPE_ENCODER) lv_indev_set_group(in, ui.group);
     }
     memset(ui.nav_btn, 0, sizeof ui.nav_btn);
+    memset(ui.wifi_bar, 0, sizeof ui.wifi_bar);
     memset(ui.pages, 0, sizeof ui.pages);
     ui.strip = ui.st_count = NULL;
     ui.chip = ui.ptt = NULL;
@@ -1617,6 +1664,7 @@ void n8_ui_update(const n8_model_t *m) {
         snprintf(b, sizeof b, "%u ST", m->stations);
         set_text(ui.count, b);
     }
+    if (all || m->wifi != c->wifi || m->wifi_rssi_bars != c->wifi_rssi_bars) set_wifi(m->wifi, m->wifi_rssi_bars);
     /* LEDs */
     if (all || m->rx != c->rx || m->tx != c->tx || m->net != c->net || m->bt != c->bt) {
         set_led(0, m->rx, N8_RX);
@@ -1663,6 +1711,15 @@ void n8_ui_update(const n8_model_t *m) {
         set_text(ui.timer, b);
     }
     set_level(active ? (m->level * ui.m.seg_n + 50) / 100 : 0);
+    /* PTT leuchtet im Takt der Stimme */
+    if (ui.ptt && !ui.cfg.monochrome) {
+        int glow = active ? m->level / 10 : 0;
+        if (all || glow != ui.ptt_glow) {
+            ui.ptt_glow = glow;
+            lv_obj_set_style_shadow_spread(ui.ptt, glow, 0);
+            lv_obj_set_style_shadow_opa(ui.ptt, active ? 170 : 110, 0);
+        }
+    }
     if (ui.scope) n8_scope_set(m->tx ? N8_SCOPE_TX : (m->rx ? N8_SCOPE_RX : N8_SCOPE_IDLE), active ? m->level : 0);
 
     /* PTT und Betriebsart */

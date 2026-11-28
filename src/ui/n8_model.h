@@ -32,6 +32,7 @@ typedef struct {
     uint16_t stations;
     bool wifi;
     int8_t wifi_rssi_bars;  /* 0..4 */
+    int8_t wifi_rssi;       /* dBm, 0 = unbekannt */
     bool bt;
 
     /* Funk */

@@ -328,6 +328,9 @@ void setup() {
                   board.has_keyboard ? "ja" : "nein", demo ? "Demo" : "FRN");
 }
 
+static bool wifi_up;
+static int8_t wifi_rssi, wifi_bars;
+
 void loop() {
     static uint32_t t_model, t_slow;
     uint32_t now = millis();
@@ -346,13 +349,19 @@ void loop() {
         } else {
             app_ui_sync(&model, now);
         }
+        model.wifi = wifi_up;  /* echte WLAN-Anzeige, auch im Demo-Betrieb */
+        model.wifi_rssi = wifi_rssi;
+        model.wifi_rssi_bars = wifi_bars;
         if (n8_ui_page() == N8_PAGE_CHAT) model.unread = 0;
         n8_ui_update(&model);
     }
 
-    /* Alle 500 ms: Akku, Tastatur, WLAN-Suche */
+    /* Alle 500 ms: WLAN-Signal, Akku, Tastatur, WLAN-Suche */
     if (now - t_slow >= 500) {
         t_slow = now;
+        wifi_up = WiFi.status() == WL_CONNECTED;
+        wifi_rssi = wifi_up ? (int8_t)WiFi.RSSI() : 0;
+        wifi_bars = !wifi_up ? 0 : (wifi_rssi > -55 ? 4 : wifi_rssi > -65 ? 3 : wifi_rssi > -75 ? 2 : wifi_rssi > -85 ? 1 : 0);
         static uint8_t k;
         if (++k % 4 == 0) {
             if (board.has_battery) model.battery = (int8_t)board_battery_percent();

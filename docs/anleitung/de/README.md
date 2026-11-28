@@ -120,6 +120,7 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
 | Sprechblasen | **Chat** – nur sichtbar mit Tastatur oder wenn eingeschaltet; die rote Zahl zeigt ungelesene Nachrichten |
 | Personen | **Stationen** im Raum |
 | Zahnrad | **Einstellungen** |
+| Balken | **WLAN-Signal** (grün gut, gelb mäßig, rot schwach; grau mit rotem Strich = kein WLAN) |
 | Ein/Aus (rot) | Display aus- und wieder einschalten |
 
 Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
