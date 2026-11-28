@@ -14,6 +14,7 @@
 #include "lvgl.h"
 #include "net_esp32.h"
 #include "ota_esp32.h"
+#include "sd_esp32.h"
 #ifdef N8_ENV
 #define N8_ENV_NAME N8_ENV
 #else
@@ -396,6 +397,80 @@ static void on_power(void) {
     board_set_brightness(off ? 0 : n8_ui_config()->brightness);
 }
 
+/* ---------------------------------------------------------------- FRN verbinden / trennen, SD-Karte */
+
+static void on_frn_connect(bool on) {
+    if (demo) {
+        n8_ui_toast("Demo – erst FRN-Konto eintragen", true);
+        return;
+    }
+    app_ui_connect(on);
+    n8_ui_toast(on ? "Verbinde mit FRN …" : "Von FRN getrennt", false);
+}
+
+static void sd_refresh(void) {
+    char t[200];
+    sd_info(t, sizeof t);
+    n8_ui_set_sd_info(t);
+}
+
+static void on_sd_action(n8_sd_action_t a) {
+    char msg[96] = "";
+    bool ok = true;
+    switch (a) {
+    case N8_SD_REFRESH:
+        ok = sd_rescan();
+        snprintf(msg, sizeof msg, ok ? "SD-Karte gefunden" : "Keine SD-Karte gefunden");
+        break;
+    case N8_SD_BACKUP: ok = sd_backup(msg, sizeof msg); break;
+    case N8_SD_FORMAT: ok = sd_format(msg, sizeof msg); break;
+    case N8_SD_RESTORE:
+        ok = sd_restore(msg, sizeof msg);
+        n8_ui_toast(msg, !ok);
+        if (ok) {
+            /* Oberfläche die Meldung noch zeigen lassen, dann mit den neuen Einstellungen starten */
+            uint32_t t0 = millis();
+            while (millis() - t0 < 2000) {
+                lv_timer_handler();
+                delay(5);
+            }
+            ESP.restart();
+        }
+        sd_refresh();
+        return;
+    }
+    if (msg[0]) n8_ui_toast(msg, !ok);
+    sd_refresh();
+}
+
+/* Durchgänge für die Statistik festhalten (fallende Flanke von Empfang / Senden) */
+static void sd_pass_loop(void) {
+    static bool rx, tx;
+    static char call[16], info[48];
+    static uint32_t ms;
+    if (demo || !sd_present()) {
+        rx = model.rx;
+        tx = model.tx;
+        return;
+    }
+    if (model.rx || model.tx) {
+        strlcpy(call, model.callsign, sizeof call);
+        strlcpy(info, model.info, sizeof info);
+        ms = model.talk_ms;
+    }
+    if ((rx && !model.rx) || (tx && !model.tx)) {
+        bool own = tx && !model.tx;
+        const char *c = call;
+        if (own) c = model.own_call[0] ? model.own_call : app_account()->callsign;
+        if (c[0]) {
+            sd_log_pass(c, own ? "" : info, model.room, ms, own);
+            if (n8_ui_page() == N8_PAGE_SETTINGS) sd_refresh();
+        }
+    }
+    rx = model.rx;
+    tx = model.tx;
+}
+
 /* ---------------------------------------------------------------- Start */
 
 void setup() {
@@ -463,9 +538,15 @@ void setup() {
     cb.wifi_scan = on_scan;
     cb.audio_test = on_audio_test;
     cb.update_check = on_update_check;
+    cb.frn_connect = on_frn_connect;
+    cb.sd_action = on_sd_action;
     BOOT_LOG("Oberfläche …");
     n8_ui_init(&cfg, &cb);
     BOOT_LOG("Oberfläche fertig");
+    BOOT_LOG("SD-Karte …");
+    sd_start();
+    sd_refresh();
+    BOOT_LOG("SD-Karte %s", sd_present() ? "da" : "nicht da");
 
     n8_account_t acc;
     load_account(&acc);
@@ -556,6 +637,7 @@ void loop() {
     /* Ton-Test und Oszilloskop (echte Samples, ~30 Bilder/s) */
     audio_test_loop(now);
     update_loop(now);
+    sd_pass_loop();
     static uint32_t t_scope;
     if (now - t_scope >= 33) {
         t_scope = now;

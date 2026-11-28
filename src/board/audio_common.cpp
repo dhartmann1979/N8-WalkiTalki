@@ -15,6 +15,8 @@ static AudioRing<4000> rec_ring;   /* 0,5 s */
 static volatile bool mic_on, playing;
 static volatile int volume = 80, mic_gain = 60;
 static const audio_hw_t *hw;
+static AudioMicDsp mic_dsp;
+static volatile bool mic_reset = true;
 
 /* Für das Oszilloskop: die zuletzt gespielten bzw. aufgenommenen 20 ms */
 static int16_t scope_buf[AUDIO_CHUNK];
@@ -111,11 +113,11 @@ static void mic_task(void *) {
     for (;;) {
         int n = hw->mic_read(buf, AUDIO_CHUNK);
         if (!mic_on || n <= 0) continue;
-        int g = 1 + mic_gain / 10;  /* 1×…11× */
-        for (int i = 0; i < n; i++) {
-            int32_t s = (int32_t)buf[i] * g;
-            buf[i] = (int16_t)(s > 32767 ? 32767 : (s < -32768 ? -32768 : s));
+        if (mic_reset) {
+            mic_reset = false;
+            mic_dsp.reset();
         }
+        mic_dsp.run(buf, n, mic_gain);
         scope_tap(buf, n);
         rec_ring.put(buf, n);
     }
@@ -141,7 +143,10 @@ void board_audio_play(const int16_t *pcm, int n) {
     if (hw && hw->spk_write) play_ring.put(pcm, n);
 }
 void board_audio_mic(bool on) {
-    if (on) rec_ring.clear();
+    if (on) {
+        rec_ring.clear();
+        mic_reset = true;
+    }
     mic_on = on;
 }
 int board_audio_record(int16_t *pcm, int max) {

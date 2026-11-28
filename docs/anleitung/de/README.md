@@ -34,10 +34,15 @@
 
 ### Updates
 
-Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → Update, *Automatisch: An*): kurz nach dem
+Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → System → Update, *Automatisch: An*): kurz nach dem
 Verbinden mit dem WLAN und danach zu jeder vollen Stunde. Es lädt nur das
-Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort. Von Hand geht es ohne Datenverlust mit
-`n8-walkitalki-<gerät>-ota.bin` an Adresse **0x10000**.
+Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort; klappt es nicht, steht dort der genaue
+Grund (z. B. *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*).
+
+**Von Hand ohne Datenverlust:** beim Release `n8-walkitalki-<gerät>-ota.bin` laden (T-Deck: `…-tdeck-ota.bin`,
+T-Deck Plus: `…-tdeck-plus-ota.bin`), im ESP Web Flasher verbinden, **kein** *Erase Flash*, Adresse
+**0x10000** eintragen, Datei wählen, *Program*. WLAN, FRN-Konto und alle Einstellungen bleiben erhalten.
+Wer ganz sicher gehen will, sichert vorher auf die SD-Karte (siehe *Einstellungen*).
 
 ### Selbst bauen
 
@@ -104,8 +109,10 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
 - **Mikrofon**: eingebautes Mikrofon (T-Deck, T-Embed, T-Deck Pro). Gesendet wird, solange PTT gedrückt ist.
   Der Pegel im Display zeigt, wie laut man ankommt – er sollte beim Sprechen im gelben Bereich liegen.
   Das CYD hat kein Mikrofon, siehe *Geräte*.
-- Ton wird mit GSM 06.10 übertragen, wie bei FRN üblich (8 kHz).
-- **Ton testen** (Einstellungen → Ton): piept zweimal, nimmt danach 3 Sekunden auf und spielt die Aufnahme ab.
+- Ton wird mit GSM 06.10 übertragen, wie bei FRN üblich (8 kHz). Vorher wird der Mikrofonton aufbereitet:
+  Tiefpass, Hochpass 150 Hz gegen Brummen, Begrenzer gegen Übersteuern und eine sanfte Rauschsperre in
+  Sprechpausen (Handbuch 9.3).
+- **Ton testen** (Einstellungen → Audio): piept zweimal, nimmt danach 3 Sekunden auf und spielt die Aufnahme ab.
   Die Meldung zeigt, wie laut das Mikrofon war. Über USB (115200 Baud) meldet das Gerät außerdem alle
   10 Sekunden den Pegel beider Mikrofon-Kanäle. Im Demo-Betrieb gibt es keinen Empfangston – zum Prüfen also
   diesen Test nehmen.
@@ -155,7 +162,7 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 
 <p align="center"><img src="../../screenshots/tdeck-ptt-taste.png" alt="PTT auf der Leertaste"></p>
 
-**Einstellungen → PTT-Taste → Anlernen**, dann innerhalb von 10 s die Taste drücken: eine Taste der Tastatur
+**Einstellungen → PTT & Tasten → Anlernen**, dann innerhalb von 10 s die Taste drücken: eine Taste der Tastatur
 oder einen Taster an einem GPIO (gegen GND). Am T-Deck schaltet eine Tastatur-Taste das Senden **an und aus**
 (die Tastatur meldet kein Loslassen), am T-Deck Pro und bei GPIO-Tastern gilt **halten = Senden**. Mit belegter
 Taste verschwindet die PTT-Taste auf dem Display und das Oszilloskop zeigt den Ton auf der ganzen Fläche.
@@ -200,17 +207,24 @@ Rufzeichen, Name und Ort. Rechts: Lautsprecher = spricht gerade, grün = da, gel
 
 ### Einstellungen
 
-<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"></p>
+<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-sd.png" alt="SD-Karte"></p>
 
-- **Farbprofil**: N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight – wie in den N8-Portalen.
-- **Funkgerät**: Design von Gehäuse und Display, wie im N8-Client.
-- **Chat**: siehe oben.
-- **Helligkeit** des Displays.
-- **Verbindung**: WLAN, IP-Adresse und WLAN-Signal in dBm.
-- **Ton**: Lautstärke und Mikrofon-Verstärkung.
-- **PTT-Taste**: Senden auf eine Taste legen (Anlernen) oder die Belegung löschen.
-- **WLAN** und **FRN-Konto**: siehe *Einrichten*.
-- **Update**: eigene Version, *Automatisch* an/aus, *Jetzt prüfen*.
+Oben neben *Menü* wählt man den Bereich, wie im N8-Client; *Alles anzeigen* zeigt alles untereinander.
+
+- **Benutzer & Zugang**: FRN-Konto (siehe *Einrichten*), dazu **Verbinden** und **Trennen**, um FRN von Hand
+  an- und abzumelden. Getrennt bleibt es bis *Verbinden* oder bis zum nächsten Neustart.
+- **Netz & WLAN**: WLAN, IP-Adresse und WLAN-Signal in dBm; WLAN-Name und Passwort.
+- **Audio**: Lautstärke, Mikrofon-Verstärkung, *Ton testen*.
+- **PTT & Tasten**: Senden auf eine Taste legen (Anlernen) oder die Belegung löschen.
+- **Darstellung**: Farbprofil (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), Funkgerät-Design,
+  Chat, Helligkeit.
+- **SD-Karte & Daten**: Kartentyp, Größe, belegter Platz. **Sichern** schreibt alle Einstellungen nach
+  `n8-walkitalki/einstellungen.txt` auf der Karte, **Wiederherstellen** holt sie zurück und startet neu,
+  **Neu einlesen** sucht die Karte nach einem Wechsel, **Formatieren** löscht die Karte (zweimal tippen).
+  Achtung: Die Sicherung enthält die Passwörter im Klartext. Auf T-Deck, T-Deck Plus und T-Deck Pro
+  speichert das Gerät mit Karte außerdem jede Station und jeden Durchgang in der SQLite-Datenbank
+  `n8-walkitalki/n8.db` (Statistik und Avatare).
+- **System**: Update (eigene Version, *Automatisch* an/aus, *Jetzt prüfen*) und Geräte-Infos.
 
 Alles wird im Gerät gespeichert und gilt auch nach dem Neustart.
 
@@ -299,9 +313,11 @@ LVGL wird beim ersten Bauen automatisch geladen.
 | *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; alle Geräte können nur 2,4-GHz-WLAN |
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es von selbst weiter |
 | *falsches Passwort* o. ä. | Zugangsdaten korrigieren und *Speichern und verbinden* |
+| Autoupdate klappt nicht | Text unter *Einstellungen → System → Update* lesen; bis dahin das `…-ota.bin` von Hand an 0x10000 (siehe *Updates*) |
+| SD-Karte wird nicht erkannt | FAT32 oder exFAT? *Neu einlesen*; notfalls *Formatieren* |
 | Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; die serielle Ausgabe zeigt beim Start, welches Mikrofon gefunden wurde – bitte melden |
 | Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
-| Kein Ton | *Einstellungen → Ton → Ton testen*. Piept es nicht, bitte die USB-Ausgabe (115200 Baud) schicken |
+| Kein Ton | *Einstellungen → Audio → Ton testen*. Piept es nicht, bitte die USB-Ausgabe (115200 Baud) schicken |
 | Display bleibt dunkel | Einmal den Ein/Aus-Knopf oben rechts antippen (schaltet das Display um), Helligkeit prüfen |
 
 ## 7. Für Entwickler

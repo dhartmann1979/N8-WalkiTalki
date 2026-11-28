@@ -3,7 +3,7 @@
 
 #include <Arduino.h>
 #include <HTTPClient.h>
-#include <HTTPUpdate.h>
+#include <Update.h>
 #include <WiFi.h>
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
@@ -15,12 +15,12 @@
 #define OTA_REPO "dhartmann1979/N8-WalkiTalki"
 
 static volatile bool busy;
-static char status_text[96] = "Noch nicht geprüft";
+static char status_text[128] = "Noch nicht geprüft";
 static volatile bool status_changed, status_error;
 static portMUX_TYPE mux = portMUX_INITIALIZER_UNLOCKED;
 
 static void set_status(bool err, const char *fmt, ...) {
-    char b[96];
+    char b[sizeof status_text];
     va_list ap;
     va_start(ap, fmt);
     vsnprintf(b, sizeof b, fmt, ap);
@@ -34,7 +34,7 @@ static void set_status(bool err, const char *fmt, ...) {
 }
 
 const char *ota_status(bool *changed, bool *is_error) {
-    static char copy[96];
+    static char copy[sizeof status_text];
     portENTER_CRITICAL(&mux);
     memcpy(copy, status_text, sizeof copy);
     if (changed) *changed = status_changed;
@@ -73,7 +73,12 @@ bool ota_newer(const char *a, const char *b) {
 
 /* Weg 1: github.com/…/releases/latest leitet auf …/releases/tag/<version> um. Kurze Antwort, kein
  * Anfragen-Limit wie bei der API. */
+static char redir_diag[48];  /* was github.com bei Weg 1 geantwortet hat, für die Fehlermeldung */
+
+static unsigned heap_kb(void) { return (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024); }
+
 static bool latest_tag_redirect(char *tag, size_t n) {
+    redir_diag[0] = 0;
     WiFiClientSecure tls;
     tls.setInsecure();
     HTTPClient http;
@@ -85,6 +90,8 @@ static bool latest_tag_redirect(char *tag, size_t n) {
     if (!http.begin(tls, "https://github.com/" OTA_REPO "/releases/latest")) return false;
     http.collectHeaders(keys, 1);
     int code = http.GET();
+    if (code < 0) snprintf(redir_diag, sizeof redir_diag, "%s", http.errorToString(code).c_str());
+    else if (code != 301 && code != 302) snprintf(redir_diag, sizeof redir_diag, "Antwort %d", code);
     String loc = http.header("Location");
     http.end();
     int p = loc.lastIndexOf("/tag/");
@@ -112,11 +119,12 @@ static bool latest_tag_api(char *tag, size_t n) {
         char err[64] = "";
         if (code < 0) tls.lastError(err, sizeof err);
         if (code == 403 || code == 429)
-            set_status(true, "GitHub: zu viele Anfragen, später erneut (%d)", code);
+            set_status(true, "GitHub: zu viele Anfragen (%d), Umleitung: %s", code, redir_diag);
         else if (code < 0)
-            set_status(true, "GitHub nicht erreichbar: %s %s", http.errorToString(code).c_str(), err);
+            set_status(true, "GitHub nicht erreichbar: %s %s (Umleitung: %s, RAM %u KB)",
+                       http.errorToString(code).c_str(), err, redir_diag, heap_kb());
         else
-            set_status(true, "GitHub antwortet mit Fehler %d", code);
+            set_status(true, "GitHub antwortet mit Fehler %d (Umleitung: %s)", code, redir_diag);
         http.end();
         return false;
     }
@@ -149,6 +157,122 @@ static bool latest_tag_api(char *tag, size_t n) {
     return got > 0;
 }
 
+/* Image laden und schreiben. Die Umleitung von github.com auf den Download-Server wird selbst
+ * aufgelöst, mit einer frischen TLS-Verbindung je Server; jede Stufe meldet ihren Fehler genau. */
+static void download(const char *tag, const char *url) {
+    String loc;
+    {
+        WiFiClientSecure tls;
+        tls.setInsecure();
+        HTTPClient http;
+        http.setUserAgent("N8-WalkiTalki");
+        http.setConnectTimeout(15000);
+        http.setTimeout(15000);
+        http.setFollowRedirects(HTTPC_DISABLE_FOLLOW_REDIRECTS);
+        const char *keys[] = {"Location"};
+        if (!http.begin(tls, url)) {
+            set_status(true, "Update: Adresse ungültig");
+            return;
+        }
+        http.collectHeaders(keys, 1);
+        int code = http.GET();
+        loc = http.header("Location");
+        http.end();
+        Serial.printf("Update: %s → %d, Umleitung %u Zeichen\n", url, code, (unsigned)loc.length());
+        if (code == 404) {
+            set_status(true, "Update: kein Image „n8-walkitalki-" N8_ENV "-ota.bin“ in %s", tag);
+            return;
+        }
+        if (code < 0) {
+            set_status(true, "Update: github.com nicht erreichbar (%s, RAM %u KB)", http.errorToString(code).c_str(),
+                       heap_kb());
+            return;
+        }
+        if ((code != 301 && code != 302) || !loc.length()) {
+            set_status(true, "Update: github.com antwortet %d statt Umleitung", code);
+            return;
+        }
+    }
+    WiFiClientSecure tls;
+    tls.setInsecure();
+    HTTPClient http;
+    http.setUserAgent("N8-WalkiTalki");
+    http.setConnectTimeout(15000);
+    http.setTimeout(15000);
+    if (!http.begin(tls, loc)) {
+        set_status(true, "Update: Download-Adresse ungültig");
+        return;
+    }
+    int code = http.GET();
+    int total = http.getSize();
+    Serial.printf("Update: Download-Server → %d, %d Bytes, RAM %u KB\n", code, total, heap_kb());
+    if (code != 200) {
+        if (code < 0)
+            set_status(true, "Update: Download-Server nicht erreichbar (%s, RAM %u KB)",
+                       http.errorToString(code).c_str(), heap_kb());
+        else
+            set_status(true, "Update: Download-Server antwortet %d", code);
+        http.end();
+        return;
+    }
+    if (total <= 0) {
+        set_status(true, "Update: Größe des Images unbekannt");
+        http.end();
+        return;
+    }
+    if (!Update.begin(total, U_FLASH)) {
+        set_status(true, "Update: kein Platz (%d Bytes, %s)", total, Update.errorString());
+        http.end();
+        return;
+    }
+    WiFiClient *st = http.getStreamPtr();
+    static uint8_t buf[2048];
+    int done = 0, last_pct = -1;
+    uint32_t idle = millis();
+    while (done < total) {
+        size_t av = st->available();
+        if (!av) {
+            if (!http.connected() || millis() - idle > 20000) break;
+            delay(5);
+            continue;
+        }
+        int r = st->readBytes(buf, av > sizeof buf ? sizeof buf : av);
+        if (r <= 0) continue;
+        if (done == 0 && buf[0] != 0xE9) {
+            Update.abort();
+            set_status(true, "Update: Datei ist kein Firmware-Image");
+            http.end();
+            return;
+        }
+        if ((int)Update.write(buf, r) != r) {
+            set_status(true, "Update: Schreibfehler bei %d %% (%s)", done * 100 / total, Update.errorString());
+            Update.abort();
+            http.end();
+            return;
+        }
+        done += r;
+        idle = millis();
+        int pct = (int)((int64_t)done * 100 / total);
+        if (pct / 5 != last_pct / 5) {
+            last_pct = pct;
+            set_status(false, "Lade %s … %d %%", tag, pct);
+        }
+    }
+    http.end();
+    if (done < total) {
+        Update.abort();
+        set_status(true, "Update: Verbindung bei %d %% abgebrochen – WLAN zu schwach?", done * 100 / total);
+        return;
+    }
+    if (!Update.end(true)) {
+        set_status(true, "Update: Image fehlerhaft (%s)", Update.errorString());
+        return;
+    }
+    set_status(false, "%s installiert – starte neu …", tag);
+    delay(1500);
+    ESP.restart();
+}
+
 static void ota_task(void *arg) {
     bool install = (bool)(intptr_t)arg;
     char tag[32];
@@ -164,27 +288,7 @@ static void ota_task(void *arg) {
             char url[160];
             snprintf(url, sizeof url, "https://github.com/" OTA_REPO "/releases/download/%s/n8-walkitalki-" N8_ENV "-ota.bin",
                      tag);
-            WiFiClientSecure tls;
-            tls.setInsecure();
-            httpUpdate.setFollowRedirects(HTTPC_FORCE_FOLLOW_REDIRECTS);
-            httpUpdate.rebootOnUpdate(false);
-            static int last_pct = -1;
-            last_pct = -1;
-            httpUpdate.onProgress([&](int cur, int total) {
-                int pct = total > 0 ? (int)((int64_t)cur * 100 / total) : 0;
-                if (pct / 5 != last_pct / 5) {
-                    last_pct = pct;
-                    set_status(false, "Lade %s … %d %%", tag, pct);
-                }
-            });
-            t_httpUpdate_return r = httpUpdate.update(tls, url);
-            if (r == HTTP_UPDATE_OK) {
-                set_status(false, "%s installiert – starte neu …", tag);
-                delay(1500);
-                ESP.restart();
-            } else {
-                set_status(true, "Update fehlgeschlagen: %s", httpUpdate.getLastErrorString().c_str());
-            }
+            download(tag, url);
         }
     }
     busy = false;

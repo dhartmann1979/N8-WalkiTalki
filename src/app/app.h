@@ -55,7 +55,9 @@ void app_net_wifi(bool up, const char *info);
 void app_ui_ptt(bool pressed);
 void app_ui_mode(n8_mode_t mode);
 void app_ui_send_text(const char *text);
-void app_ui_dtmf(char key);                        /* DTMF-Ton senden (tastet selbst auf) */
+void app_ui_dtmf(char key);
+void app_ui_connect(bool on);                      /* FRN von Hand verbinden / trennen */
+bool app_ui_connected_wanted(void);                        /* DTMF-Ton senden (tastet selbst auf) */
 /* Zustand in die Oberfläche übertragen (alle ~20 ms aus dem LVGL-Task) */
 void app_ui_sync(n8_model_t *model, uint32_t now);
 

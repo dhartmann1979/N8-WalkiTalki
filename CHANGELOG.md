@@ -1,5 +1,15 @@
 # Änderungen
 
+## 0.4.4 – 2026-11-28
+
+- **Einstellungen in Bereichen** wie im N8-Client: Benutzer & Zugang, Netz & WLAN, Audio, PTT & Tasten, Darstellung, SD-Karte & Daten, System. Auswahl oben neben *Menü*, *Alles anzeigen* zeigt alles untereinander.
+- **FRN Verbinden / Trennen** unter Benutzer & Zugang: meldet von Hand ab und wieder an; getrennt bleibt es bis *Verbinden* oder zum nächsten Neustart.
+- **SD-Karte** (T-Deck, T-Deck Plus, T-Deck Pro, CYD): Kartentyp, Größe, belegter Platz; **Sichern** und **Wiederherstellen** der Einstellungen (`n8-walkitalki/einstellungen.txt`, mit Passwörtern), **Neu einlesen**, **Formatieren** (zweimal tippen).
+- **SQLite-Datenbank** auf der Karte (T-Deck, T-Deck Plus, T-Deck Pro): Stationen mit Name, Ort, Avatar-Farbe, Anzahl und Sprechzeit sowie jeder Durchgang (auch die eigenen) mit Zeit, Raum und Dauer; Zahlen in den Einstellungen.
+- **Bessere Mikrofon-Qualität**: neuer Tiefpass beim Herunterrechnen von 16 auf 8 kHz (39 statt 7 Abgriffe, kein Klirren mehr durch Spiegelung), Hochpass 150 Hz gegen Brummen, Begrenzer statt hartem Abschneiden, sanfte Rauschsperre in Sprechpausen. Regler *Mikrofon* jetzt in dB: 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB.
+- **Autoupdate**: Download neu geschrieben – die Umleitung zum Download-Server wird selbst aufgelöst, jede Stufe meldet ihren Fehler genau (Server-Antwort, Abbruch bei x %, freier Speicher). Der Text steht unter *System → Update*.
+- Handbuch Kapitel 3.4 (Flashen ohne Datenverlust Schritt für Schritt), 9 (Bereiche), 9.1–9.3 neu; Anleitung ergänzt; neue Bilder `tdeck-sd`, `tdeck-netz`, `cyd-sd`.
+
 ## 0.4.3 – 2026-11-28
 
 - **PTT auf eine Taste legen** (Einstellungen → PTT-Taste → *Anlernen*): eine Taste der Tastatur oder ein Taster an einem GPIO gegen GND. T-Deck-Tastatur: drücken schaltet Senden an/aus (die Tastatur meldet kein Loslassen); T-Deck Pro und GPIO: halten = Senden. *Löschen* gibt die Taste wieder frei; gespeichert wird die Belegung im Gerät.

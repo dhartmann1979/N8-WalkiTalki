@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.3"
+version: "0.4.4"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.3 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.4 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -128,16 +128,27 @@ LilyGO-Geräte brauchen keinen.
 30 Sekunden nach dem Verbinden mit dem WLAN und danach **zu jeder vollen Stunde** schaut es nach (solange
 die Uhrzeit aus dem Netz noch fehlt: stündlich ab dem Start). Läuft gerade ein Durchgang, wird direkt danach
 geprüft. Gibt es eine neuere Version, lädt es nur das Programm (`…-ota.bin`), startet neu und behält
-**WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → Update** stehen die eigene Version, der
+**WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → System → Update** stehen die eigene Version, der
 letzte Stand und der Knopf **Jetzt prüfen**; *Automatisch: Aus* schaltet das selbstständige Laden ab.
 Vorabversionen (z. B. `v0.4.1-test4`) werden nicht automatisch verteilt.
 
 > Wer noch eine Version **vor 0.4.1** hat, findet unter *Einstellungen* weder *Update* noch *WLAN-Signal*.
 > Dann einmal das volle Image einer aktuellen Version an 0x0 aufspielen; ab da läuft alles von selbst.
 
-**Von Hand:** Das volle Image an 0x0 überschreibt auch den Speicher der Einstellungen – danach müssen WLAN
-und FRN-Konto neu eingetragen werden. Wer die Einstellungen behalten will, schreibt nur
-`n8-walkitalki-<gerät>-ota.bin` an Adresse **0x10000** (Haken bei *Erase flash* nicht setzen).
+**Von Hand, ohne Datenverlust:** Das volle Image an 0x0 überschreibt auch den Speicher der Einstellungen –
+danach müssen WLAN und FRN-Konto neu eingetragen werden. Wer die Einstellungen behalten will:
+
+1. Beim [Release](https://github.com/dhartmann1979/N8-WalkiTalki/releases/latest) die Datei
+   `n8-walkitalki-<gerät>-ota.bin` laden (T-Deck: `…-tdeck-ota.bin`, T-Deck Plus: `…-tdeck-plus-ota.bin`).
+2. Im ESP Web Flasher verbinden, **nicht** *Erase Flash* drücken.
+3. Als Adresse **0x10000** eintragen (nicht 0x0), die Datei wählen und **Program**.
+
+Danach startet das Gerät mit allen bisherigen Einstellungen. Zusätzlich lassen sich die Einstellungen vorher
+auf die SD-Karte sichern (Kapitel 9.2).
+
+**Wenn das Autoupdate nicht klappt:** Unter **Einstellungen → System → Update** steht nach *Jetzt prüfen*
+genau, an welcher Stelle es hängt, z. B. *github.com nicht erreichbar*, *Download-Server antwortet 403*
+oder *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*. Diesen Text bitte bei Fehlermeldungen mitschicken.
 
 > Beim CYD hat sich mit 0.4.1 die Aufteilung des Speichers geändert (Platz für das Autoupdate). Einmal muss
 > deshalb das volle Image an 0x0, danach geht es automatisch.
@@ -289,14 +300,14 @@ Loslassen beendet das Senden. Das Gerät fragt beim Server an, ob es senden darf
 
 - Erst drücken, kurz warten, dann sprechen – so geht der Anfang nicht verloren.
 - Etwa eine Handbreit Abstand zum Mikrofon. Der Pegel sollte beim Sprechen bis in den **gelben** Bereich gehen,
-  aber selten rot werden. Sonst in den Einstellungen unter **Ton → Mikrofon** anpassen.
+  aber selten rot werden. Sonst in den Einstellungen unter **Audio → Mikrofon** anpassen.
 - Nach dem Loslassen kurz Pause lassen, damit andere antworten können.
 
 ### 6.2 PTT auf eine Taste legen
 
 <p align="center"><img src="../../screenshots/tdeck-ptt-einstellung.png" alt="PTT-Taste anlernen"> <img src="../../screenshots/tdeck-ptt-taste.png" alt="Funk-Seite mit PTT-Taste"></p>
 
-Unter **Einstellungen → PTT-Taste** lässt sich das Senden auf eine Taste legen:
+Unter **Einstellungen → PTT & Tasten** lässt sich das Senden auf eine Taste legen:
 
 1. **Anlernen** antippen.
 2. Innerhalb von 10 Sekunden die gewünschte Taste drücken: eine Taste der **Tastatur** (z. B. die
@@ -329,7 +340,7 @@ Eingabefeld (z. B. Chat) gehört die Taste dem Text, nicht dem Senden.
 
 Spricht jemand im Raum, leuchtet **RX**, das Display zeigt Rufzeichen, Name und Ort. Der Ton beginnt nach
 etwa 0,3 Sekunden – dieser Vorlauf fängt kurze Aussetzer im WLAN ab. Die Lautstärke stellt man unter
-**Ton → Lautstärke** ein.
+**Audio → Lautstärke** ein.
 
 ### 6.4 Betriebsarten
 
@@ -405,25 +416,77 @@ Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
 
 ## 9. Einstellungen
 
-<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-ton.png" alt="Ton"></p>
+<p align="center"><img src="../../screenshots/tdeck-einstellungen.png" alt="Einstellungen"> <img src="../../screenshots/tdeck-netz.png" alt="Netz & WLAN"></p>
+
+Die Einstellungen sind wie im N8-Client in **Bereiche** geteilt. Oben steht neben *Menü* eine Auswahl;
+dort wählt man den Bereich, *Alles anzeigen* zeigt alle Bereiche untereinander. Der zuletzt gewählte
+Bereich bleibt beim nächsten Öffnen stehen.
 
 | Bereich | Einstellung | Bedeutung |
 |---|---|---|
-| Verbindung | – | zeigt WLAN, IP-Adresse und **WLAN-Signal** in dBm |
+| Benutzer & Zugang | FRN-Konto | Server … Raum, **Speichern und verbinden** (Kapitel 4.3) |
+| | Verbinden, Trennen | FRN-Verbindung von Hand auf- und abbauen (9.1) |
+| Netz & WLAN | Verbindung | zeigt WLAN, IP-Adresse und **WLAN-Signal** in dBm |
+| | WLAN | Name, Passwort, Suchen (Kapitel 4.2) |
+| Audio | Lautstärke | Lautstärke beim Empfang |
+| | Mikrofon | Verstärkung des Mikrofons beim Senden (9.3) |
+| | Ton testen | Piept zweimal, nimmt dann 3 s auf und spielt sie ab (Kapitel 11.1) |
+| PTT & Tasten | Anlernen, Löschen | Senden auf eine Taste der Tastatur oder einen GPIO legen (Kapitel 6.2) |
 | Darstellung | Farbprofil | N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight – wie in den N8-Portalen |
 | | Funkgerät | Design von Gehäuse und Display, wie im N8-Client |
 | | Chat | Automatisch, Immer an, Aus (Kapitel 7) |
 | | Helligkeit | Displayhelligkeit |
-| Ton | Lautstärke | Lautstärke beim Empfang |
-| | Mikrofon | Verstärkung des Mikrofons beim Senden |
-| | Ton testen | Piept zweimal, nimmt dann 3 s auf und spielt sie ab (Kapitel 11.1) |
-| PTT-Taste | Anlernen, Löschen | Senden auf eine Taste der Tastatur oder einen GPIO legen (Kapitel 6.2) |
-| WLAN | Name, Passwort, Suchen | Kapitel 4.2 |
-| FRN-Konto | Server … Raum | Kapitel 4.3 |
-| Update | Version, Automatisch, Jetzt prüfen | Kapitel 3.4 |
-| Gerät | – | Gerätename, Displaygröße, ob eine Tastatur erkannt ist |
+| SD-Karte & Daten | Sichern, Wiederherstellen, Neu einlesen, Formatieren | Kapitel 9.2 |
+| System | Update | Version, Automatisch, Jetzt prüfen (Kapitel 3.4) |
+| | Gerät | Gerätename, Displaygröße, ob eine Tastatur erkannt ist |
 
 Alles wird im Gerät gespeichert und gilt nach dem Neustart weiter.
+
+### 9.1 FRN verbinden und trennen
+
+Unter **Benutzer & Zugang** stehen unter dem FRN-Konto die Knöpfe **Verbinden** und **Trennen**.
+*Trennen* meldet das Gerät vom FRN-Server ab; es bleibt so lange getrennt, bis *Verbinden* oder
+*Speichern und verbinden* getippt wird; nach einem Neustart verbindet es sich wieder von selbst. Die
+Statusleiste zeigt FRN dann als getrennt. Das WLAN bleibt verbunden, das Autoupdate läuft weiter.
+
+### 9.2 SD-Karte, Sicherung und Datenbank
+
+<p align="center"><img src="../../screenshots/tdeck-sd.png" alt="SD-Karte"> <img src="../../screenshots/cyd-sd.png" alt="SD-Karte am CYD"></p>
+
+Steckt eine microSD-Karte (FAT32 oder exFAT), zeigt **SD-Karte & Daten** Kartentyp, Größe und belegten
+Platz. Alle Dateien des Geräts liegen im Ordner `n8-walkitalki` auf der Karte.
+
+| Knopf | Wirkung |
+|---|---|
+| **Sichern** | schreibt alle Einstellungen nach `n8-walkitalki/einstellungen.txt` |
+| **Wiederherstellen** | liest diese Datei zurück und startet neu |
+| **Neu einlesen** | Karte neu suchen, z. B. nach dem Wechseln |
+| **Formatieren** | löscht die Karte. Zur Sicherheit zweimal tippen: Beim ersten Mal steht *Wirklich löschen?* auf dem Knopf, nach 5 s ohne zweiten Tipp wird abgebrochen |
+
+> Die Sicherung enthält **WLAN- und FRN-Passwort im Klartext**. Die Karte daher nicht herumliegen lassen.
+> Praktisch ist die Sicherung vor einem Update von Hand an 0x0 oder beim Umzug auf ein zweites Gerät.
+
+**Datenbank (T-Deck, T-Deck Plus, T-Deck Pro):** Mit Karte legt das Gerät die SQLite-Datenbank
+`n8-walkitalki/n8.db` an. Darin steht jede Station, die gesprochen hat (Rufzeichen, Name und Ort, erster und
+letzter Durchgang, Anzahl, Sprechzeit, Avatar-Farbe), und jeder Durchgang mit Zeit, Raum und Dauer –
+auch die eigenen. Die Einstellungen zeigen, wie viele Durchgänge und Stationen gespeichert sind und wie
+viele davon heute. Am PC lässt sich die Datei z. B. mit *DB Browser for SQLite* öffnen. Ohne Karte läuft
+alles wie bisher, nur ohne Statistik. CYD und T-Embed haben für die Datenbank keinen PSRAM; beim CYD gehen
+Sichern, Wiederherstellen und Formatieren trotzdem. Der T-Embed hat (noch) keinen Kartenleser.
+
+### 9.3 Mikrofon-Aufbereitung
+
+Seit 0.4.4 bereitet das Gerät den Mikrofonton auf, bevor er an FRN geht:
+
+1. **Tiefpass beim Herunterrechnen** auf 8 kHz (39 Abgriffe): Zischen und Rauschen über 4 kHz werden nicht
+   mehr als Klirren in den Sprachbereich gespiegelt.
+2. **Hochpass 150 Hz**: nimmt Brummen, Gleichanteil und Griffgeräusche heraus.
+3. **Verstärkung** nach dem Regler *Mikrofon*: 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB.
+4. **Begrenzer**: Laute Stellen werden weich heruntergeregelt statt abgeschnitten – kein Übersteuern mehr.
+5. **Rauschsperre**: In Sprechpausen wird es 12 dB leiser, damit das Grundrauschen nicht durchgeht.
+
+Klingt die Stimme dumpf oder leise, den Regler erhöhen; rauscht es stark, etwas zurücknehmen und näher
+ans Mikrofon (beim T-Deck unten neben der Tastatur) sprechen.
 
 ### Farbprofile und Designs
 
@@ -512,10 +575,12 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 | *WLAN … verbinde* bleibt stehen | Name und Passwort prüfen; nur 2,4-GHz-WLAN geht |
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es selbst weiter |
 | *falsches Passwort* | Zugangsdaten korrigieren, **Speichern und verbinden** |
-| Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Ton → Mikrofon** erhöhen |
-| Andere hören mich verzerrt | **Ton → Mikrofon** verringern, Pegel soll nicht rot werden |
-| Ich höre nichts | **Ton → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |
-| Mikrofon prüfen | **Ton → Ton testen**: Nach dem Piepen 3 s sprechen. Die Meldung nennt die Spitze; *keine Daten* oder *nur Stille* bitte mit der USB-Ausgabe melden |
+| Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Audio → Mikrofon** erhöhen |
+| Andere hören mich verzerrt | **Audio → Mikrofon** verringern; seit 0.4.4 begrenzt das Gerät selbst (9.3) |
+| Autoupdate klappt nicht | Text unter **System → Update** ansehen (3.4); bis dahin das `…-ota.bin` an 0x10000 von Hand |
+| SD-Karte wird nicht erkannt | FAT32/exFAT? Fest eingesteckt? **Neu einlesen**; sonst **Formatieren** |
+| Ich höre nichts | **Audio → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |
+| Mikrofon prüfen | **Audio → Ton testen**: Nach dem Piepen 3 s sprechen. Die Meldung nennt die Spitze; *keine Daten* oder *nur Stille* bitte mit der USB-Ausgabe melden |
 | Empfang stottert | WLAN-Empfang verbessern; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
 | Chat fehlt | Tastatur richtig gesteckt? Sonst **Chat: Immer an** |
 | *Kein Mikrofon* | CYD hat keins (Kapitel 10) |
@@ -576,7 +641,7 @@ aufspielen. Danach startet das Gerät wieder im Demo-Betrieb.
 FRN überträgt Sprache mit **GSM 06.10** bei 8 kHz. Ein Paket enthält 10 GSM-Rahmen (325 Byte) und damit
 200 ms Sprache. Der Codec ist die bewährte *libgsm* der TU Berlin; geprüft wird er gegen dieselben
 Referenzdaten wie im N8-Client. Mikrofone, die nur höhere Raten können, laufen mit 16 kHz; das Gerät rechnet
-mit einem Tiefpass auf 8 kHz herunter.
+mit einem Tiefpass auf 8 kHz herunter und bereitet den Ton danach auf (Kapitel 9.3).
 
 ### 12.3 Bildrate
 
@@ -588,6 +653,7 @@ Hintergrund. So wirkt die Anzeige flüssig wie 60 Bilder pro Sekunde. Beim E-Pap
 
 WLAN-Passwort und FRN-Passwort liegen **unverschlüsselt** im Flash des Geräts. Wer das Gerät in die Hand
 bekommt, kann sie auslesen. Vor dem Weitergeben deshalb **Erase Flash** ausführen (11.4).
+Dasselbe gilt für die Sicherung auf der SD-Karte (`n8-walkitalki/einstellungen.txt`).
 
 ---
 

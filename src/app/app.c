@@ -45,6 +45,7 @@ static struct {
 
     /* UI → Netz */
     bool want_tx;
+    bool user_off;     /* von Hand getrennt */
     char dtmf_q[32];
     int dtmf_n;
     char text_q[TEXT_Q][200];
@@ -242,7 +243,7 @@ void app_set_room(const char *room) {
 
 bool app_net_wanted(bool *reconnect) {
     app_lock();
-    bool want = app_configured() && sh.wifi_up && !sh.fatal;
+    bool want = app_configured() && sh.wifi_up && !sh.fatal && !sh.user_off;
     *reconnect = sh.acc_changed;
     sh.acc_changed = false;
     app_unlock();
@@ -304,7 +305,8 @@ void app_net_closed(const char *why) {
     tx_active = false;
     frn_end(&frn, why);
     app_lock();
-    if (sh.net != N8_NET_ERROR) sh.net = N8_NET_OFFLINE;
+    if (sh.net != N8_NET_ERROR || sh.user_off) sh.net = N8_NET_OFFLINE;
+    if (sh.user_off) snprintf(sh.detail, sizeof sh.detail, "von Hand getrennt");
     sh.rx = sh.tx = sh.tx_wait = false;
     sh.level = 0;
     app_unlock();
@@ -407,6 +409,26 @@ void app_ui_ptt(bool pressed) {
     app_lock();
     sh.want_tx = pressed;
     app_unlock();
+}
+
+void app_ui_connect(bool on) {
+    app_lock();
+    sh.user_off = !on;
+    if (on) {
+        sh.fatal = false;       /* nach einem Fehler (z. B. falsches Passwort) erneut versuchen */
+        sh.acc_changed = true;  /* sofort verbinden, nicht erst nach der Wartezeit */
+    } else {
+        sh.want_tx = false;
+        sh.dtmf_n = 0;
+    }
+    app_unlock();
+}
+
+bool app_ui_connected_wanted(void) {
+    app_lock();
+    bool on = !sh.user_off;
+    app_unlock();
+    return on;
 }
 
 void app_ui_dtmf(char key) {

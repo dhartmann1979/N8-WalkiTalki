@@ -52,7 +52,7 @@ static int save_png(const char *path) {
 
 typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
 
-typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS } extra_t;
+typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET } extra_t;
 
 typedef struct {
     const char *file, *device;
@@ -109,7 +109,7 @@ static void render(const shot_t *s, const char *dir) {
         .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
         .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
         .skin = s->skin, .brightness = 80, .volume = 80, .mic_gain = 60, .device_name = s->device,
-        .version = "v0.4.3", .auto_update = true,
+        .version = "v0.4.4", .auto_update = true,
     };
     n8_ui_init(&cfg, NULL);
     n8_account_t acc = {.wifi_ssid = "Funkbude", .wifi_pass = "geheim123", .server = "frn.die-n8schicht.de",
@@ -120,6 +120,14 @@ static void render(const shot_t *s, const char *dir) {
     static const char rooms[][32] = {"Test", "Nachtschicht", "Ruhrgebiet", "Hamburg"};
     n8_ui_set_rooms(rooms, 4);
     n8_ui_set_net_info("WLAN Funkbude verbunden (192.168.1.42) · FRN online, Server 4.15.0 · Zugang OK");
+    n8_ui_set_sd_info("SDHC-Karte · 14,8 GB, davon 0,3 GB belegt\nDatenbank: 214 Durchgänge (heute 12), 37 Stationen\nLetzte Sicherung: 28.11. 19:05");
+    /* Einstellungen: Tests und Bilder, die durch die ganze Seite blättern, nehmen „Alles anzeigen“ */
+    if (!strcmp(s->file, "wischtest") || s->extra == EX_SCROLL_WLAN || s->extra == EX_SCROLL_FRN ||
+        s->extra == EX_SCROLL_TON || s->extra == EX_KEYBOARD || s->extra == EX_ENC_KEYBOARD)
+        n8_ui_settings_category(7);
+    if (s->extra == EX_PTT_SETTINGS) n8_ui_settings_category(3);
+    if (s->extra == EX_CAT_SD) n8_ui_settings_category(5);
+    if (s->extra == EX_CAT_NET) n8_ui_settings_category(1);
 
     n8_model_t m;
     demo_init(&m);
@@ -180,12 +188,6 @@ static void render(const shot_t *s, const char *dir) {
         n8_ui_set_ptt_key("Leertaste", true);
     } else if (s->extra == EX_PTT_SETTINGS) {
         n8_ui_set_ptt_key("Leertaste", true);
-        lv_obj_update_layout(scr);
-        lv_obj_t *sl = find_type(scr, &lv_slider_class, 2);  /* Mikrofon, danach kommt PTT-TASTE */
-        if (sl) {
-            lv_obj_t *row = lv_obj_get_parent(sl);
-            lv_obj_scroll_to_y(lv_obj_get_parent(row), lv_obj_get_y(row) + 10, LV_ANIM_OFF);
-        }
     } else if (s->extra == EX_KEYBOARD) {
         lv_obj_update_layout(scr);
         lv_obj_t *ta = find_type(settings, &lv_textarea_class, 4);
@@ -334,6 +336,9 @@ int main(int argc, char **argv) {
         {"tdeck-ton", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_TON},
         {"tdeck-raum", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV, EX_ROOMS},
         {"tdeck-dtmf", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_TX, N8_MODE_QRV, EX_DTMF},
+        {"tdeck-sd", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_SD},
+        {"tdeck-netz", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_NET},
+        {"cyd-sd", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_SD},
         {"tdeck-ptt-taste", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV, EX_PTT_KEY},
         {"tdeck-ptt-einstellung", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_PTT_SETTINGS},
         {"cyd-ptt-taste", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_TX, N8_MODE_QRV, EX_PTT_KEY},

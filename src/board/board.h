@@ -78,5 +78,11 @@ extern int board_ptt_gpio;
 /* GPIOs, an denen eine PTT-Taste sein kann (Taste gegen GND, interner Pull-up); Anzahl */
 int board_ptt_gpio_candidates(const uint8_t **pins);
 
+/* ---- SD-Karte (eingehängt unter /sd) ---- */
+bool board_sd_mount(void);    /* false = keine Karte oder kein Kartenleser */
+void board_sd_unmount(void);
+bool board_sd_size(uint64_t *total, uint64_t *used, const char **type);
+bool board_sd_format(void);   /* FAT neu anlegen, danach wieder eingehängt */
+
 /* Status-LED(s): 0 = aus, 1 = Empfang, 2 = Senden */
 void board_status_led(int state);

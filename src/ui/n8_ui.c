@@ -68,6 +68,10 @@ static struct {
     lv_obj_t *net_info, *ssid_ta, *kb, *toast, *upd_info, *sig_info;
     char net_text[96];
     char upd_text[96];
+    lv_obj_t *sd_info, *sd_fmt_btn;  /* Einstellungen → SD-Karte */
+    char sd_text[200];
+    uint32_t sd_fmt_armed;           /* Formatieren erst beim zweiten Antippen */
+    int set_cat;                     /* gewählte Kategorie der Einstellungen */
     char wifi_list[12][33];
     int wifi_count;
     char rooms[32][32];
@@ -1423,6 +1427,50 @@ static void update_cb(lv_event_t *e) {
     else n8_ui_toast("Update gibt es nur am Gerät", false);
 }
 
+static void fill_settings(lv_obj_t *page);
+
+/* Reihe von Knöpfen, die auf schmalen Displays umbricht */
+static lv_obj_t *button_row(lv_obj_t *page) {
+    lv_obj_t *r = row(page, 6);
+    lv_obj_set_width(r, lv_pct(100));
+    lv_obj_set_flex_flow(r, LV_FLEX_FLOW_ROW_WRAP);
+    lv_obj_set_style_pad_row(r, 6, 0);
+    return r;
+}
+
+static void frn_conn_cb(lv_event_t *e) {
+    bool on = lv_event_get_user_data(e) != NULL;
+    if (ui.cb.frn_connect) ui.cb.frn_connect(on);
+    else n8_ui_toast(on ? "Verbinden gibt es nur am Gerät" : "Trennen gibt es nur am Gerät", false);
+}
+
+static void sd_cb(lv_event_t *e) {
+    int a = (int)(intptr_t)lv_event_get_user_data(e);
+    if (a == N8_SD_FORMAT) {
+        /* Sicherheitsabfrage: erst das zweite Antippen innerhalb von 5 s formatiert */
+        if (!ui.sd_fmt_armed || lv_tick_elaps(ui.sd_fmt_armed) > 5000) {
+            ui.sd_fmt_armed = lv_tick_get() | 1;
+            if (ui.sd_fmt_btn) set_text(lv_obj_get_child(ui.sd_fmt_btn, -1), "Wirklich löschen?");
+            n8_ui_toast("Formatieren löscht alles auf der Karte – zum Bestätigen noch einmal antippen", true);
+            return;
+        }
+        ui.sd_fmt_armed = 0;
+        if (ui.sd_fmt_btn) set_text(lv_obj_get_child(ui.sd_fmt_btn, -1), "Formatieren");
+    }
+    if (ui.cb.sd_action) ui.cb.sd_action((n8_sd_action_t)a);
+    else n8_ui_toast("SD-Karte gibt es nur am Gerät", false);
+}
+
+void n8_ui_set_sd_info(const char *text) {
+    snprintf(ui.sd_text, sizeof ui.sd_text, "%s", text ? text : "");
+    if (ui.sd_info) lv_label_set_text(ui.sd_info, ui.sd_text);
+}
+
+void n8_ui_settings_category(int cat) {
+    ui.set_cat = cat;
+    if (ui.pages[N8_PAGE_SETTINGS]) fill_settings(ui.pages[N8_PAGE_SETTINGS]);
+}
+
 static void ptt_learn_cb(lv_event_t *e) {
     (void)e;
     if (ui.cb.ptt_learn) ui.cb.ptt_learn();
@@ -1448,15 +1496,29 @@ bool n8_ui_typing(void) {
     return f && lv_obj_check_type(f, &lv_textarea_class);
 }
 
-static void build_settings_page(lv_obj_t *page) {
+static void cat_user(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
-    glass(page, m->radius);
-    scroller(page, LV_SCROLLBAR_MODE_ACTIVE);
-    lv_obj_set_style_pad_all(page, m->big ? 10 : 6, 0);
-    lv_obj_set_style_pad_row(page, m->big ? 6 : 4, 0);
-    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+    (void)m;
+    (void)l;
+    /* FRN-Konto */
+    section(page, N8_ICON_TOWER, "FRN-KONTO");
+    form(page, frn_fields, (int)(sizeof frn_fields / sizeof frn_fields[0]));
+    lv_obj_t *sr = row(page, 6);
+    lv_obj_set_style_pad_top(sr, 4, 0);
+    lv_obj_add_event_cb(button(sr, N8_ICON_CHECK, "Speichern und verbinden", true), save_cb, LV_EVENT_CLICKED, NULL);
+    /* Verbindung zum FRN-Server von Hand trennen und wieder aufbauen */
+    lv_obj_t *cr = button_row(page);
+    lv_obj_add_event_cb(button(cr, N8_ICON_POWER, "Verbinden", false), frn_conn_cb, LV_EVENT_CLICKED, (void *)1);
+    lv_obj_add_event_cb(button(cr, N8_ICON_XMARK, "Trennen", false), frn_conn_cb, LV_EVENT_CLICKED, (void *)0);
 
+}
+
+static void cat_net(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    (void)m;
+    (void)l;
     /* Verbindung */
     section(page, N8_ICON_WIFI, "VERBINDUNG");
     ui.net_info = label(page, &n8_sans_12, l->text, ui.net_text[0] ? ui.net_text : "–");
@@ -1464,48 +1526,6 @@ static void build_settings_page(lv_obj_t *page) {
     lv_obj_set_width(ui.net_info, lv_pct(100));
     ui.sig_info = label(page, &n8_sans_12, l->text_dim, "");
     set_sig_text(ui.cur.wifi, ui.cur.wifi_rssi);
-
-    /* Darstellung */
-    section(page, N8_ICON_PALETTE, "DARSTELLUNG");
-    char opts[256];
-    opts[0] = 0;
-    for (int i = 0; i < N8_PRESET_COUNT; i++) {
-        strcat(opts, n8_presets[i].name);
-        if (i < N8_PRESET_COUNT - 1) strcat(opts, "\n");
-    }
-    dropdown(setting_row(page, N8_ICON_PALETTE, "Farbprofil"), opts, ui.cfg.preset, 0);
-    opts[0] = 0;
-    for (int i = 0; i < N8_SKIN_COUNT; i++) {
-        strcat(opts, n8_skins[i].name);
-        if (i < N8_SKIN_COUNT - 1) strcat(opts, "\n");
-    }
-    dropdown(setting_row(page, N8_ICON_WALKIE, "Funkgerät"), opts, ui.cfg.skin, 1);
-    dropdown(setting_row(page, N8_ICON_CHAT, "Chat"), "Automatisch\nImmer an\nAus", ui.cfg.chat_mode, 2);
-
-    slider(setting_row(page, N8_ICON_SUN, "Helligkeit"), 5, ui.cfg.brightness, 3);
-
-    /* Ton */
-    section(page, N8_ICON_SPEAKER, "TON");
-    slider(setting_row(page, N8_ICON_SPEAKER, "Lautstärke"), 0, ui.cfg.volume, 4);
-    slider(setting_row(page, N8_ICON_MIC, "Mikrofon"), 0, ui.cfg.mic_gain, 5);
-    lv_obj_t *tr = row(page, 6);
-    lv_obj_add_event_cb(button(tr, N8_ICON_SPEAKER, "Ton testen", false), audio_test_cb, LV_EVENT_CLICKED, NULL);
-
-    /* PTT-Taste */
-    section(page, N8_ICON_KEYBOARD, "PTT-TASTE");
-    char pk[96];
-    if (ui.cfg.ptt_key[0])
-        snprintf(pk, sizeof pk, "Belegt: %s (%s)", ui.cfg.ptt_key,
-                 ui.cfg.ptt_toggle ? "drücken = Senden an/aus" : "halten = Senden");
-    else
-        snprintf(pk, sizeof pk, "Keine Taste belegt – PTT auf dem Display");
-    lv_obj_t *pl = label(page, &n8_sans_12, ui.cfg.ptt_key[0] ? l->text : l->text_dim, pk);
-    lv_label_set_long_mode(pl, LV_LABEL_LONG_WRAP);
-    lv_obj_set_width(pl, lv_pct(100));
-    lv_obj_t *pr = row(page, 6);
-    lv_obj_add_event_cb(button(pr, N8_ICON_KEYBOARD, "Anlernen", false), ptt_learn_cb, LV_EVENT_CLICKED, NULL);
-    if (ui.cfg.ptt_key[0])
-        lv_obj_add_event_cb(button(pr, N8_ICON_TRASH, "Löschen", false), ptt_clear_cb, LV_EVENT_CLICKED, NULL);
 
     /* WLAN */
     section(page, N8_ICON_WIFI, "WLAN");
@@ -1525,13 +1545,102 @@ static void build_settings_page(lv_obj_t *page) {
         lv_obj_add_event_cb(dd, wifi_pick_cb, LV_EVENT_VALUE_CHANGED, NULL);
     }
 
-    /* FRN-Konto */
-    section(page, N8_ICON_TOWER, "FRN-KONTO");
-    form(page, frn_fields, (int)(sizeof frn_fields / sizeof frn_fields[0]));
-    lv_obj_t *sr = row(page, 6);
-    lv_obj_set_style_pad_top(sr, 4, 0);
-    lv_obj_add_event_cb(button(sr, N8_ICON_CHECK, "Speichern und verbinden", true), save_cb, LV_EVENT_CLICKED, NULL);
+}
 
+static void cat_audio(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    (void)m;
+    (void)l;
+    /* Ton */
+    section(page, N8_ICON_SPEAKER, "TON");
+    slider(setting_row(page, N8_ICON_SPEAKER, "Lautstärke"), 0, ui.cfg.volume, 4);
+    slider(setting_row(page, N8_ICON_MIC, "Mikrofon"), 0, ui.cfg.mic_gain, 5);
+    lv_obj_t *tr = row(page, 6);
+    lv_obj_add_event_cb(button(tr, N8_ICON_SPEAKER, "Ton testen", false), audio_test_cb, LV_EVENT_CLICKED, NULL);
+
+}
+
+static void cat_ptt(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    (void)m;
+    (void)l;
+    /* PTT-Taste */
+    section(page, N8_ICON_KEYBOARD, "PTT-TASTE");
+    char pk[96];
+    if (ui.cfg.ptt_key[0])
+        snprintf(pk, sizeof pk, "Belegt: %s (%s)", ui.cfg.ptt_key,
+                 ui.cfg.ptt_toggle ? "drücken = Senden an/aus" : "halten = Senden");
+    else
+        snprintf(pk, sizeof pk, "Keine Taste belegt – PTT auf dem Display");
+    lv_obj_t *pl = label(page, &n8_sans_12, ui.cfg.ptt_key[0] ? l->text : l->text_dim, pk);
+    lv_label_set_long_mode(pl, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(pl, lv_pct(100));
+    lv_obj_t *pr = button_row(page);
+    lv_obj_add_event_cb(button(pr, N8_ICON_KEYBOARD, "Anlernen", false), ptt_learn_cb, LV_EVENT_CLICKED, NULL);
+    if (ui.cfg.ptt_key[0])
+        lv_obj_add_event_cb(button(pr, N8_ICON_TRASH, "Löschen", false), ptt_clear_cb, LV_EVENT_CLICKED, NULL);
+
+}
+
+static void cat_look(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    (void)m;
+    (void)l;
+    /* Darstellung */
+    section(page, N8_ICON_PALETTE, "DARSTELLUNG");
+    char opts[256];
+    opts[0] = 0;
+    for (int i = 0; i < N8_PRESET_COUNT; i++) {
+        strcat(opts, n8_presets[i].name);
+        if (i < N8_PRESET_COUNT - 1) strcat(opts, "\n");
+    }
+    dropdown(setting_row(page, N8_ICON_PALETTE, "Farbprofil"), opts, ui.cfg.preset, 0);
+    opts[0] = 0;
+    for (int i = 0; i < N8_SKIN_COUNT; i++) {
+        strcat(opts, n8_skins[i].name);
+        if (i < N8_SKIN_COUNT - 1) strcat(opts, "\n");
+    }
+    dropdown(setting_row(page, N8_ICON_WALKIE, "Funkgerät"), opts, ui.cfg.skin, 1);
+    dropdown(setting_row(page, N8_ICON_CHAT, "Chat"), "Automatisch\nImmer an\nAus", ui.cfg.chat_mode, 2);
+
+    slider(setting_row(page, N8_ICON_SUN, "Helligkeit"), 5, ui.cfg.brightness, 3);
+
+}
+
+static void cat_sd(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    (void)m;
+    (void)l;
+    /* SD-Karte */
+    section(page, N8_ICON_CHART, "SD-KARTE");
+    ui.sd_info = label(page, &n8_sans_12, l->text, ui.sd_text[0] ? ui.sd_text : "–");
+    lv_label_set_long_mode(ui.sd_info, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(ui.sd_info, lv_pct(100));
+    lv_obj_t *r1 = button_row(page);
+    lv_obj_add_event_cb(button(r1, N8_ICON_CHECK, "Sichern", false), sd_cb, LV_EVENT_CLICKED, (void *)N8_SD_BACKUP);
+    lv_obj_add_event_cb(button(r1, N8_ICON_BACK, "Wiederherstellen", false), sd_cb, LV_EVENT_CLICKED, (void *)N8_SD_RESTORE);
+    lv_obj_t *r2 = button_row(page);
+    lv_obj_add_event_cb(button(r2, N8_ICON_CIRCLE, "Neu einlesen", false), sd_cb, LV_EVENT_CLICKED, (void *)N8_SD_REFRESH);
+    ui.sd_fmt_btn = button(r2, N8_ICON_TRASH, "Formatieren", false);
+    lv_obj_add_event_cb(ui.sd_fmt_btn, sd_cb, LV_EVENT_CLICKED, (void *)N8_SD_FORMAT);
+    ui.sd_fmt_armed = 0;
+    lv_obj_t *hint = label(page, &n8_sans_12, l->text_dim,
+                           "Sichern legt WLAN, FRN-Konto und alle Einstellungen als Textdatei auf der Karte ab "
+                           "(auch die Passwörter). Mit Karte zeichnet das Gerät Stationen und Durchgänge in einer "
+                           "Datenbank auf.");
+    lv_label_set_long_mode(hint, LV_LABEL_LONG_WRAP);
+    lv_obj_set_width(hint, lv_pct(100));
+}
+
+static void cat_system(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    const n8_look_t *l = &ui.look;
+    (void)m;
+    (void)l;
     /* Update */
     section(page, N8_ICON_CHECK, "UPDATE");
     char vb[48];
@@ -1552,6 +1661,64 @@ static void build_settings_page(lv_obj_t *page) {
     lv_obj_t *il = label(page, &n8_sans_12, l->text_dim, info);
     lv_label_set_long_mode(il, LV_LABEL_LONG_WRAP);
     lv_obj_set_width(il, lv_pct(100));
+}
+
+typedef void (*cat_fn_t)(lv_obj_t *page);
+static const struct {
+    const char *name;
+    cat_fn_t fn;
+} cats[] = {
+    {"Benutzer & Zugang", cat_user}, {"Netz & WLAN", cat_net},  {"Audio", cat_audio},
+    {"PTT & Tasten", cat_ptt},       {"Darstellung", cat_look}, {"SD-Karte & Daten", cat_sd},
+    {"System", cat_system},
+};
+#define CAT_COUNT ((int)(sizeof cats / sizeof cats[0]))  /* danach: „Alles anzeigen“ */
+
+static void fill_settings(lv_obj_t *page);
+
+static void cat_cb(lv_event_t *e) {
+    lv_obj_t *dd = lv_event_get_target(e);
+    ui.set_cat = (int)lv_dropdown_get_selected(dd);
+    lv_obj_t *page = ui.pages[N8_PAGE_SETTINGS];
+    /* nur den Inhalt neu aufbauen; der Fokus bleibt auf dem Menü */
+    fill_settings(page);
+    lv_obj_scroll_to_y(page, 0, LV_ANIM_OFF);
+}
+
+static void fill_settings(lv_obj_t *page) {
+    lv_obj_clean(page);
+    ui.net_info = ui.sig_info = ui.upd_info = ui.sd_info = ui.sd_fmt_btn = NULL;
+    ui.ssid_ta = NULL;
+    /* Menü wie im N8-Client: eine Kategorie zur Zeit */
+    lv_obj_t *mr = row(page, 6);
+    lv_obj_set_width(mr, lv_pct(100));
+    label(mr, &n8_icons_14, ui.look.accent, N8_ICON_GEAR);
+    label(mr, ui.m.f_bold, ui.look.text_dim, "Menü");
+    char opts[256] = "";
+    for (int i = 0; i < CAT_COUNT; i++) {
+        strcat(opts, cats[i].name);
+        strcat(opts, "\n");
+    }
+    strcat(opts, "Alles anzeigen");
+    lv_obj_t *dd = dropdown(mr, opts, ui.set_cat, -1);
+    lv_obj_remove_event_cb(dd, settings_cb);
+    lv_obj_add_event_cb(dd, cat_cb, LV_EVENT_VALUE_CHANGED, NULL);
+    lv_obj_set_flex_grow(dd, 1);
+    if (ui.set_cat >= CAT_COUNT) {
+        for (int i = 0; i < CAT_COUNT; i++) cats[i].fn(page);
+    } else {
+        cats[ui.set_cat].fn(page);
+    }
+}
+
+static void build_settings_page(lv_obj_t *page) {
+    const metrics_t *m = &ui.m;
+    glass(page, m->radius);
+    scroller(page, LV_SCROLLBAR_MODE_ACTIVE);
+    lv_obj_set_style_pad_all(page, m->big ? 10 : 6, 0);
+    lv_obj_set_style_pad_row(page, m->big ? 6 : 4, 0);
+    lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
+    fill_settings(page);
 }
 
 void n8_ui_set_account(const n8_account_t *acc) {
@@ -1720,7 +1887,7 @@ static void build(void) {
     ui.dtmf_btn = ui.dtmf_pad = ui.ptt_hint = NULL;
     ui.chat_list = ui.chat_ta = NULL;
     ui.st_list = NULL;
-    ui.sig_info = ui.upd_info = NULL;
+    ui.sig_info = ui.upd_info = ui.net_info = ui.sd_info = ui.sd_fmt_btn = NULL;
 
     n8_look_build(&ui.look, ui.cfg.preset, ui.cfg.skin);
     if (ui.cfg.monochrome) {

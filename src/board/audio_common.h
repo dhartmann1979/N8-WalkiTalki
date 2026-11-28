@@ -3,6 +3,7 @@
 // wie Samples an den Lautsprecher gehen und vom Mikrofon kommen.
 #pragma once
 
+#include <math.h>
 #include <stdint.h>
 #include <stdlib.h>
 #include <string.h>
@@ -49,19 +50,92 @@ template <int N> struct AudioRing {
     void clear() { r = w; }
 };
 
-/* 16 kHz → 8 kHz mit einem kleinen Halbband-Tiefpass (-1 0 9 16 9 0 -1)/32 */
+/* 16 kHz → 8 kHz: Tiefpass mit 39 Abgriffen (Blackman-Fenster, -3 dB bei 3,3 kHz, ab 4,5 kHz
+ * unter -48 dB), dann jedes zweite Sample. Der frühere 7er-Filter ließ Rauschen und Zischlaute
+ * über 4 kHz durch, die sich dann als Klirren in den Sprachbereich gespiegelt haben. */
 struct AudioDecim2 {
-    int32_t w[7] = {0, 0, 0, 0, 0, 0, 0};  /* die letzten 7 Samples, w[6] ist das neueste */
+    enum { TAPS = 39 };
+    int32_t w[TAPS] = {};
+    int pos = 0;
     /* in: n Samples (16 kHz), out: n/2 Samples (8 kHz); gibt die Anzahl zurück */
     int run(const int32_t *in, int n, int16_t *out, int gain) {
+        static const int16_t h[TAPS] = {0,    0,     -6,    -5,    28,    34,   -61,  -122,  78,   307,
+                                        -9,   -608,  -277,  1003,  995,   -1413, -2710, 1726, 10153, 14541,
+                                        10153, 1726, -2710, -1413, 995,   1003, -277, -608,  -9,   307,
+                                        78,   -122,  -61,   34,    28,    -5,   -6,   0,     0};
         int k = 0;
-        for (int i = 0; i + 1 < n; i += 2) {
-            for (int j = 0; j < 5; j++) w[j] = w[j + 2];
-            w[5] = in[i];
-            w[6] = in[i + 1];
-            int32_t y = (-w[0] + 9 * w[2] + 16 * w[3] + 9 * w[4] - w[6]) / 32 * gain;
-            out[k++] = (int16_t)(y > 32767 ? 32767 : (y < -32768 ? -32768 : y));
+        for (int i = 0; i < n; i++) {
+            w[pos] = in[i];
+            pos = (pos + 1) % TAPS;
+            if (i & 1) {
+                int64_t acc = 0;
+                int p = pos;  /* ältestes Sample */
+                for (int j = 0; j < TAPS; j++) {
+                    acc += (int64_t)h[j] * w[p];
+                    if (++p == TAPS) p = 0;
+                }
+                int32_t y = (int32_t)(acc >> 15) * gain;
+                out[k++] = (int16_t)(y > 32767 ? 32767 : (y < -32768 ? -32768 : y));
+            }
         }
         return k;
+    }
+};
+
+/* Aufbereitung des Mikrofons (8 kHz) vor dem GSM-Codec:
+ *   1. Hochpass 150 Hz (2. Ordnung): nimmt Gleichanteil, Brummen und Trittschall heraus
+ *   2. Verstärkung nach Regler: 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB
+ *   3. Begrenzer: regelt laute Stellen weich herunter statt sie hart abzuschneiden
+ *   4. sanfte Rauschsperre: in Sprechpausen 12 dB leiser, damit das Grundrauschen nicht stört */
+struct AudioMicDsp {
+    float b0 = 0, b1 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+    float env = 0, rms = 0, gate = 1, hold = 0;
+    void reset() {
+        x1 = x2 = y1 = y2 = 0;
+        env = rms = 0;
+        gate = 1;
+        hold = 0;
+        if (b0 == 0) {
+            const float fs = 8000.0f, fc = 150.0f, q = 0.7071f;
+            float w = 2.0f * 3.14159265f * fc / fs, c = cosf(w), al = sinf(w) / (2.0f * q), a0 = 1.0f + al;
+            b0 = (1.0f + c) / 2.0f / a0;
+            b1 = -(1.0f + c) / a0;
+            b2 = b0;
+            a1 = -2.0f * c / a0;
+            a2 = (1.0f - al) / a0;
+        }
+    }
+    /* gain_pct 0…100 wie der Regler „Mikrofon“ */
+    void run(int16_t *s, int n, int gain_pct) {
+        if (b0 == 0) reset();
+        const float g = powf(10.0f, (gain_pct * 0.3f - 3.0f) / 20.0f);
+        const float thr = 20000.0f;                       /* ab hier begrenzen (-4 dBFS) */
+        const float rel = 0.99987f;                       /* Begrenzer lässt in ~1 s wieder los */
+        const float gate_on = 450.0f, gate_off = 300.0f;  /* Effektivwert nach Verstärkung */
+        for (int i = 0; i < n; i++) {
+            float x = s[i];
+            float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = x;
+            y2 = y1;
+            y1 = y;
+            y *= g;
+            /* Rauschsperre: Effektivwert über ~30 ms, 200 ms Haltezeit */
+            rms += (y * y - rms) * 0.004f;
+            float r = sqrtf(rms);
+            if (r > gate_on) hold = 1600;
+            else if (hold > 0) hold--;
+            float gt = (hold > 0 || r > gate_off) ? 1.0f : 0.25f;
+            gate += (gt - gate) * (gt > gate ? 0.02f : 0.0008f);
+            y *= gate;
+            /* Begrenzer: Spitzenwert sofort folgen, langsam loslassen */
+            float a = fabsf(y);
+            env = a > env ? a : env * rel;
+            if (env > thr) y *= thr / env;
+            /* letzte Sicherung: weich statt hart abschneiden */
+            if (y > 30000.0f) y = 30000.0f + (y - 30000.0f) * 0.2f;
+            if (y < -30000.0f) y = -30000.0f + (y + 30000.0f) * 0.2f;
+            s[i] = (int16_t)(y > 32767.0f ? 32767 : (y < -32768.0f ? -32768 : y));
+        }
     }
 };

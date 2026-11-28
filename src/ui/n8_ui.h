@@ -42,6 +42,8 @@ typedef struct {
     bool ptt_toggle;       /* Taste schaltet Senden an/aus (Tastatur ohne Loslassen-Meldung) */
 } n8_ui_config_t;
 
+typedef enum { N8_SD_REFRESH, N8_SD_BACKUP, N8_SD_RESTORE, N8_SD_FORMAT } n8_sd_action_t;
+
 typedef struct {
     void (*ptt)(bool pressed);
     void (*mode)(n8_mode_t mode);
@@ -56,6 +58,8 @@ typedef struct {
     void (*dtmf)(char key);      /* DTMF-Tastenfeld: Ton senden */
     void (*ptt_learn)(void);     /* Einstellungen → PTT-Taste → Anlernen */
     void (*ptt_clear)(void);     /* Einstellungen → PTT-Taste → Löschen */
+    void (*frn_connect)(bool on);  /* FRN-Verbindung von Hand aufbauen / trennen */
+    void (*sd_action)(n8_sd_action_t a);  /* Einstellungen → SD-Karte */
 } n8_ui_callbacks_t;
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
@@ -69,6 +73,10 @@ void n8_ui_set_dtmf(bool on);
 void n8_ui_set_ptt_key(const char *name, bool toggle);
 /* Wird gerade Text eingegeben (Eingabefeld im Fokus)? Dann gehört jede Taste dem Text. */
 bool n8_ui_typing(void);
+/* Text für Einstellungen → SD-Karte (Karte, Platz, Datenbank) */
+void n8_ui_set_sd_info(const char *text);
+/* Kategorie der Einstellungen wählen (0 … 6, 7 = alles) */
+void n8_ui_settings_category(int cat);
 
 /* Stationsliste ersetzen */
 void n8_ui_set_stations(const n8_station_t *list, int count);
