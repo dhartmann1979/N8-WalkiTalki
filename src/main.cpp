@@ -133,13 +133,20 @@ static int at_len, at_pos, at_peak;
 
 static void on_audio_test(void) {
     if (at_phase != AT_IDLE) return;
-    static int16_t tone[AUDIO_TEST_RATE * 8 / 10];
-    for (int i = 0; i < (int)(sizeof tone / 2); i++) {
-        float f = i < (int)(sizeof tone / 4) ? 800.0f : 1200.0f;
-        float env = (i % (AUDIO_TEST_RATE * 4 / 10)) < 400 ? (i % (AUDIO_TEST_RATE * 4 / 10)) / 400.0f : 1.0f;
-        tone[i] = (int16_t)(12000.0f * env * sinf(6.2832f * f * i / AUDIO_TEST_RATE));
+    /* 0,4 s 800 Hz und 0,4 s 1200 Hz, in kleinen Stücken erzeugt (kein großer fester Puffer: beim
+     * ESP32 ohne PSRAM ist der Platz für feste Variablen knapp) */
+    const int total = AUDIO_TEST_RATE * 8 / 10, half = total / 2;
+    int16_t chunk[160];
+    for (int pos = 0; pos < total; pos += 160) {
+        for (int j = 0; j < 160; j++) {
+            int i = pos + j;
+            float f = i < half ? 800.0f : 1200.0f;
+            int k = i % half;
+            float env = k < 400 ? k / 400.0f : 1.0f;
+            chunk[j] = (int16_t)(12000.0f * env * sinf(6.2832f * f * i / AUDIO_TEST_RATE));
+        }
+        board_audio_play(chunk, 160);
     }
-    board_audio_play(tone, sizeof tone / 2);
     n8_ui_toast("Ton-Test: Piep – kommt etwas aus dem Lautsprecher?", false);
     Serial.println("Ton-Test: Testton gespielt");
     at_phase = AT_BEEP;
