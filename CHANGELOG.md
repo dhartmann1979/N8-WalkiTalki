@@ -1,6 +1,6 @@
 # Änderungen
 
-## 0.4.1 – in Arbeit
+## 0.4.1 – 2026-11-28
 
 - Startmeldungen über USB (115200 Baud), damit sich Startprobleme finden lassen.
 - Anleitung und Handbuch: deutlicher Hinweis, dass im ESP Web Flasher **0x0** statt der vorgeschlagenen 0x1000 eingetragen werden muss.
