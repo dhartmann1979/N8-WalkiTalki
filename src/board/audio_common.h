@@ -4,6 +4,7 @@
 #pragma once
 
 #include <stdint.h>
+#include <stdlib.h>
 #include <string.h>
 
 #define AUDIO_RATE   8000
@@ -19,12 +20,18 @@ typedef struct {
 /* Tasks starten (Kern 0) */
 void audio_start(const audio_hw_t *hw);
 
-/* Ringpuffer für genau einen Schreiber und einen Leser */
+/* Ringpuffer für genau einen Schreiber und einen Leser. Der Speicher kommt vom Heap (alloc()),
+ * damit er beim ESP32 ohne PSRAM nicht den knappen Bereich für feste Variablen füllt. */
 template <int N> struct AudioRing {
-    int16_t d[N];
+    int16_t *d = nullptr;
+    bool alloc() {
+        if (!d) d = (int16_t *)malloc(N * sizeof(int16_t));
+        return d != nullptr;
+    }
     volatile uint32_t w = 0, r = 0;
     int used() const { return (int)(w - r); }
     int put(const int16_t *s, int n) {
+        if (!d) return 0;
         int free_ = N - used();
         if (n > free_) n = free_;
         for (int i = 0; i < n; i++) d[(w + i) % N] = s[i];
@@ -32,6 +39,7 @@ template <int N> struct AudioRing {
         return n;
     }
     int get(int16_t *s, int n) {
+        if (!d) return 0;
         int u = used();
         if (n > u) n = u;
         for (int i = 0; i < n; i++) s[i] = d[(r + i) % N];

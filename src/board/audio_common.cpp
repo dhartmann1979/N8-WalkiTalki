@@ -44,6 +44,8 @@ static void mic_task(void *) {
 
 void audio_start(const audio_hw_t *h) {
     hw = h;
+    play_ring.alloc();
+    rec_ring.alloc();
     if (hw->spk_write) xTaskCreatePinnedToCore(speaker_task, "spk", 3072, NULL, 5, NULL, 0);
     if (hw->mic_read) xTaskCreatePinnedToCore(mic_task, "mic", 4096, NULL, 5, NULL, 0);
 }
