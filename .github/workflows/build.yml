@@ -6,6 +6,11 @@ on:
     tags: ["v*"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      release:
+        description: "Version für ein Release, z. B. v0.4.0 (leer = nur bauen)"
+        required: false
+        default: ""
 
 jobs:
   firmware:
@@ -80,10 +85,11 @@ jobs:
           name: handbuch
           path: build/pdf/*.pdf
 
-  # Bei einem Versions-Tag (z. B. v0.4.0): Release mit allen Images und PDFs
+  # Release mit allen Images und PDFs – bei einem Versions-Tag (z. B. v0.4.0) oder per
+  # „Run workflow“ mit eingetragener Version (legt den Tag dann selbst an)
   release:
     name: Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
     needs: [firmware, simulator, handbuch]
     runs-on: ubuntu-latest
     permissions:
@@ -100,9 +106,14 @@ jobs:
           cp dl/handbuch/*.pdf out/
           (cd dl/screenshots && zip -q ../../out/N8-WalkiTalki-Bilder.zip *.png)
           ls -la out
+      - name: Version
+        run: |
+          TAG="${{ inputs.release }}"
+          [ -n "$TAG" ] || TAG="$GITHUB_REF_NAME"
+          echo "TAG=$TAG" >> "$GITHUB_ENV"
       - name: Text aus dem CHANGELOG
         run: |
-          V=${GITHUB_REF_NAME#v}
+          V=${TAG#v}
           awk -v v="$V" '/^## /{p = index($0, "## " v) == 1; next} p' CHANGELOG.md > notes.md
           cat >> notes.md <<'TXT'
 
@@ -122,4 +133,4 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "$GITHUB_REF_NAME" out/* --title "N8-WalkiTalki $GITHUB_REF_NAME" --notes-file notes.md
+          gh release create "$TAG" out/* --target "$GITHUB_SHA" --title "N8-WalkiTalki $TAG" --notes-file notes.md
