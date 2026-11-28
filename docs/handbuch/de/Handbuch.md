@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.7"
+version: "0.4.8"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.7 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.8 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
