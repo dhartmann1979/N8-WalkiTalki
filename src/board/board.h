@@ -54,6 +54,8 @@ void board_audio_volume(uint8_t percent);
 void board_audio_mic_gain(uint8_t percent);
 /* Hat das Gerät ein Mikrofon? */
 bool board_audio_has_mic(void);
+/* Zuletzt gespielte oder aufgenommene Samples für das Oszilloskop; 0 = gerade nichts */
+int board_audio_scope(int16_t *out, int max);
 
 /* ---- Tasten und Anzeigen am Gerät ---- */
 

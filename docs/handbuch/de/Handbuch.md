@@ -233,6 +233,11 @@ Meldungen wie *WLAN verbunden* oder *Server nicht erreichbar* erscheinen hier ku
   - **Pegel** als LED-Kette: grün = normal, gelb = laut, rot = zu laut.
 - Spricht niemand, steht dort **BEREIT** und wer zuletzt gesprochen hat und wann.
 
+Daneben (quer) bzw. darunter (hochkant) sitzt ein zweites Gehäuse im selben Design: oben die
+**Betriebsart**, darunter ein **Oszilloskop** mit der **PTT-Taste** in der Mitte. Beim Empfang läuft die
+Kurve blau, beim Senden magenta mit – sie zeigt den echten Ton, der gerade gespielt bzw. aufgenommen wird.
+In Ruhe steht eine flache Linie; dann wird auch nichts nachgezeichnet.
+
 <p align="center"><img src="../../screenshots/tdeck-bereit.png" alt="Bereit"> <img src="../../screenshots/tdeck-senden.png" alt="Senden"></p>
 
 ### 5.4 Größe und Ausrichtung
@@ -346,6 +351,7 @@ Alle Stationen im Raum mit Rufzeichen, Name und Ort. Rechts der Zustand:
 | | Helligkeit | Displayhelligkeit |
 | Ton | Lautstärke | Lautstärke beim Empfang |
 | | Mikrofon | Verstärkung des Mikrofons beim Senden |
+| | Ton testen | Piept zweimal, nimmt dann 3 s auf und spielt sie ab (Kapitel 11.1) |
 | WLAN | Name, Passwort, Suchen | Kapitel 4.2 |
 | FRN-Konto | Server … Raum | Kapitel 4.3 |
 | Gerät | – | Gerätename, Displaygröße, ob eine Tastatur erkannt ist |
@@ -439,7 +445,8 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 | *falsches Passwort* | Zugangsdaten korrigieren, **Speichern und verbinden** |
 | Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Ton → Mikrofon** erhöhen |
 | Andere hören mich verzerrt | **Ton → Mikrofon** verringern, Pegel soll nicht rot werden |
-| Ich höre nichts | Betriebsart nicht **QRT**? **Ton → Lautstärke**; beim CYD Lautsprecher an SPEAK? |
+| Ich höre nichts | **Ton → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |
+| Mikrofon prüfen | **Ton → Ton testen**: Nach dem Piepen 3 s sprechen. Die Meldung nennt die Spitze; *keine Daten* oder *nur Stille* bitte mit der USB-Ausgabe melden |
 | Empfang stottert | WLAN-Empfang verbessern; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
 | Chat fehlt | Tastatur richtig gesteckt? Sonst **Chat: Immer an** |
 | *Kein Mikrofon* | CYD hat keins (Kapitel 10) |

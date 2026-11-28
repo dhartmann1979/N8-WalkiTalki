@@ -119,6 +119,93 @@ static void on_room(const char *room) {
 
 static void on_scan(void) { net_scan(); }
 
+/* ---------------------------------------------------------------- Ton-Test (Einstellungen → Ton testen)
+ * 1. zwei Pieptöne über den Lautsprecher, 2. drei Sekunden aufnehmen, 3. Aufnahme abspielen.
+ * Die Meldungen zeigen, ob vom Mikrofon etwas ankommt; die USB-Ausgabe nennt die Zahlen. */
+
+enum { AT_IDLE, AT_BEEP, AT_REC, AT_PLAY };
+static int at_phase;
+static uint32_t at_t;
+static int16_t *at_buf;
+static int at_len, at_pos, at_peak;
+#define AT_MAX (AUDIO_TEST_RATE * 3)
+#define AUDIO_TEST_RATE 8000
+
+static void on_audio_test(void) {
+    if (at_phase != AT_IDLE) return;
+    static int16_t tone[AUDIO_TEST_RATE * 8 / 10];
+    for (int i = 0; i < (int)(sizeof tone / 2); i++) {
+        float f = i < (int)(sizeof tone / 4) ? 800.0f : 1200.0f;
+        float env = (i % (AUDIO_TEST_RATE * 4 / 10)) < 400 ? (i % (AUDIO_TEST_RATE * 4 / 10)) / 400.0f : 1.0f;
+        tone[i] = (int16_t)(12000.0f * env * sinf(6.2832f * f * i / AUDIO_TEST_RATE));
+    }
+    board_audio_play(tone, sizeof tone / 2);
+    n8_ui_toast("Ton-Test: Piep – kommt etwas aus dem Lautsprecher?", false);
+    Serial.println("Ton-Test: Testton gespielt");
+    at_phase = AT_BEEP;
+    at_t = millis();
+}
+
+static void audio_test_loop(uint32_t now) {
+    switch (at_phase) {
+    case AT_BEEP:
+        if (now - at_t < 1500) return;
+        if (!board_audio_has_mic()) {
+            n8_ui_toast("Ton-Test: Kein Mikrofon gefunden", true);
+            Serial.println("Ton-Test: kein Mikrofon");
+            at_phase = AT_IDLE;
+            return;
+        }
+        if (!at_buf) at_buf = (int16_t *)malloc(AT_MAX * sizeof(int16_t));
+        if (!at_buf) {
+            at_phase = AT_IDLE;
+            return;
+        }
+        at_len = at_peak = 0;
+        board_audio_mic(true);
+        n8_ui_toast("Ton-Test: Jetzt 3 Sekunden sprechen …", false);
+        at_phase = AT_REC;
+        at_t = now;
+        return;
+    case AT_REC: {
+        int n = board_audio_record(at_buf + at_len, AT_MAX - at_len);
+        for (int i = 0; i < n; i++) {
+            int v = abs(at_buf[at_len + i]);
+            if (v > at_peak) at_peak = v;
+        }
+        at_len += n;
+        if (now - at_t < 3000 && at_len < AT_MAX) return;
+        board_audio_mic(false);
+        int pct = at_peak * 100 / 32768;
+        Serial.printf("Ton-Test: %d Samples aufgenommen (erwartet ~24000), Spitze %d (%d %%)\n", at_len, at_peak, pct);
+        char t[96];
+        if (at_len < 1000)
+            snprintf(t, sizeof t, "Ton-Test: Vom Mikrofon kommen keine Daten (%d)", at_len);
+        else if (pct < 2)
+            snprintf(t, sizeof t, "Ton-Test: Mikrofon liefert nur Stille (Spitze %d %%)", pct);
+        else
+            snprintf(t, sizeof t, "Ton-Test: Wiedergabe … Mikrofon-Spitze %d %%", pct);
+        n8_ui_toast(t, at_len < 1000 || pct < 2);
+        at_pos = 0;
+        at_phase = AT_PLAY;
+        at_t = now - 1000;
+        return;
+    }
+    case AT_PLAY:
+        /* in Häppchen nachfüllen: 1600 Samples = 200 ms, der Puffer fasst 1 s */
+        if (now - at_t < 200) return;
+        at_t = now;
+        if (at_pos < at_len) {
+            int n = at_len - at_pos > 1600 ? 1600 : at_len - at_pos;
+            board_audio_play(at_buf + at_pos, n);
+            at_pos += n;
+        } else {
+            at_phase = AT_IDLE;
+        }
+        return;
+    }
+}
+
 static void on_power(void) {
     static bool off;
     off = !off;
@@ -170,6 +257,7 @@ void setup() {
     cb.account_changed = on_account;
     cb.room_selected = on_room;
     cb.wifi_scan = on_scan;
+    cb.audio_test = on_audio_test;
     BOOT_LOG("Oberfläche …");
     n8_ui_init(&cfg, &cb);
     BOOT_LOG("Oberfläche fertig");
@@ -242,6 +330,16 @@ void loop() {
             n8_ui_set_wifi_list(p, n);
             if (!n) n8_ui_toast("Kein WLAN gefunden", true);
         }
+    }
+
+    /* Ton-Test und Oszilloskop (echte Samples, ~30 Bilder/s) */
+    audio_test_loop(now);
+    static uint32_t t_scope;
+    if (now - t_scope >= 33) {
+        t_scope = now;
+        static int16_t sb[160];
+        int n = board_audio_scope(sb, 160);
+        if (n > 0) n8_ui_scope_push(sb, n);
     }
 
     /* PTT-Taste am Gerät (Drehknopf, BOOT- oder Seitentaste) */

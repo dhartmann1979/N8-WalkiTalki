@@ -97,6 +97,9 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
   Der Pegel im Display zeigt, wie laut man ankommt – er sollte beim Sprechen im gelben Bereich liegen.
   Das CYD hat kein Mikrofon, siehe *Geräte*.
 - Ton wird mit GSM 06.10 übertragen, wie bei FRN üblich (8 kHz).
+- **Ton testen** (Einstellungen → Ton): piept zweimal, nimmt danach 3 Sekunden auf und spielt die Aufnahme ab.
+  Die Meldung zeigt, wie laut das Mikrofon war. Im Demo-Betrieb gibt es keinen Empfangston – zum Prüfen also
+  diesen Test nehmen.
 
 ## 3. Bedienung
 
@@ -122,6 +125,7 @@ Darunter die **Statusleiste**: Verbindung zum FRN-Server und der aktuelle Raum.
 - **Display**: Pfeil nach unten = Empfang, nach oben = Senden, dazu Rufzeichen, Laufzeit des Durchgangs,
   Name und Ort und der **Pegel** als LED-Kette (grün, gelb, rot). Spricht niemand, steht dort *BEREIT* und
   wer zuletzt gesprochen hat.
+- **Oszilloskop**: Hinter der PTT-Taste läuft beim Empfang (blau) und Senden (magenta) eine Kurve mit dem echten Ton.
 
 ### Senden (PTT)
 
@@ -266,6 +270,7 @@ LVGL wird beim ersten Bauen automatisch geladen.
 | *falsches Passwort* o. ä. | Zugangsdaten korrigieren und *Speichern und verbinden* |
 | Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; die serielle Ausgabe zeigt beim Start, welches Mikrofon gefunden wurde – bitte melden |
 | Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
+| Kein Ton | *Einstellungen → Ton → Ton testen*. Piept es nicht, bitte die USB-Ausgabe (115200 Baud) schicken |
 | Display bleibt dunkel | Einmal den Ein/Aus-Knopf oben rechts antippen (schaltet das Display um), Helligkeit prüfen |
 
 ## 7. Für Entwickler

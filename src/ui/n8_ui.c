@@ -6,6 +6,7 @@
 // sich ändert – so bleiben Pegel und Laufzeit auch über SPI flüssig.
 
 #include "n8_ui.h"
+#include "n8_scope.h"
 
 #include <stddef.h>
 #include <stdio.h>
@@ -51,6 +52,7 @@ static struct {
     lv_obj_t *room, *count, *bat_icon, *bat;
     lv_obj_t *lcd, *arrow, *call, *timer, *info, *seg[MAX_SEG];
     lv_obj_t *ptt, *ptt_icon, *ptt_lbl, *chip, *chip_icon, *chip_lbl;
+    lv_obj_t *scope;       /* Oszilloskop hinter der PTT-Taste */
     /* Chat */
     lv_obj_t *chat_list, *chat_ta, *chat_title;
     int chat_count;
@@ -239,6 +241,9 @@ static void build_header(lv_obj_t *scr) {
     /* Seiten */
     lv_obj_t *nav = box(h);
     lv_obj_set_size(nav, LV_SIZE_CONTENT, LV_SIZE_CONTENT);
+    /* Seitenknöpfe genau in der Mitte, unabhängig von der Breite von Logo und Ein/Aus */
+    lv_obj_add_flag(nav, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_align(nav, LV_ALIGN_CENTER, 0, 0);
     lv_obj_set_flex_flow(nav, LV_FLEX_FLOW_ROW);
     lv_obj_set_flex_align(nav, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(nav, m->big ? 8 : 4, 0);
@@ -319,7 +324,9 @@ static void build_strip(lv_obj_t *scr) {
     lv_obj_set_style_radius(s, 0, 0);
     lv_obj_set_style_pad_hor(s, 6, 0);
     lv_obj_set_flex_flow(s, LV_FLEX_FLOW_ROW);
-    lv_obj_set_flex_align(s, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+    /* mittig, solange alles passt; auf schmalen Displays linksbündig (sonst wird vorne abgeschnitten) */
+    lv_obj_set_flex_align(s, ui.cfg.width >= 300 ? LV_FLEX_ALIGN_CENTER : LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
     lv_obj_set_style_pad_column(s, 4, 0);
 
     ui.st_dot_net = dot(s, 6);
@@ -385,13 +392,14 @@ static void build_ptt(lv_obj_t *parent, int d) {
     lv_obj_remove_style_all(b);
     lv_obj_set_size(b, d, d);
     lv_obj_set_style_radius(b, LV_RADIUS_CIRCLE, 0);
-    lv_obj_set_style_bg_opa(b, LV_OPA_COVER, 0);
+    /* leicht durchscheinend, damit die Kurve des Oszilloskops dahinter zu ahnen ist */
+    lv_obj_set_style_bg_opa(b, ui.cfg.monochrome ? LV_OPA_COVER : 225, 0);
     lv_obj_set_style_border_width(b, 2, 0);
     lv_obj_set_style_border_color(b, lv_color_white(), 0);
-    lv_obj_set_style_border_opa(b, 60, 0);
+    lv_obj_set_style_border_opa(b, 70, 0);
     if (!ui.cfg.monochrome) {
-        lv_obj_set_style_shadow_width(b, d / 5, 0);
-        lv_obj_set_style_shadow_opa(b, 90, 0);
+        lv_obj_set_style_shadow_width(b, d / 7, 0);
+        lv_obj_set_style_shadow_opa(b, 110, 0);
     }
     lv_obj_set_flex_flow(b, LV_FLEX_FLOW_COLUMN);
     lv_obj_set_flex_align(b, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
@@ -482,13 +490,11 @@ static void set_led(int i, bool on, uint32_t color) {
     set_color(ui.led_lbl[i], on ? strong : alpha_on(strong, body_bg, ui.cfg.monochrome ? 120 : 100));
 }
 
-static void build_radio(lv_obj_t *parent) {
+/* Gehäuse im Stil des gewählten Funkgeräts (für das Funkgerät und das Oszilloskop daneben) */
+static lv_obj_t *body_panel(lv_obj_t *parent) {
     const metrics_t *m = &ui.m;
     const n8_skin_t *s = ui.look.skin;
-    lv_color_t strong = n8_rgb(s->light_body ? 0xFF17202B : 0xFFFFFFFF);
-    lv_color_t lcd_tint = strcmp(s->id, "n8") == 0 ? ui.look.accent : n8_rgb(s->light_lcd ? s->badge_top : s->accent);
-
-    lv_obj_t *r = ui.radio = box(parent);
+    lv_obj_t *r = box(parent);
     lv_obj_set_style_radius(r, m->big ? (s->radius > 18 ? 18 : s->radius) : 12, 0);
     grad(r, s->body_top, s->body_bottom);
     lv_obj_set_style_border_width(r, 1, 0);
@@ -502,6 +508,32 @@ static void build_radio(lv_obj_t *parent) {
     lv_obj_set_style_pad_all(r, m->big ? 10 : 6, 0);
     lv_obj_set_style_pad_row(r, m->big ? 8 : 5, 0);
     lv_obj_set_flex_flow(r, LV_FLEX_FLOW_COLUMN);
+    return r;
+}
+
+/* Bildschirm wie das Display des Funkgeräts */
+static void lcd_style(lv_obj_t *lcd) {
+    const metrics_t *m = &ui.m;
+    const n8_skin_t *s = ui.look.skin;
+    lv_obj_set_style_radius(lcd, m->big ? 10 : 8, 0);
+    grad(lcd, s->lcd_top, s->lcd_bottom);
+    lv_obj_set_style_border_width(lcd, 1, 0);
+    lv_obj_set_style_border_color(lcd, n8_rgb(s->lcd_border), 0);
+    lv_obj_set_style_border_opa(lcd, n8_alpha(s->lcd_border), 0);
+    if (ui.cfg.monochrome) {
+        lv_obj_set_style_bg_color(lcd, lv_color_white(), 0);
+        lv_obj_set_style_border_color(lcd, lv_color_black(), 0);
+        lv_obj_set_style_border_opa(lcd, LV_OPA_COVER, 0);
+    }
+}
+
+static void build_radio(lv_obj_t *parent) {
+    const metrics_t *m = &ui.m;
+    const n8_skin_t *s = ui.look.skin;
+    lv_color_t strong = n8_rgb(s->light_body ? 0xFF17202B : 0xFFFFFFFF);
+    lv_color_t lcd_tint = strcmp(s->id, "n8") == 0 ? ui.look.accent : n8_rgb(s->light_lcd ? s->badge_top : s->accent);
+
+    lv_obj_t *r = ui.radio = body_panel(parent);
 
     /* LED-Leiste und Uhr */
     lv_obj_t *r1 = row(r, m->big ? 12 : 5);
@@ -538,16 +570,7 @@ static void build_radio(lv_obj_t *parent) {
     /* Display */
     lv_obj_t *lcd = ui.lcd = box(r);
     lv_obj_set_size(lcd, lv_pct(100), LV_SIZE_CONTENT);
-    lv_obj_set_style_radius(lcd, m->big ? 10 : 8, 0);
-    grad(lcd, s->lcd_top, s->lcd_bottom);
-    lv_obj_set_style_border_width(lcd, 1, 0);
-    lv_obj_set_style_border_color(lcd, n8_rgb(s->lcd_border), 0);
-    lv_obj_set_style_border_opa(lcd, n8_alpha(s->lcd_border), 0);
-    if (ui.cfg.monochrome) {
-        lv_obj_set_style_bg_color(lcd, lv_color_white(), 0);
-        lv_obj_set_style_border_color(lcd, lv_color_black(), 0);
-        lv_obj_set_style_border_opa(lcd, LV_OPA_COVER, 0);
-    }
+    lcd_style(lcd);
     lv_obj_set_style_pad_hor(lcd, m->big ? 10 : 6, 0);
     lv_obj_set_style_pad_ver(lcd, m->big ? 8 : 5, 0);
     lv_obj_set_style_pad_row(lcd, m->big ? 4 : 2, 0);
@@ -597,10 +620,57 @@ static void set_level(int lit) {
     ui.lit = lit;
 }
 
+/* Rechte bzw. untere Hälfte: Gehäuse wie das Funkgerät, oben die Betriebsart, darunter ein
+ * Oszilloskop-Bildschirm mit der PTT-Taste in der Mitte. Gibt das Gehäuse zurück. */
+static lv_obj_t *build_ptt_panel(lv_obj_t *page, bool chip_right) {
+    const n8_skin_t *s = ui.look.skin;
+    lv_obj_t *p = body_panel(page);
+    lv_obj_set_flex_align(p, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER);
+
+    lv_obj_t *top = row(p, 4);
+    lv_obj_set_flex_align(top, chip_right ? LV_FLEX_ALIGN_END : LV_FLEX_ALIGN_CENTER, LV_FLEX_ALIGN_CENTER,
+                          LV_FLEX_ALIGN_CENTER);
+    build_chip(top);
+
+    lv_obj_t *scr = box(p);
+    lcd_style(scr);
+    lv_obj_set_width(scr, lv_pct(100));
+    lv_obj_set_flex_grow(scr, 1);
+    lv_obj_set_style_clip_corner(scr, true, 0);
+
+    n8_scope_style_t st;
+    lv_color_t base = n8_rgb(s->lcd_bottom);
+    st.grid = ui.cfg.monochrome ? lv_color_black() : (s->light_lcd ? n8_rgb(s->text) : ui.look.accent);
+    st.idle = ui.cfg.monochrome ? lv_color_black() : alpha_on(ui.look.accent, base, 200);
+    st.rx = ui.cfg.monochrome ? lv_color_black() : lv_color_hex(s->light_lcd ? 0x0B6FD6 : N8_RX);
+    st.tx = ui.cfg.monochrome ? lv_color_black() : lv_color_hex(N8_TX);
+    st.animate = !ui.cfg.monochrome;
+    ui.scope = n8_scope_create(scr, &st);
+    lv_obj_set_size(ui.scope, lv_pct(100), lv_pct(100));
+    lv_obj_set_style_pad_all(ui.scope, 3, 0);
+    return p;
+}
+
+/* PTT-Taste mittig auf den Oszilloskop-Bildschirm setzen, Größe nach der fertigen Fläche */
+static void place_ptt(lv_obj_t *page, lv_obj_t *panel) {
+    lv_obj_update_layout(page);
+    lv_obj_t *scr = lv_obj_get_child(panel, 1);
+    int sw = lv_obj_get_content_width(scr), sh = lv_obj_get_content_height(scr);
+    /* links und rechts bleibt Platz, damit die Kurve neben der Taste zu sehen ist */
+    int d = sw * 70 / 100;
+    if (d > sh * 86 / 100) d = sh * 86 / 100;
+    if (d > 180) d = 180;
+    if (d < 44) d = 44;
+    build_ptt(scr, d);
+    lv_obj_add_flag(ui.ptt, LV_OBJ_FLAG_IGNORE_LAYOUT);
+    lv_obj_center(ui.ptt);
+}
+
 static void build_radio_page(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
-    int pw = lv_obj_get_width(page), ph = lv_obj_get_height(page);
+    int pw = lv_obj_get_width(page);
     bool show_ptt = !(ui.layout == N8_LAYOUT_STRIP && ui.cfg.has_ptt_key);
+    ui.scope = NULL;
 
     if (ui.layout == N8_LAYOUT_PORTRAIT) {
         lv_obj_set_flex_flow(page, LV_FLEX_FLOW_COLUMN);
@@ -608,51 +678,29 @@ static void build_radio_page(lv_obj_t *page) {
         build_radio(page);
         lv_obj_set_width(ui.radio, lv_pct(100));
         lv_obj_set_height(ui.radio, LV_SIZE_CONTENT);
-        lv_obj_t *area = box(page);
-        lv_obj_set_width(area, lv_pct(100));
-        lv_obj_set_flex_grow(area, 1);
-        lv_obj_update_layout(page);
-        int ah = lv_obj_get_height(area);
-        lv_obj_t *chip = build_chip(area);
-        lv_obj_align(chip, LV_ALIGN_TOP_RIGHT, -2, 2);
-        int chip_h = m->big ? 30 : 24;
-        int d = ah - chip_h - m->gap * 2;
-        if (d > pw - 40) d = pw - 40;
-        if (d > 200) d = 200;
-        if (d < 56) d = 56;
-        build_ptt(area, d);
-        lv_obj_align(ui.ptt, LV_ALIGN_BOTTOM_MID, 0, -m->gap);
+        lv_obj_t *p = build_ptt_panel(page, true);
+        lv_obj_set_width(p, lv_pct(100));
+        lv_obj_set_flex_grow(p, 1);
+        place_ptt(page, p);
     } else {
         lv_obj_set_flex_flow(page, LV_FLEX_FLOW_ROW);
         lv_obj_set_style_pad_column(page, m->gap, 0);
         build_radio(page);
-        int rw = show_ptt ? pw * (pw >= 400 ? 64 : 66) / 100 : pw;
+        int rw = show_ptt ? pw * (pw >= 400 ? 62 : 63) / 100 : pw;
         lv_obj_set_width(ui.radio, rw);
-        lv_obj_set_height(ui.radio, ui.layout == N8_LAYOUT_STRIP ? lv_pct(100) : LV_SIZE_CONTENT);
+        lv_obj_set_height(ui.radio, lv_pct(100));
+        /* Display füllt die Höhe, Inhalt gleichmäßig verteilt – beide Hälften gleich hoch */
+        lv_obj_set_flex_grow(ui.lcd, 1);
+        lv_obj_set_flex_align(ui.lcd, LV_FLEX_ALIGN_SPACE_EVENLY, LV_FLEX_ALIGN_START, LV_FLEX_ALIGN_START);
         if (show_ptt) {
-            lv_obj_t *area = box(page);
-            lv_obj_set_height(area, lv_pct(100));
-            lv_obj_set_flex_grow(area, 1);
-            lv_obj_update_layout(page);
-            int aw = lv_obj_get_width(area), ah = lv_obj_get_height(area);
-            lv_obj_t *chip = build_chip(area);
-            lv_obj_align(chip, LV_ALIGN_TOP_MID, 0, 0);
-            int chip_h = m->big ? 30 : 24;
-            int d = ah - chip_h - m->gap;
-            if (d > aw - 4) d = aw - 4;
-            if (d < 48) d = 48;
-            build_ptt(area, d);
-            lv_obj_align(ui.ptt, LV_ALIGN_CENTER, 0, (chip_h + m->gap) / 2);
+            lv_obj_t *p = build_ptt_panel(page, false);
+            lv_obj_set_height(p, lv_pct(100));
+            lv_obj_set_flex_grow(p, 1);
+            place_ptt(page, p);
         } else {
-            /* PTT über die Taste am Gerät: Betriebsart im Funkgerät oben rechts */
-            lv_obj_t *chip = build_chip(ui.radio);
-            lv_obj_add_flag(chip, LV_OBJ_FLAG_IGNORE_LAYOUT);
-            lv_obj_align(chip, LV_ALIGN_BOTTOM_RIGHT, 0, 0);
-            lv_obj_add_flag(chip, LV_OBJ_FLAG_HIDDEN);  /* Platz reicht nicht: Betriebsart über Einstellungen */
-            ui.chip = NULL;
+            ui.chip = NULL;  /* PTT über die Taste am Gerät: Betriebsart über die Einstellungen */
         }
     }
-    (void)ph;
 }
 
 /* ------------------------------------------------------------------ Chat */
@@ -1174,6 +1222,12 @@ static void wifi_pick_cb(lv_event_t *e) {
     if (ui.ssid_ta) lv_textarea_set_text(ui.ssid_ta, ui.acc.wifi_ssid);
 }
 
+static void audio_test_cb(lv_event_t *e) {
+    (void)e;
+    if (ui.cb.audio_test) ui.cb.audio_test();
+    else n8_ui_toast("Ton-Test gibt es nur am Gerät", false);
+}
+
 static void build_settings_page(lv_obj_t *page) {
     const metrics_t *m = &ui.m;
     const n8_look_t *l = &ui.look;
@@ -1212,6 +1266,8 @@ static void build_settings_page(lv_obj_t *page) {
     section(page, N8_ICON_SPEAKER, "TON");
     slider(setting_row(page, N8_ICON_SPEAKER, "Lautstärke"), 0, ui.cfg.volume, 4);
     slider(setting_row(page, N8_ICON_MIC, "Mikrofon"), 0, ui.cfg.mic_gain, 5);
+    lv_obj_t *tr = row(page, 6);
+    lv_obj_add_event_cb(button(tr, N8_ICON_SPEAKER, "Ton testen", false), audio_test_cb, LV_EVENT_CLICKED, NULL);
 
     /* WLAN */
     section(page, N8_ICON_WIFI, "WLAN");
@@ -1581,6 +1637,7 @@ void n8_ui_update(const n8_model_t *m) {
         set_text(ui.timer, b);
     }
     set_level(active ? (m->level * ui.m.seg_n + 50) / 100 : 0);
+    if (ui.scope) n8_scope_set(m->tx ? N8_SCOPE_TX : (m->rx ? N8_SCOPE_RX : N8_SCOPE_IDLE), active ? m->level : 0);
 
     /* PTT und Betriebsart */
     if (all || m->tx != c->tx || m->mode != c->mode) {
@@ -1621,3 +1678,5 @@ void n8_ui_set_ptt_visual(bool tx) {
     if (!ui.ptt) return;
     style_ptt(tx, ui.cur.mode);
 }
+
+void n8_ui_scope_push(const int16_t *pcm, int n) { n8_scope_push(pcm, n); }

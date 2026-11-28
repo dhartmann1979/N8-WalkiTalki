@@ -47,6 +47,7 @@ typedef struct {
     void (*account_changed)(const n8_account_t *acc);  /* „Speichern und verbinden“ */
     void (*room_selected)(const char *room);
     void (*wifi_scan)(void);
+    void (*audio_test)(void);  /* Einstellungen → Ton testen */
 } n8_ui_callbacks_t;
 
 void n8_ui_init(const n8_ui_config_t *cfg, const n8_ui_callbacks_t *cb);
@@ -81,6 +82,9 @@ void n8_ui_show_page(n8_page_t page);
 n8_page_t n8_ui_page(void);
 n8_layout_t n8_ui_layout(void);
 const n8_ui_config_t *n8_ui_config(void);
+
+/* Samples (8 kHz, mono), die gerade gespielt oder aufgenommen werden, im Oszilloskop zeigen */
+void n8_ui_scope_push(const int16_t *pcm, int n);
 
 /* Eingabegruppe für Tastatur/Trackball/Drehgeber */
 lv_group_t *n8_ui_group(void);

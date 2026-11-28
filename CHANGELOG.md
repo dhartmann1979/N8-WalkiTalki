@@ -8,6 +8,9 @@
 - Scrollen repariert: Stationsliste, Chat und Einstellungen lassen sich jetzt mit dem Finger wischen; Trackball bzw. Drehknopf nehmen die Seite mit und gehen auch durch die Stationsliste.
 - Touch (GT911): Beim Halten des Fingers wird nicht mehr zwischendurch „losgelassen“ gemeldet.
 - Simulator: neuer Selbsttest `n8sim --wischtest` (läuft im CI).
+- Neues Aussehen der Funk-Seite: zwei gleich hohe Gehäuse nebeneinander (hochkant untereinander), Seitenknöpfe genau mittig.
+- Oszilloskop hinter der PTT-Taste: zeigt beim Empfang und Senden den echten Ton, in Ruhe eine flache Linie.
+- Einstellungen → Ton → **Ton testen**: Piepton, 3 s Aufnahme, Wiedergabe; die Meldung nennt die Mikrofon-Spitze.
 
 ## 0.4.0 – Schritt 4: Handbuch
 
