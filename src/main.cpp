@@ -552,10 +552,12 @@ static void fmt1(char *b, size_t n, float v, const char *unit) {
 
 /* Einstellungen → Hardware: Text zusammenstellen (Zeilen „#Abschnitt“ und „Name\tWert“) */
 static void hw_info(void) {
-    static char t[900];
+    static char *t;  /* Heap: beim CYD ist der Platz für feste Variablen knapp */
+    if (!t && !(t = (char *)malloc(900))) return;
+    const size_t tsz = 900;
     char a[64], b[64];
     size_t l = 0;
-#define ADD(...) l += snprintf(t + l, l < sizeof t ? sizeof t - l : 0, __VA_ARGS__)
+#define ADD(...) l += snprintf(t + l, l < tsz ? tsz - l : 0, __VA_ARGS__)
     ADD("#Gerät\nModell\t%s (%s)\n", board.name, N8_ENV_NAME);
     ADD("Display\t%u×%u%s%s\n", board.width, board.height, board.has_touch ? ", Touch" : "",
         board.monochrome ? ", E-Paper" : "");

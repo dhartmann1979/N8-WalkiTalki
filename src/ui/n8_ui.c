@@ -31,6 +31,7 @@ typedef struct {
 
 #define MAX_SEG 24
 #define MAX_CHAT 40
+#define HW_TEXT_MAX 900
 
 static struct {
     n8_ui_config_t cfg;
@@ -78,7 +79,7 @@ static struct {
     lv_obj_t *set_group[2][2];       /* Überschrift und Karte je Gruppe */
     uint32_t sec_closed[N8_SET_COUNT]; /* zugeklappte Abschnitte je Seite */
     lv_obj_t *val_lbl[8], *val_help[8];  /* Wert und Erklärung an den Reglern */
-    char hw_text[900];               /* Hardware-Infos */
+    char *hw_text;                   /* Hardware-Infos (Heap: beim CYD ist der Platz für feste Variablen knapp) */
     lv_obj_t *hw_val[48];
     int hw_n;
     char wifi_list[12][33];
@@ -2135,7 +2136,7 @@ static const char *hw_icon(const char *title) {
 
 static void pg_hardware(lv_obj_t *page) {
     ui.hw_n = 0;
-    const char *p = ui.hw_text;
+    const char *p = ui.hw_text ? ui.hw_text : "";
     lv_obj_t *b = NULL;
     if (!*p) {
         b = sec(page, N8_ICON_CHIP, "Gerät", NULL);
@@ -2224,6 +2225,11 @@ int n8_ui_settings_current(void) { return ui.set_cat; }
 
 void n8_ui_set_hw_info(const char *text) {
     if (!text) text = "";
+    if (!ui.hw_text) {
+        ui.hw_text = (char *)lv_malloc(HW_TEXT_MAX);
+        if (!ui.hw_text) return;
+        ui.hw_text[0] = 0;
+    }
     if (strcmp(ui.hw_text, text) == 0) return;
     /* gleicher Aufbau (Abschnitte und Namen) → nur die Werte erneuern, sonst Seite neu */
     bool same = ui.set_cat == N8_SET_HARDWARE && ui.hw_n > 0;
@@ -2239,7 +2245,7 @@ void n8_ui_set_hw_info(const char *text) {
         a += na + (ea ? 1 : 0);
         b += nb + (eb ? 1 : 0);
     }
-    snprintf(ui.hw_text, sizeof ui.hw_text, "%s", text);
+    snprintf(ui.hw_text, HW_TEXT_MAX, "%s", text);
     if (same && vals == ui.hw_n) {
         const char *p = ui.hw_text;
         int i = 0;
