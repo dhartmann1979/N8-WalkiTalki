@@ -313,6 +313,8 @@ static uint32_t at_t;
 static int16_t *at_buf;
 static int at_len, at_pos, at_peak;
 static uint32_t at_clips;
+static int16_t *at_raw;  /* Rohaufnahme 16 kHz Stereo für die SD-Karte (nur mit PSRAM) */
+#define AT_RAW_FRAMES (16000 * 3 + 1600)
 #define AT_MAX (AUDIO_TEST_RATE * 3)
 #define AUDIO_TEST_RATE 8000
 
@@ -355,6 +357,10 @@ static void audio_test_loop(uint32_t now) {
         }
         at_len = at_peak = 0;
         at_clips = board_audio_mic_clips();
+        if (sd_present() && board_audio_raw_rate() && psramFound()) {
+            if (!at_raw) at_raw = (int16_t *)ps_malloc(AT_RAW_FRAMES * 4);
+            if (at_raw) board_audio_raw_arm(at_raw, AT_RAW_FRAMES);
+        }
         board_audio_mic(true);
         n8_ui_toast("Ton-Test: Jetzt 3 Sekunden sprechen …", false);
         at_phase = AT_REC;
@@ -369,9 +375,17 @@ static void audio_test_loop(uint32_t now) {
         at_len += n;
         if (now - at_t < 3000 && at_len < AT_MAX) return;
         board_audio_mic(false);
+        int raw_frames = at_raw ? board_audio_raw_stop() : 0;
+        bool wav = false;
+        if (sd_present()) {
+            /* für die Fehlersuche: was gesendet würde (8 kHz) und was vom Wandler kam (Stereo) */
+            wav = sd_write_wav("mikrofon-8k.wav", at_buf, at_len, 1, 8000);
+            if (raw_frames > 0)
+                wav = sd_write_wav("mikrofon-roh.wav", at_raw, raw_frames, 2, board_audio_raw_rate()) && wav;
+        }
         int pct = at_peak * 100 / 32768;
         Serial.printf("Ton-Test: %d Samples aufgenommen (erwartet ~24000), Spitze %d (%d %%)\n", at_len, at_peak, pct);
-        char t[96];
+        char t[128];
         if (at_len < 1000)
             snprintf(t, sizeof t, "Ton-Test: Vom Mikrofon kommen keine Daten (%d)", at_len);
         else if (pct < 2)
@@ -380,6 +394,10 @@ static void audio_test_loop(uint32_t now) {
             snprintf(t, sizeof t, "Ton-Test: Wiedergabe … Mikrofon übersteuert – Regler Mikrofon zurücknehmen");
         else
             snprintf(t, sizeof t, "Ton-Test: Wiedergabe … Mikrofon-Spitze %d %%", pct);
+        if (wav) {
+            size_t l = strlen(t);
+            snprintf(t + l, sizeof t - l, " (WAV auf SD)");
+        }
         n8_ui_toast(t, at_len < 1000 || pct < 2);
         at_pos = 0;
         at_phase = AT_PLAY;

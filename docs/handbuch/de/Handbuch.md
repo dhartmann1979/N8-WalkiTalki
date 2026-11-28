@@ -508,6 +508,15 @@ zurücknehmen und näher ans Mikrofon (beim T-Deck unten neben der Tastatur) spr
 meldet *Mikrofon übersteuert*, wenn schon am Wandler zu viel ankommt; über USB steht alle 10 s
 *übersteuert bisher …*.
 
+**Abtastrate:** Das Mikrofon wird mit **16 kHz** abgetastet. FRN überträgt Sprache aber immer mit GSM 06.10
+bei **8 kHz** (wie alle FRN-Programme); deshalb rechnet das Gerät mit dem Tiefpass aus Schritt 1 auf 8 kHz
+herunter. Höhere Raten kann das Protokoll nicht übertragen.
+
+**Aufnahme zum Nachhören:** Steckt eine SD-Karte, legt *Ton testen* zwei Dateien in `n8-walkitalki` ab:
+`mikrofon-8k.wav` ist der Ton so, wie er gesendet würde, `mikrofon-roh.wav` kommt unverändert vom Wandler
+(16 kHz, Stereo, beide Kanäle). Klingt schon die Rohdatei kratzig, liegt es am Mikrofon oder Wandler,
+sonst an der Aufbereitung danach.
+
 ### Farbprofile und Designs
 
 <p align="center"><img src="../../screenshots/designs.png" alt="Alle Funkgerät-Designs"></p>

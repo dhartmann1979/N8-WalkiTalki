@@ -45,6 +45,8 @@ static int mic_read(int16_t *mono, int max) {
 
 static audio_hw_t hw = {NULL, NULL, NULL};
 
+int board_audio_raw_rate(void) { return 0; }
+
 bool board_audio_init(void) {
     i2s_config_t spk = {};
     spk.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_TX);

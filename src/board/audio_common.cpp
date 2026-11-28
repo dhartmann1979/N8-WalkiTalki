@@ -215,4 +215,27 @@ void board_audio_mic_gain(uint8_t p) {
 }
 uint32_t board_audio_mic_clips(void) { return audio_mic_clips; }
 
+/* Rohaufnahme direkt vom Wandler (vor Kanalwahl, Filter und Verstärkung), für die Fehlersuche */
+static int16_t *volatile raw_buf;
+static volatile int raw_max, raw_len;
+void board_audio_raw_arm(int16_t *buf, int max_frames) {
+    raw_buf = NULL;
+    raw_len = 0;
+    raw_max = max_frames;
+    raw_buf = buf;
+}
+int board_audio_raw_stop(void) {
+    raw_buf = NULL;
+    return raw_len;
+}
+void audio_raw_tap(const int16_t *stereo, int frames) {
+    int16_t *b = raw_buf;
+    if (!b) return;
+    int n = raw_max - raw_len;
+    if (frames < n) n = frames;
+    if (n <= 0) return;
+    memcpy(b + raw_len * 2, stereo, n * 4);
+    raw_len += n;
+}
+
 #endif

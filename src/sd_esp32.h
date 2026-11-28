@@ -19,3 +19,5 @@ bool sd_restore(char *msg, size_t n);
 bool sd_format(char *msg, size_t n);
 /* Einen Durchgang festhalten (Empfang oder eigenes Senden) */
 void sd_log_pass(const char *call, const char *info, const char *room, uint32_t ms, bool own);
+/* Aufnahme als WAV in /sd/n8-walkitalki/<name> schreiben (16 Bit, channels 1 oder 2) */
+bool sd_write_wav(const char *name, const int16_t *data, int frames, int channels, int rate);

@@ -55,6 +55,11 @@ void board_audio_volume(uint8_t percent);
 void board_audio_mic_gain(uint8_t percent);
 /* Anzahl der Samples, die am Wandler übersteuert waren (seit dem Start) */
 uint32_t board_audio_mic_clips(void);
+/* Rohaufnahme vom Mikrofon-Wandler (Stereo, 16 Bit) in buf mitschreiben; stop gibt die Anzahl Frames
+ * zurück. Rate: board_audio_raw_rate() (0 = nicht unterstützt) */
+void board_audio_raw_arm(int16_t *buf, int max_frames);
+int board_audio_raw_stop(void);
+int board_audio_raw_rate(void);
 /* Hat das Gerät ein Mikrofon? */
 bool board_audio_has_mic(void);
 /* Zuletzt gespielte oder aufgenommene Samples für das Oszilloskop; 0 = gerade nichts */

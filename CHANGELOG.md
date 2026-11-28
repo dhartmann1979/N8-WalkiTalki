@@ -3,7 +3,9 @@
 ## 0.4.7 – 2026-11-28
 
 - **PTT-Modus wählbar** (Einstellungen → PTT & Tasten → *Modus*): **Halten** = Senden, solange die Taste gedrückt ist, oder **Umschalten** = drücken an, nochmal aus. Gilt für GPIO-Taster, die Tastatur des T-Deck Pro und die eingebauten PTT-Tasten; die T-Deck-Tastatur kann weiterhin nur umschalten. Der Modus wird gespeichert und auf der SD-Karte mitgesichert.
-- Handbuch 6.2 und Anleitung ergänzt, Bild `tdeck-ptt-einstellung` neu.
+- Mikrofon T-Deck/T-Embed: Der Regler stellt nur noch MIC3/4 ein (dort hängt das Mikrofon), MIC1/2 bleiben auf 0 dB wie im LilyGO-Beispiel. In 0.4.6 rauschten beide Kanäle gleich laut, die automatische Kanalwahl konnte hin- und herspringen und knacken; gewechselt wird jetzt nur noch, wenn der andere Kanal 4× lauter ist, höchstens alle 2 s.
+- **Ton testen schreibt WAV-Dateien auf die SD-Karte**: `n8-walkitalki/mikrofon-8k.wav` (so wie es gesendet würde) und `mikrofon-roh.wav` (16 kHz Stereo direkt vom Wandler). Damit lässt sich am PC nachhören und messen, woher Kratzen kommt.
+- Handbuch 6.2, 9.3 und Anleitung ergänzt, Bild `tdeck-ptt-einstellung` neu.
 
 ## 0.4.6 – 2026-11-28
 

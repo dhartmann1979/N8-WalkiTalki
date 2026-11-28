@@ -316,3 +316,34 @@ bool sd_format(char *msg, size_t n) {
     snprintf(msg, n, ok ? "SD-Karte formatiert" : "Formatieren fehlgeschlagen");
     return ok;
 }
+
+/* ---------------------------------------------------------------- WAV für die Fehlersuche */
+
+static void put32(FILE *f, uint32_t v) { fwrite(&v, 4, 1, f); }
+static void put16(FILE *f, uint16_t v) { fwrite(&v, 2, 1, f); }
+
+bool sd_write_wav(const char *name, const int16_t *data, int frames, int channels, int rate) {
+    if (!present || !data || frames <= 0) return false;
+    mkdir(DIR_N8, 0775);
+    char path[96];
+    snprintf(path, sizeof path, DIR_N8 "/%s", name);
+    FILE *f = fopen(path, "wb");
+    if (!f) return false;
+    uint32_t bytes = (uint32_t)frames * channels * 2;
+    fwrite("RIFF", 1, 4, f);
+    put32(f, 36 + bytes);
+    fwrite("WAVEfmt ", 1, 8, f);
+    put32(f, 16);
+    put16(f, 1);
+    put16(f, (uint16_t)channels);
+    put32(f, (uint32_t)rate);
+    put32(f, (uint32_t)rate * channels * 2);
+    put16(f, (uint16_t)(channels * 2));
+    put16(f, 16);
+    fwrite("data", 1, 4, f);
+    put32(f, bytes);
+    size_t w = fwrite(data, 1, bytes, f);
+    fclose(f);
+    Serial.printf("SD: %s geschrieben (%u Bytes)\n", path, (unsigned)w);
+    return w == bytes;
+}

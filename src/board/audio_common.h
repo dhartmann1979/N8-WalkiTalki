@@ -23,6 +23,8 @@ typedef struct {
 
 /* Zählt Samples, die schon am Wandler voll ausgesteuert waren (vom Geräte-Treiber hochgezählt) */
 extern volatile uint32_t audio_mic_clips;
+/* Rohdaten (16 Bit, Stereo, Rate des Wandlers) für board_audio_raw_arm() abgeben */
+void audio_raw_tap(const int16_t *stereo, int frames);
 
 /* Tasks starten (Kern 0) */
 void audio_start(const audio_hw_t *hw);
