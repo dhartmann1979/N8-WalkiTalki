@@ -105,7 +105,8 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
   Das CYD hat kein Mikrofon, siehe *Geräte*.
 - Ton wird mit GSM 06.10 übertragen, wie bei FRN üblich (8 kHz).
 - **Ton testen** (Einstellungen → Ton): piept zweimal, nimmt danach 3 Sekunden auf und spielt die Aufnahme ab.
-  Die Meldung zeigt, wie laut das Mikrofon war. Im Demo-Betrieb gibt es keinen Empfangston – zum Prüfen also
+  Die Meldung zeigt, wie laut das Mikrofon war. Über USB (115200 Baud) meldet das Gerät außerdem alle
+  10 Sekunden den Pegel beider Mikrofon-Kanäle. Im Demo-Betrieb gibt es keinen Empfangston – zum Prüfen also
   diesen Test nehmen.
 
 ## 3. Bedienung

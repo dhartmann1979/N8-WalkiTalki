@@ -16,6 +16,8 @@
 - Einstellungen → Ton → **Ton testen**: Piepton, 3 s Aufnahme, Wiedergabe; die Meldung nennt die Mikrofon-Spitze.
 - Mikrofon T-Deck/T-Embed: ES7210 wird jetzt genau wie im LilyGO-Beispiel eingestellt (alle vier Eingänge, MIC3/4 mit 37,5 dB, Codec vor I2S). Vorher waren nur MIC1/2 an und die Takte für ADC3/4 aus, deshalb kam kein Ton an.
 - Mikrofon T-Deck/T-Embed und CYD (INMP441): Es wird automatisch der Kanal benutzt, auf dem Signal ankommt; über USB wird alle 10 s der Pegel beider Kanäle gemeldet.
+- Handbuch und Anleitung auf 0.4.1: Mikrofon-Kanal beim INMP441, neue USB-Meldungen zum Mikrofon; PDFs neu, Bilder geprüft.
+- Ab jetzt wieder normale Releases statt Test-Vorabversionen; jedes Release bringt aktuelle Doku, PDFs und Bilder mit.
 
 ## 0.4.0 – Schritt 4: Handbuch
 

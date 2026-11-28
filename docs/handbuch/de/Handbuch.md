@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.0"
+version: "0.4.1"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.0 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.1 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -438,6 +438,8 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
   | WS | GPIO 27 |
   | SD | GPIO 35 |
 
+  Ob L/R an GND oder an 3,3 V hängt, ist egal: Die Software nimmt selbst den Kanal, auf dem Ton ankommt.
+
 - **RGB-LED** auf der Rückseite: blau bei Empfang, rot beim Senden.
 - **BOOT-Taste** gedrückt halten sendet.
 - Keine Akku-Anzeige.
@@ -485,9 +487,14 @@ Am besten aber: als **Issue auf GitHub** melden, mit Foto und Gerätebezeichnung
 Beim Start schreibt das Gerät über USB, was es gefunden hat, z. B.:
 
 ```
+Ton: ES7210 bereit, Takte 0x00, Format 0x60, Verstärkung 10 10 1E 1E
 Ton: Lautsprecher an, Mikrofon an (ES7210)
 N8-WalkiTalki auf T-Deck (320x240), Tastatur: ja, FRN
 ```
+
+Solange das Mikrofon läuft, kommt alle 10 Sekunden eine Zeile wie
+`Mikrofon: Spitze links 0 %, rechts 23 %, benutzt rechts`. Steht dort auf beiden Seiten 0, kommt vom
+Mikrofon nichts an.
 
 Ansehen mit `pio device monitor` oder im ESP Web Flasher unter **Console** (115200 Baud).
 Diese Zeilen helfen bei jeder Fehlermeldung.
