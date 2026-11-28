@@ -3,6 +3,7 @@
 ## 0.4.6 – 2026-11-28
 
 - **Mikrofon nicht mehr kratzig** (T-Deck, T-Deck Plus, T-Embed): Der Verstärker im Mikrofon-Chip ES7210 stand fest auf 37,5 dB. Normale Sprache übersteuerte damit schon den Wandler – es klang kratzig, obwohl es nicht laut war. Jetzt stellt der Regler *Mikrofon* den Chip ein (0 % = 0 dB, 60 % = 30 dB), erst über 30 dB wird digital nachgeholfen (bis 50 dB bei 100 %).
+- **Stream-Puffer für Empfang und Senden**: Empfang startet mit 0,4 s Vorlauf (Puffer bis 3 s), nach einem Aussetzer wird 0,3 s neu gepuffert statt zu knacksen, ein kurzer Rest am Ende wird nicht mehr bis zum nächsten Durchgang liegen gelassen. Senden: Puffer bis 2 s (CYD 0,75 s) statt 0,5 s – vorher gingen bei kurzen WLAN-Hängern Samples verloren, was wie Kratzen klang. Die USB-Ausgabe meldet alle 10 s Belegung, verworfene Samples und Aussetzer.
 - *Ton testen* meldet *Mikrofon übersteuert*, wenn am Wandler zu viel ankommt; die USB-Ausgabe zählt übersteuerte Samples mit.
 - Handbuch 9.3 und Fehlersuche angepasst.
 

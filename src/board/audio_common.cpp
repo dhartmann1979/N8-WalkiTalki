@@ -10,8 +10,20 @@
 board_key_hook_t board_key_hook;
 int board_ptt_gpio = -1;
 
+/* Stream-Puffer für Empfang und Senden. Empfang: Vorlauf, damit Schwankungen im WLAN nicht stottern.
+ * Senden: fängt auf, wenn das Senden über ein schwaches WLAN kurz hängt – vorher gingen dabei Samples
+ * verloren, was wie Kratzen klang. */
+#if defined(BOARD_HAS_PSRAM)
+static AudioRing<24000> play_ring; /* 3 s */
+static AudioRing<16000> rec_ring;  /* 2 s */
+#else
 static AudioRing<8000> play_ring;  /* 1 s */
-static AudioRing<4000> rec_ring;   /* 0,5 s */
+static AudioRing<6000> rec_ring;   /* 0,75 s */
+#endif
+#define PLAY_START   3200  /* 400 ms Vorlauf zu Beginn eines Durchgangs */
+#define PLAY_REFILL  2400  /* 300 ms nach einem Aussetzer */
+static volatile uint32_t play_put_at;      /* wann zuletzt Empfangston kam */
+static volatile uint32_t rx_gaps, tx_lost; /* Aussetzer beim Empfang, verworfene Sende-Samples */
 static volatile bool mic_on, playing;
 static volatile int volume = 80, mic_gain = 60;
 static volatile float mic_digital_db = 15;
@@ -96,12 +108,30 @@ static int dtmf_take(int16_t *out, int max) {
 static void speaker_task(void *) {
     static int16_t buf[AUDIO_CHUNK];
     for (;;) {
-        /* Erst ab 300 ms Vorrat losspielen, damit Schwankungen im WLAN nicht stottern */
-        if (!playing && play_ring.used() >= 2400) playing = true;
-        int n = playing ? play_ring.get(buf, AUDIO_CHUNK) : 0;
+        /* Erst mit Vorrat losspielen. Kommt nichts mehr nach (kurzer Durchgang, Ende), den Rest trotzdem
+         * spielen, statt ihn bis zum nächsten Durchgang liegen zu lassen. */
+        static bool had_gap;
+        int used = play_ring.used();
+        if (!playing && used > 0 &&
+            (used >= (had_gap ? PLAY_REFILL : PLAY_START) || millis() - play_put_at > 250))
+            playing = true;
+        int n = 0;
+        if (playing) {
+            if (used < AUDIO_CHUNK && millis() - play_put_at < 250) {
+                /* Puffer leer, aber es kommt noch etwas: kurz pausieren und neu füllen statt zu knacksen */
+                playing = false;
+                had_gap = true;
+                rx_gaps++;
+            } else {
+                n = play_ring.get(buf, AUDIO_CHUNK);
+            }
+        }
         if (n < AUDIO_CHUNK) {
             memset(buf + n, 0, (AUDIO_CHUNK - n) * 2);
-            if (n == 0) playing = false;
+            if (n == 0 && playing) {
+                playing = false;
+                had_gap = false;  /* Durchgang zu Ende: nächster wieder mit vollem Vorlauf */
+            }
         }
         if (n > 0) scope_tap(buf, AUDIO_CHUNK);  /* vor der Lautstärke: Kurve unabhängig vom Regler */
         int v = volume;
@@ -121,7 +151,14 @@ static void mic_task(void *) {
         }
         mic_dsp.run(buf, n, mic_digital_db);
         scope_tap(buf, n);
-        rec_ring.put(buf, n);
+        int put = rec_ring.put(buf, n);
+        if (put < n) tx_lost += n - put;
+        static uint32_t log_at;
+        if (millis() - log_at > 10000) {
+            log_at = millis();
+            Serial.printf("Ton: Sendepuffer %d ms belegt, verworfen %u Samples; Empfang Aussetzer %u\n",
+                          rec_ring.used() / 8, (unsigned)tx_lost, (unsigned)rx_gaps);
+        }
     }
 }
 
@@ -142,7 +179,10 @@ int board_audio_scope(int16_t *out, int max) {
 
 bool board_audio_has_mic(void) { return hw && hw->mic_read; }
 void board_audio_play(const int16_t *pcm, int n) {
-    if (hw && hw->spk_write) play_ring.put(pcm, n);
+    if (hw && hw->spk_write) {
+        play_ring.put(pcm, n);
+        play_put_at = millis();
+    }
 }
 void board_audio_mic(bool on) {
     if (on) {

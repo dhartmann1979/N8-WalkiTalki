@@ -106,7 +106,9 @@ die Räume des Servers, ein Tipp wechselt hinein. Der Raum wird gespeichert.
 
 ### Ton
 
-- **Lautsprecher**: Empfang beginnt nach etwa 0,3 Sekunden Vorlauf, damit Schwankungen im WLAN nicht stottern.
+- **Stream-Puffer**: Empfang beginnt nach etwa 0,4 Sekunden Vorlauf, damit Schwankungen im WLAN nicht stottern;
+  nach einem Aussetzer wird kurz neu gepuffert statt zu knacksen. Beim Senden fängt ein Puffer von bis zu 2 s
+  (CYD 0,75 s) kurze Hänger im WLAN ab.
 - **Mikrofon**: eingebautes Mikrofon (T-Deck, T-Embed, T-Deck Pro). Gesendet wird, solange PTT gedrückt ist.
   Der Pegel im Display zeigt, wie laut man ankommt – er sollte beim Sprechen im gelben Bereich liegen.
   Das CYD hat kein Mikrofon, siehe *Geräte*.
@@ -318,7 +320,7 @@ LVGL wird beim ersten Bauen automatisch geladen.
 | Autoupdate klappt nicht | Text unter *Einstellungen → System → Update* lesen; bis dahin das `…-ota.bin` von Hand an 0x10000 (siehe *Updates*) |
 | SD-Karte wird nicht erkannt | FAT32 oder exFAT? *Neu einlesen*; notfalls *Formatieren* |
 | Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; die serielle Ausgabe zeigt beim Start, welches Mikrofon gefunden wurde – bitte melden |
-| Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
+| Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,4 s fängt nur kurze Aussetzer ab |
 | Kein Ton | *Einstellungen → Audio → Ton testen*. Piept es nicht, bitte die USB-Ausgabe (115200 Baud) schicken |
 | Display bleibt dunkel | Einmal den Ein/Aus-Knopf oben rechts antippen (schaltet das Display um), Helligkeit prüfen |
 

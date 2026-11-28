@@ -344,7 +344,9 @@ Eingabefeld (z. B. Chat) gehört die Taste dem Text, nicht dem Senden.
 ### 6.3 Empfangen
 
 Spricht jemand im Raum, leuchtet **RX**, das Display zeigt Rufzeichen, Name und Ort. Der Ton beginnt nach
-etwa 0,3 Sekunden – dieser Vorlauf fängt kurze Aussetzer im WLAN ab. Die Lautstärke stellt man unter
+etwa 0,4 Sekunden – dieser Vorlauf (Stream-Puffer) fängt kurze Aussetzer im WLAN ab. Reißt der Strom
+doch ab, wartet das Gerät kurz 0,3 s Vorrat ab, statt zu knacksen. Beim Senden puffert es bis zu 2 s
+(CYD 0,75 s), wenn das WLAN kurz hängt; über USB meldet es alle 10 s Belegung und Aussetzer. Die Lautstärke stellt man unter
 **Audio → Lautstärke** ein.
 
 ### 6.4 Betriebsarten
@@ -591,7 +593,7 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 | SD-Karte wird nicht erkannt | FAT32/exFAT? Fest eingesteckt? **Neu einlesen**; sonst **Formatieren** |
 | Ich höre nichts | **Audio → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |
 | Mikrofon prüfen | **Audio → Ton testen**: Nach dem Piepen 3 s sprechen. Die Meldung nennt die Spitze; *keine Daten* oder *nur Stille* bitte mit der USB-Ausgabe melden |
-| Empfang stottert | WLAN-Empfang verbessern; der Vorlauf von 0,3 s fängt nur kurze Aussetzer ab |
+| Empfang stottert | WLAN-Empfang verbessern; der Vorlauf von 0,4 s fängt nur kurze Aussetzer ab |
 | Chat fehlt | Tastatur richtig gesteckt? Sonst **Chat: Immer an** |
 | *Kein Mikrofon* | CYD hat keins (Kapitel 10) |
 
