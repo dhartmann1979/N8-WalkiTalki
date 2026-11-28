@@ -306,6 +306,7 @@ static int at_phase;
 static uint32_t at_t;
 static int16_t *at_buf;
 static int at_len, at_pos, at_peak;
+static uint32_t at_clips;
 #define AT_MAX (AUDIO_TEST_RATE * 3)
 #define AUDIO_TEST_RATE 8000
 
@@ -347,6 +348,7 @@ static void audio_test_loop(uint32_t now) {
             return;
         }
         at_len = at_peak = 0;
+        at_clips = board_audio_mic_clips();
         board_audio_mic(true);
         n8_ui_toast("Ton-Test: Jetzt 3 Sekunden sprechen …", false);
         at_phase = AT_REC;
@@ -368,6 +370,8 @@ static void audio_test_loop(uint32_t now) {
             snprintf(t, sizeof t, "Ton-Test: Vom Mikrofon kommen keine Daten (%d)", at_len);
         else if (pct < 2)
             snprintf(t, sizeof t, "Ton-Test: Mikrofon liefert nur Stille (Spitze %d %%)", pct);
+        else if (board_audio_mic_clips() - at_clips > 20)
+            snprintf(t, sizeof t, "Ton-Test: Wiedergabe … Mikrofon übersteuert – Regler Mikrofon zurücknehmen");
         else
             snprintf(t, sizeof t, "Ton-Test: Wiedergabe … Mikrofon-Spitze %d %%", pct);
         n8_ui_toast(t, at_len < 1000 || pct < 2);

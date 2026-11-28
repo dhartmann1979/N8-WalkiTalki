@@ -53,6 +53,8 @@ int board_audio_record(int16_t *pcm, int max);
 /* Lautstärke 0..100 und Mikrofonverstärkung 0..100 */
 void board_audio_volume(uint8_t percent);
 void board_audio_mic_gain(uint8_t percent);
+/* Anzahl der Samples, die am Wandler übersteuert waren (seit dem Start) */
+uint32_t board_audio_mic_clips(void);
 /* Hat das Gerät ein Mikrofon? */
 bool board_audio_has_mic(void);
 /* Zuletzt gespielte oder aufgenommene Samples für das Oszilloskop; 0 = gerade nichts */

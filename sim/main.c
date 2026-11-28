@@ -109,7 +109,7 @@ static void render(const shot_t *s, const char *dir) {
         .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
         .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
         .skin = s->skin, .brightness = 80, .volume = 80, .mic_gain = 60, .device_name = s->device,
-        .version = "v0.4.5", .auto_update = true,
+        .version = "v0.4.6", .auto_update = true,
     };
     n8_ui_init(&cfg, NULL);
     n8_account_t acc = {.wifi_ssid = "Funkbude", .wifi_pass = "geheim123", .server = "frn.die-n8schicht.de",

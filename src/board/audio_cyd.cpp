@@ -68,7 +68,7 @@ static int mic_read(int16_t *mono, int max) {
 }
 #endif
 
-static audio_hw_t hw = {spk_write, NULL};
+static audio_hw_t hw = {spk_write, NULL, NULL};
 
 bool board_audio_init(void) {
     i2s_config_t spk = {};

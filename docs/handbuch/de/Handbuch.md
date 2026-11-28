@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.5"
+version: "0.4.6"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.5 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.6 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -486,12 +486,17 @@ Seit 0.4.4 bereitet das Gerät den Mikrofonton auf, bevor er an FRN geht:
 1. **Tiefpass beim Herunterrechnen** auf 8 kHz (39 Abgriffe): Zischen und Rauschen über 4 kHz werden nicht
    mehr als Klirren in den Sprachbereich gespiegelt.
 2. **Hochpass 150 Hz**: nimmt Brummen, Gleichanteil und Griffgeräusche heraus.
-3. **Verstärkung** nach dem Regler *Mikrofon*: 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB.
+3. **Verstärkung** nach dem Regler *Mikrofon*. T-Deck und T-Embed (ES7210): 0 % = 0 dB, 60 % = 30 dB,
+   100 % = 50 dB; bis 30 dB macht das der Verstärker im Mikrofon-Chip, darüber wird digital nachgeholfen.
+   Bis 0.4.5 stand der Chip fest auf 37,5 dB – normale Sprache übersteuerte damit schon den Wandler und
+   klang kratzig, auch wenn sie leise ankam. CYD und T-Deck Pro: 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB.
 4. **Begrenzer**: Laute Stellen werden weich heruntergeregelt statt abgeschnitten – kein Übersteuern mehr.
 5. **Rauschsperre**: In Sprechpausen wird es 12 dB leiser, damit das Grundrauschen nicht durchgeht.
 
-Klingt die Stimme dumpf oder leise, den Regler erhöhen; rauscht es stark, etwas zurücknehmen und näher
-ans Mikrofon (beim T-Deck unten neben der Tastatur) sprechen.
+Klingt die Stimme dumpf oder leise, den Regler erhöhen; klingt sie kratzig oder rauscht es stark, den Regler
+zurücknehmen und näher ans Mikrofon (beim T-Deck unten neben der Tastatur) sprechen. **Audio → Ton testen**
+meldet *Mikrofon übersteuert*, wenn schon am Wandler zu viel ankommt; über USB steht alle 10 s
+*übersteuert bisher …*.
 
 ### Farbprofile und Designs
 
@@ -581,7 +586,7 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es selbst weiter |
 | *falsches Passwort* | Zugangsdaten korrigieren, **Speichern und verbinden** |
 | Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Audio → Mikrofon** erhöhen |
-| Andere hören mich verzerrt | **Audio → Mikrofon** verringern; seit 0.4.4 begrenzt das Gerät selbst (9.3) |
+| Andere hören mich verzerrt oder kratzig | **Audio → Mikrofon** verringern, *Ton testen* meldet Übersteuern (9.3) |
 | Autoupdate klappt nicht | Text unter **System → Update** ansehen (3.4); bis dahin das `…-ota.bin` an 0x10000 von Hand |
 | SD-Karte wird nicht erkannt | FAT32/exFAT? Fest eingesteckt? **Neu einlesen**; sonst **Formatieren** |
 | Ich höre nichts | **Audio → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |

@@ -16,7 +16,13 @@ typedef struct {
     void (*spk_write)(const int16_t *mono, int n);
     /* bis zu max Samples (8 kHz, mono) lesen; blockiert ~20 ms; NULL = kein Mikrofon */
     int (*mic_read)(int16_t *mono, int max);
+    /* optional: Verstärkung im Mikrofon-Chip in dB setzen; gibt die tatsächlich gesetzten dB zurück.
+     * Der Rest bis zur gewünschten Verstärkung wird digital gemacht. NULL = nur digital. */
+    int (*mic_analog_db)(int db);
 } audio_hw_t;
+
+/* Zählt Samples, die schon am Wandler voll ausgesteuert waren (vom Geräte-Treiber hochgezählt) */
+extern volatile uint32_t audio_mic_clips;
 
 /* Tasks starten (Kern 0) */
 void audio_start(const audio_hw_t *hw);
@@ -84,7 +90,7 @@ struct AudioDecim2 {
 
 /* Aufbereitung des Mikrofons (8 kHz) vor dem GSM-Codec:
  *   1. Hochpass 150 Hz (2. Ordnung): nimmt Gleichanteil, Brummen und Trittschall heraus
- *   2. Verstärkung nach Regler: 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB
+ *   2. digitale Verstärkung (was der Mikrofon-Chip nicht selbst macht, siehe audio_common.cpp)
  *   3. Begrenzer: regelt laute Stellen weich herunter statt sie hart abzuschneiden
  *   4. sanfte Rauschsperre: in Sprechpausen 12 dB leiser, damit das Grundrauschen nicht stört */
 struct AudioMicDsp {
@@ -105,10 +111,10 @@ struct AudioMicDsp {
             a2 = (1.0f - al) / a0;
         }
     }
-    /* gain_pct 0…100 wie der Regler „Mikrofon“ */
-    void run(int16_t *s, int n, int gain_pct) {
+    /* gain_db: digitale Verstärkung */
+    void run(int16_t *s, int n, float gain_db) {
         if (b0 == 0) reset();
-        const float g = powf(10.0f, (gain_pct * 0.3f - 3.0f) / 20.0f);
+        const float g = powf(10.0f, gain_db / 20.0f);
         const float thr = 20000.0f;                       /* ab hier begrenzen (-4 dBFS) */
         const float rel = 0.99987f;                       /* Begrenzer lässt in ~1 s wieder los */
         const float gate_on = 450.0f, gate_off = 300.0f;  /* Effektivwert nach Verstärkung */

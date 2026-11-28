@@ -14,6 +14,8 @@ static AudioRing<8000> play_ring;  /* 1 s */
 static AudioRing<4000> rec_ring;   /* 0,5 s */
 static volatile bool mic_on, playing;
 static volatile int volume = 80, mic_gain = 60;
+static volatile float mic_digital_db = 15;
+volatile uint32_t audio_mic_clips;
 static const audio_hw_t *hw;
 static AudioMicDsp mic_dsp;
 static volatile bool mic_reset = true;
@@ -117,7 +119,7 @@ static void mic_task(void *) {
             mic_reset = false;
             mic_dsp.reset();
         }
-        mic_dsp.run(buf, n, mic_gain);
+        mic_dsp.run(buf, n, mic_digital_db);
         scope_tap(buf, n);
         rec_ring.put(buf, n);
     }
@@ -157,6 +159,20 @@ int board_audio_record(int16_t *pcm, int max) {
     return rec_ring.get(pcm, max);
 }
 void board_audio_volume(uint8_t p) { volume = p > 100 ? 100 : p; }
-void board_audio_mic_gain(uint8_t p) { mic_gain = p > 100 ? 100 : p; }
+/* Regler „Mikrofon“: mit Verstärker im Chip (ES7210) 0 % = 0 dB, 60 % = 30 dB, 100 % = 50 dB – davon bis
+ * 30 dB analog im Chip, der Rest digital. Vorher stand der Chip fest auf 37,5 dB; normale Sprache
+ * übersteuerte damit schon den Wandler und klang kratzig, auch wenn sie danach leise war.
+ * Ohne Verstärker im Chip (INMP441, PDM): 0 % = -3 dB, 60 % = +15 dB, 100 % = +27 dB digital. */
+void board_audio_mic_gain(uint8_t p) {
+    mic_gain = p > 100 ? 100 : p;
+    if (hw && hw->mic_analog_db) {
+        int want = mic_gain / 2;
+        int got = hw->mic_analog_db(want);
+        mic_digital_db = (float)(want - got);
+    } else {
+        mic_digital_db = mic_gain * 0.3f - 3.0f;
+    }
+}
+uint32_t board_audio_mic_clips(void) { return audio_mic_clips; }
 
 #endif

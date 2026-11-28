@@ -43,7 +43,7 @@ static int mic_read(int16_t *mono, int max) {
     return decim.run(m, n, mono, 1);
 }
 
-static audio_hw_t hw = {NULL, NULL};
+static audio_hw_t hw = {NULL, NULL, NULL};
 
 bool board_audio_init(void) {
     i2s_config_t spk = {};

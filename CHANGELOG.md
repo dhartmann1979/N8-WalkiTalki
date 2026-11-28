@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.6 – 2026-11-28
+
+- **Mikrofon nicht mehr kratzig** (T-Deck, T-Deck Plus, T-Embed): Der Verstärker im Mikrofon-Chip ES7210 stand fest auf 37,5 dB. Normale Sprache übersteuerte damit schon den Wandler – es klang kratzig, obwohl es nicht laut war. Jetzt stellt der Regler *Mikrofon* den Chip ein (0 % = 0 dB, 60 % = 30 dB), erst über 30 dB wird digital nachgeholfen (bis 50 dB bei 100 %).
+- *Ton testen* meldet *Mikrofon übersteuert*, wenn am Wandler zu viel ankommt; die USB-Ausgabe zählt übersteuerte Samples mit.
+- Handbuch 9.3 und Fehlersuche angepasst.
+
 ## 0.4.5 – 2026-11-28
 
 - **Autoupdate repariert**: Die Anzeige blieb bei „Suche nach Updates …“ stehen. Ursache: Der Update-Task wurde bei jeder Prüfung neu angelegt und fand mit laufender Oberfläche, WLAN und Ton keine 16 KB internen Speicher am Stück mehr – er startete nie, ohne Fehlermeldung. Jetzt wird er gleich beim Einschalten angelegt und wartet auf Aufträge.

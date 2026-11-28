@@ -104,6 +104,16 @@ static bool es7210_init(void) {
     return true;
 }
 
+/* Verstärkung aller vier Eingänge in 3-dB-Stufen, höchstens 30 dB (Stufe 10) */
+static int mic_analog_db(int db) {
+    int step = db / 3;
+    if (step < 0) step = 0;
+    if (step > 10) step = 10;
+    for (int i = 0; i < 4; i++) es_bits(0x43 + i, 0x0F, step);
+    Serial.printf("Ton: Mikrofon-Verstärker %d dB\n", step * 3);
+    return step * 3;
+}
+
 /* ---------------------------------------------------------------- Lesen und Schreiben */
 
 static void spk_write(const int16_t *mono, int n) {
@@ -136,17 +146,22 @@ static int mic_read(int16_t *mono, int max) {
         }
     for (int c = 0; c < 2; c++) lvl[c] = lvl[c] - lvl[c] / 64 + (frames ? sum[c] / frames : 0);
     if (lvl[use_ch ^ 1] > lvl[use_ch] * 2) use_ch ^= 1;
-    for (int i = 0; i < frames; i++) m[i] = st[2 * i + use_ch];
+    static uint32_t clips;
+    for (int i = 0; i < frames; i++) {
+        m[i] = st[2 * i + use_ch];
+        if (m[i] >= 32000 || m[i] <= -32000) clips++;
+    }
+    audio_mic_clips = clips;
     if (millis() - log_at > 10000) {
         log_at = millis();
-        Serial.printf("Mikrofon: Spitze links %d %%, rechts %d %%, benutzt %s\n", pk[0] * 100 / 32768,
-                      pk[1] * 100 / 32768, use_ch ? "rechts" : "links");
+        Serial.printf("Mikrofon: Spitze links %d %%, rechts %d %%, benutzt %s, übersteuert bisher %u\n",
+                      pk[0] * 100 / 32768, pk[1] * 100 / 32768, use_ch ? "rechts" : "links", (unsigned)clips);
         pk[0] = pk[1] = 0;
     }
     return decim.run(m, frames, mono, 1);
 }
 
-static audio_hw_t hw = {spk_write, NULL};
+static audio_hw_t hw = {spk_write, NULL, NULL};
 
 /* ---------------------------------------------------------------- Schnittstelle */
 
@@ -200,7 +215,10 @@ bool board_audio_init(void) {
         have_mic = false;
     }
 
-    if (have_mic) hw.mic_read = mic_read;
+    if (have_mic) {
+        hw.mic_read = mic_read;
+        hw.mic_analog_db = mic_analog_db;
+    }
     audio_start(&hw);
     Serial.printf("Ton: Lautsprecher an, Mikrofon %s\n", have_mic ? "an (ES7210)" : "nicht gefunden");
     return true;
