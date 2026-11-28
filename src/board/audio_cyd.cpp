@@ -36,14 +36,35 @@ static void spk_write(const int16_t *mono, int n) {
 #if CYD_MIC
 static AudioDecim2 decim;
 
+/* Beide Kanäle lesen und den nehmen, der Signal trägt: je nach ESP-IDF-Fassung und L/R-Pin
+ * landet das INMP441 links oder rechts. */
 static int mic_read(int16_t *mono, int max) {
-    static int32_t raw[AUDIO_CHUNK * 2];
+    static int32_t raw[AUDIO_CHUNK * 4];
+    static int32_t m[AUDIO_CHUNK * 2];
+    static uint32_t lvl[2], log_at;
+    static int use_ch, pk[2];
     if (max > AUDIO_CHUNK) max = AUDIO_CHUNK;
     size_t rd = 0;
-    i2s_read(I2S_NUM_1, raw, max * 2 * 4, &rd, portMAX_DELAY);
-    int n = (int)(rd / 4);
-    for (int i = 0; i < n; i++) raw[i] >>= 14;  /* 24 Bit links ausgerichtet → leise 16 Bit, etwas angehoben */
-    return decim.run(raw, n, mono, 1);
+    i2s_read(I2S_NUM_1, raw, max * 2 * 8, &rd, portMAX_DELAY);
+    int frames = (int)(rd / 8);
+    uint32_t sum[2] = {0, 0};
+    for (int i = 0; i < frames; i++)
+        for (int c = 0; c < 2; c++) {
+            int32_t v = raw[2 * i + c] >> 14;  /* 24 Bit links ausgerichtet → 16 Bit, etwas angehoben */
+            raw[2 * i + c] = v;
+            int a = v < 0 ? -v : v;
+            sum[c] += a;
+            if (a > pk[c]) pk[c] = a;
+        }
+    for (int c = 0; c < 2; c++) lvl[c] = lvl[c] - lvl[c] / 64 + (frames ? sum[c] / frames : 0);
+    if (lvl[use_ch ^ 1] > lvl[use_ch] * 2) use_ch ^= 1;
+    for (int i = 0; i < frames; i++) m[i] = raw[2 * i + use_ch];
+    if (millis() - log_at > 10000) {
+        log_at = millis();
+        Serial.printf("Mikrofon: Spitze links %d, rechts %d, benutzt %s\n", pk[0], pk[1], use_ch ? "rechts" : "links");
+        pk[0] = pk[1] = 0;
+    }
+    return decim.run(m, frames, mono, 1);
 }
 #endif
 
@@ -69,11 +90,12 @@ bool board_audio_init(void) {
     mc.mode = (i2s_mode_t)(I2S_MODE_MASTER | I2S_MODE_RX);
     mc.sample_rate = 16000;
     mc.bits_per_sample = I2S_BITS_PER_SAMPLE_32BIT;
-    mc.channel_format = I2S_CHANNEL_FMT_ONLY_LEFT;
+    mc.channel_format = I2S_CHANNEL_FMT_RIGHT_LEFT;
     mc.communication_format = I2S_COMM_FORMAT_STAND_I2S;
     mc.intr_alloc_flags = ESP_INTR_FLAG_LEVEL1;
     mc.dma_buf_count = 4;
     mc.dma_buf_len = AUDIO_CHUNK * 2;
+    mc.use_apll = false;
     if (i2s_driver_install(I2S_NUM_1, &mc, 0, NULL) == ESP_OK) {
         i2s_pin_config_t mp = {};
         mp.mck_io_num = I2S_PIN_NO_CHANGE;
