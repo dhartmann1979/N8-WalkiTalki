@@ -27,6 +27,7 @@ static board_info_t board;
 static n8_model_t model;
 static Preferences prefs;
 static bool demo;
+static bool pk_mode_toggle;  /* PTT-Hardware-Taste: Umschalten statt Halten (Einstellung „pttmode“) */
 
 static uint32_t tick_cb(void) { return millis(); }
 
@@ -143,7 +144,6 @@ enum { PK_NONE, PK_KEY, PK_GPIO };
 static uint8_t pk_type;
 static uint32_t pk_val;
 static volatile bool pk_key_down;  /* Zustand über die Tastatur */
-static bool pk_mode_toggle;        /* Hardware-Taste: Umschalten statt Halten (Einstellung „pttmode“) */
 static uint32_t pk_learn_until;
 static uint8_t pk_learn_high;      /* Bitmaske: Kandidaten, die beim Start des Anlernens HIGH waren */
 
