@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="de"><head><meta charset="utf-8">
+<!-- Gezeichnete Geräte-Mockups für die Produktbilder. Wird von make_produktbilder.js gerendert. -->
+<style>
+  html,body{margin:0;padding:0}
+  body{width:1600px;height:1200px;overflow:hidden;font-family:Inter,sans-serif}
+  body.bg{background:radial-gradient(ellipse at 50% 38%,#24324a 0%,#121a29 55%,#070b12 100%)}
+  body.bg::after{content:"";position:absolute;left:0;right:0;bottom:0;height:300px;
+    background:linear-gradient(180deg,transparent,rgba(0,0,0,.35))}
+  .stage{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;gap:110px}
+  .scr{position:relative;overflow:hidden;background:#000}
+  .scr img{display:block;width:100%;height:100%;image-rendering:pixelated}
+  .scr::after{content:"";position:absolute;inset:0;pointer-events:none;
+    background:linear-gradient(125deg,rgba(255,255,255,.13) 0%,rgba(255,255,255,.04) 32%,transparent 33%,transparent 100%)}
+  .shadow{filter:drop-shadow(0 40px 50px rgba(0,0,0,.55)) drop-shadow(0 8px 12px rgba(0,0,0,.4))}
+
+  /* ---------- T-Deck: Handgerät mit Tastatur und Trackball ---------- */
+  .tdeck{position:relative;width:1000px;height:860px;border-radius:70px 70px 110px 110px;
+    background:linear-gradient(160deg,#3a3d44 0%,#23252b 40%,#17181c 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.18),inset 0 -6px 14px rgba(0,0,0,.6)}
+  .tdeck .bezel{position:absolute;left:150px;top:48px;width:700px;height:540px;border-radius:26px;
+    background:#08090b;box-shadow:inset 0 0 0 2px #2c2f36,0 2px 0 rgba(255,255,255,.06)}
+  .tdeck .scr{position:absolute;left:30px;top:30px;width:640px;height:480px;border-radius:6px}
+  .tdeck .ball{position:absolute;left:470px;top:612px;width:60px;height:60px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#fff 0%,#c9ccd3 25%,#6b707a 70%,#2c2f35 100%);
+    box-shadow:0 0 0 8px #1a1b1f,0 0 0 10px #3a3d44}
+  .tdeck .kbd{position:absolute;left:95px;top:690px;width:810px;display:grid;
+    grid-template-columns:repeat(10,1fr);gap:9px 12px}
+  .tdeck .key{height:34px;border-radius:12px 12px 16px 16px;
+    background:linear-gradient(180deg,#4b4f58,#2b2e34);box-shadow:0 2px 0 #0c0d10,inset 0 1px 0 rgba(255,255,255,.2);
+    color:#e6e8ec;font:600 17px/34px Inter,sans-serif;text-align:center}
+  .tdeck .key.w{grid-column:span 4}
+  .tdeck .grill{position:absolute;top:610px;width:120px;height:44px;
+    background:radial-gradient(circle,#050506 2.4px,transparent 3px) 0 0/12px 12px;opacity:.9}
+  .tdeck .btn{position:absolute;right:-8px;top:160px;width:12px;height:70px;border-radius:4px;background:#2b2d33}
+  .tdeck .usb{position:absolute;left:460px;bottom:-6px;width:80px;height:14px;border-radius:6px;background:#0c0d10}
+
+  /* ---------- CYD 2,8": gelbe Platine mit Display ---------- */
+  .cyd{position:relative;width:600px;height:1000px;border-radius:18px;
+    background:linear-gradient(150deg,#f1c731 0%,#e0b21c 55%,#c89a10 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.35),inset 0 -4px 10px rgba(80,50,0,.35)}
+  .cyd .hole{position:absolute;width:44px;height:44px;border-radius:50%;
+    background:radial-gradient(circle,#1a1408 0 13px,#d8d2bf 14px 19px,#b38c12 20px)}
+  .cyd .lcd{position:absolute;left:36px;top:110px;width:528px;height:760px;border-radius:6px;
+    background:linear-gradient(180deg,#1b1c20,#0b0c0e);box-shadow:0 3px 6px rgba(0,0,0,.45)}
+  .cyd .scr{position:absolute;left:24px;top:30px;width:480px;height:640px}
+  .cyd .flex{position:absolute;left:190px;bottom:-14px;width:148px;height:22px;border-radius:0 0 6px 6px;
+    background:linear-gradient(180deg,#b06a12,#7d4a08)}
+  .cyd .led{position:absolute;left:470px;top:918px;width:26px;height:22px;border-radius:4px;background:#fafafa;
+    box-shadow:0 0 0 3px #d9d9d9}
+  .cyd .smd{position:absolute;height:12px;width:24px;border-radius:2px;background:#5e4a2a;
+    box-shadow:inset 3px 0 0 #c9c9c9,inset -3px 0 0 #c9c9c9}
+  .cyd .silk{position:absolute;color:#fff7d6;font:600 18px/1 "DejaVu Sans Mono",monospace;opacity:.85}
+  .cyd .usb{position:absolute;left:258px;bottom:-10px;width:84px;height:30px;border-radius:5px;
+    background:linear-gradient(180deg,#e5e7ea,#9ea3aa);box-shadow:inset 0 -3px 0 rgba(0,0,0,.25)}
+
+  /* ---------- T-Embed CC1101: Stab mit Drehknopf ---------- */
+  .tembed{position:relative;width:440px;height:1200px;border-radius:120px 120px 70px 70px;
+    background:linear-gradient(120deg,#33363d 0%,#1d1f24 50%,#121316 100%);
+    box-shadow:inset 0 2px 0 rgba(255,255,255,.16),inset 0 -6px 14px rgba(0,0,0,.6)}
+  .tembed .ring{position:absolute;left:60px;top:40px;width:320px;height:320px;border-radius:50%;
+    background:conic-gradient(from 0deg,#3a7bff,#9b3dff,#ff3d9b,#ff9b3a,#3dff9b,#3ac8ff,#3a7bff);
+    filter:blur(1px);box-shadow:0 0 40px rgba(90,140,255,.55)}
+  .tembed .knob{position:absolute;left:80px;top:60px;width:280px;height:280px;border-radius:50%;
+    background:repeating-conic-gradient(#2a2c31 0deg 4deg,#3c3f46 4deg 8deg);
+    box-shadow:0 0 0 6px #121316,inset 0 0 0 30px rgba(0,0,0,.0)}
+  .tembed .cap{position:absolute;left:135px;top:115px;width:170px;height:170px;border-radius:50%;
+    background:radial-gradient(circle at 35% 30%,#5a5e67 0%,#2b2e34 60%,#17181b 100%);
+    box-shadow:0 4px 10px rgba(0,0,0,.6),inset 0 1px 0 rgba(255,255,255,.2)}
+  .tembed .bezel{position:absolute;left:36px;top:400px;width:368px;height:690px;border-radius:22px;background:#08090b;
+    box-shadow:inset 0 0 0 2px #2c2f36}
+  .tembed .scr{position:absolute;left:14px;top:25px;width:340px;height:640px}
+  .tembed .grill{position:absolute;left:160px;top:1120px;width:120px;height:40px;
+    background:radial-gradient(circle,#050506 2.4px,transparent 3px) 0 0/12px 12px}
+  .tembed .btn{position:absolute;left:-8px;top:600px;width:12px;height:80px;border-radius:4px;background:#2b2d33}
+  .tembed .sma{position:absolute;right:40px;top:-60px;width:44px;height:80px;border-radius:6px;
+    background:linear-gradient(90deg,#c69a3a,#f1d27a 45%,#9c7424)}
+</style></head>
+<body class="bg">
+<div class="stage" id="stage"></div>
+<script>
+const KEYS=["Q","W","E","R","T","Y","U","I","O","P","A","S","D","F","G","H","J","K","L","⌫","alt","Z","X","C","V","B","N","M","$","↵"];
+function tdeck(img){
+  const keys=KEYS.map(k=>`<div class="key">${k}</div>`).join("")+
+    `<div class="key">aA</div><div class="key">0</div><div class="key">🎤</div><div class="key w">␣</div><div class="key">sym</div><div class="key">.</div><div class="key">⇧</div>`;
+  return `<div class="tdeck shadow"><div class="btn"></div><div class="usb"></div>
+    <div class="bezel"><div class="scr"><img src="${img}"></div></div>
+    <div class="grill" style="left:200px"></div><div class="grill" style="left:680px"></div>
+    <div class="ball"></div><div class="kbd">${keys}</div></div>`;
+}
+function cyd(img){
+  const holes=[[20,20],[536,20],[20,936],[536,936]].map(([x,y])=>`<div class="hole" style="left:${x}px;top:${y}px"></div>`).join("");
+  const smd=[[120,40],[160,40],[200,40],[400,60],[440,60],[110,905],[150,905],[350,930],[390,930]].map(([x,y])=>`<div class="smd" style="left:${x}px;top:${y}px"></div>`).join("");
+  return `<div class="cyd shadow">${holes}${smd}<div class="usb"></div>
+    <div class="silk" style="left:250px;top:44px">2.8" TFT</div>
+    <div class="silk" style="left:90px;top:940px">BOOT</div><div class="silk" style="left:190px;top:940px">RST</div>
+    <div class="led"></div>
+    <div class="lcd"><div class="scr"><img src="${img}"></div><div class="flex"></div></div></div>`;
+}
+function tembed(img){
+  // 170x320 Pixel, 2× Pixel = 340×640
+  return `<div class="tembed shadow"><div class="sma"></div><div class="btn"></div>
+    <div class="ring"></div><div class="knob"></div><div class="cap"></div>
+    <div class="bezel"><div class="scr"><img src="${img}"></div></div>
+    <div class="grill"></div></div>`;
+}
+window.scene=function(s){
+  if(s.transparent) document.body.classList.remove("bg");
+  const st=document.getElementById("stage");
+  st.innerHTML=s.items.map(it=>`<div style="zoom:${it.scale||1};${it.style||""}">${({tdeck,cyd,tembed})[it.dev](it.img)}</div>`).join("");
+  st.style.gap=(s.gap??110)+"px";
+  return Promise.all([...document.images].map(i=>i.complete?1:new Promise(r=>{i.onload=i.onerror=r})));
+};
+</script></body></html>
