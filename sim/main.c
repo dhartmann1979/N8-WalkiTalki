@@ -3,6 +3,7 @@
 //
 //   n8sim <Ausgabeordner>
 
+#include <math.h>
 #include <png.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -336,10 +337,74 @@ static int swipe_test(const char *dir) {
     return fails;
 }
 
+/* ---- Animation für die Produktbilder: Empfang, Pause, Senden – 10 Bilder pro Sekunde ----
+ *   n8sim --anim <Ordner> <Name> <Breite> <Höhe> <Tastatur 0/1> <PTT-Taste 0/1>
+ * schreibt <Ordner>/<Name>-000.png … */
+static int anim(int argc, char **argv) {
+    if (argc < 8) return 2;
+    const char *dir = argv[2], *name = argv[3];
+    int w = atoi(argv[4]), h = atoi(argv[5]);
+    bool kb = atoi(argv[6]), pk = atoi(argv[7]);
+    shot_t s = {"anim-start", name, w, h, kb, pk, true, false, 0, 0, N8_PAGE_RADIO, SC_IDLE, N8_MODE_QRV};
+    render(&s, dir);
+    n8_model_t m;
+    demo_init(&m);
+    int n;
+    n8_station_t list[16];
+    memcpy(list, demo_stations(&n), sizeof(n8_station_t) * n);
+    if (kb) m.unread = 1;
+    const int FRAMES = 96;
+    uint32_t seed = 12345;
+    int16_t pcm[800];
+    for (int f = 0; f < FRAMES; f++) {
+        double t = f / 10.0;
+        bool rx = t >= 0.8 && t < 4.6, tx = t >= 5.4 && t < 8.8;
+        m.rx = rx;
+        m.tx = tx;
+        list[0].talking = rx;
+        n8_ui_set_stations(list, n);
+        /* Sprachähnliche Hüllkurve: Silben mit 3–5 Hz, dazu etwas Zufall */
+        seed = seed * 1103515245u + 12345u;
+        double env = 0.55 + 0.45 * sin(t * 2 * 3.14159 * (rx ? 3.3 : 4.1)) * sin(t * 2 * 3.14159 * 0.9 + 1.0);
+        env = env < 0.1 ? 0.1 : env;
+        env *= 0.8 + 0.2 * ((seed >> 16) % 100) / 100.0;
+        if (rx) {
+            strcpy(m.callsign, "DL2XYZ");
+            strcpy(m.info, "Anke · Bielefeld - Mitte");
+            m.talk_ms = 18000 + (uint32_t)((t - 0.8) * 1000);
+        } else if (tx) {
+            strcpy(m.callsign, "DO1ADN");
+            strcpy(m.info, "Du sendest");
+            m.talk_ms = (uint32_t)((t - 5.4) * 1000);
+        }
+        m.level = (rx || tx) ? (uint8_t)(35 + 60 * env) : 0;
+        n8_ui_update(&m);
+        if (rx || tx) {
+            double f0 = rx ? 180 : 130;
+            for (int i = 0; i < 800; i++) {
+                double x = (f * 800 + i) / 8000.0;
+                double v = sin(2 * 3.14159 * f0 * x) + 0.6 * sin(2 * 3.14159 * f0 * 2.02 * x + 0.5) +
+                           0.35 * sin(2 * 3.14159 * f0 * 3.1 * x + 1.3);
+                pcm[i] = (int16_t)(v * 9000 * env * (0.7 + 0.3 * sin(2 * 3.14159 * 7 * x)));
+            }
+            n8_ui_scope_push(pcm, 800);
+        }
+        now_ms += 100;
+        lv_timer_handler();
+        lv_refr_now(disp);
+        char path[512];
+        snprintf(path, sizeof path, "%s/%s-%03d.png", dir, name, f);
+        save_png(path);
+    }
+    printf("  %s: %d Bilder %dx%d\n", name, FRAMES, w, h);
+    return 0;
+}
+
 int main(int argc, char **argv) {
     lv_init();
     lv_tick_set_cb(tick_cb);
     if (argc > 2 && !strcmp(argv[1], "--wischtest")) return swipe_test(argv[2]) ? 1 : 0;
+    if (argc > 1 && !strcmp(argv[1], "--anim")) return anim(argc, argv);
     const char *dir = argc > 1 ? argv[1] : ".";
 
     const shot_t shots[] = {

@@ -1,7 +1,26 @@
 # Galerie – Produktbilder
 
-So sieht N8-WalkiTalki auf den unterstützten Geräten aus. Die Geräte sind gezeichnete
-Mockups (keine Herstellerfotos); auf den Displays sind echte Bildschirmfotos aus dem Simulator.
+So sieht N8-WalkiTalki auf den unterstützten Geräten aus.
+
+## Live auf echten Geräten
+
+Animiert: erst empfängt das Gerät (DL2XYZ spricht, Pegel und Oszilloskop laufen mit), dann sendet
+es selbst (magenta). Die Displays stammen aus dem Simulator und sind perspektivisch in Fotos der
+Geräte eingesetzt.
+
+| LilyGO T-Deck | CYD 2,8" | LilyGO T-Embed CC1101 |
+|:---:|:---:|:---:|
+| ![T-Deck mit N8-WalkiTalki, animiert](tdeck-foto.gif) | ![CYD mit N8-WalkiTalki, animiert](cyd-foto.gif) | ![T-Embed CC1101 mit N8-WalkiTalki, animiert](tembed-foto.gif) |
+| [GIF](tdeck-foto.gif) · [Standbild](tdeck-foto.jpg) | [GIF](cyd-foto.gif) · [Standbild](cyd-foto.jpg) | [GIF](tembed-foto.gif) · [Standbild](tembed-foto.jpg) |
+
+Gerätefotos: T-Deck und T-Embed © LILYGO (Herstellerfotos), CYD aus
+[ESP32-Cheap-Yellow-Display](https://github.com/witnessmenow/ESP32-Cheap-Yellow-Display) (MIT).
+Details in [QUELLEN.md](../../tools/produktbilder/QUELLEN.md).
+
+## Gezeichnete Mockups
+
+Die Geräte hier sind selbst gezeichnet (frei von fremden Bildrechten); auf den Displays sind
+echte Bildschirmfotos aus dem Simulator.
 
 Jedes Bild gibt es zweimal:
 - **`.jpg`** mit dunklem Hintergrund, 2400×1800 – fertig für Galerie, Webseite oder Handbuch
@@ -42,4 +61,7 @@ tools/produktbilder/make.sh
 
 Das Skript baut den Simulator, rendert die Geräte aus
 [`tools/produktbilder/geraete.html`](../../tools/produktbilder/geraete.html) mit Playwright/Chromium
-und legt die Bilder hier ab. Nötig sind CMake, libpng, Node.js mit Playwright und Python mit Pillow.
+und legt die Bilder hier ab. Für die Foto-GIFs schreibt `n8sim --anim` 96 Bilder (Empfang, Senden),
+die [`fotos.py`](../../tools/produktbilder/fotos.py) perspektivisch in die Gerätefotos einsetzt;
+ffmpeg baut daraus das GIF. Nötig sind CMake, libpng, Node.js mit Playwright, Python mit Pillow und
+NumPy sowie ffmpeg.

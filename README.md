@@ -14,7 +14,7 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
   <a href="CHANGELOG.md">📝 Änderungen</a>
 </p>
 
-<p align="center"><a href="docs/galerie/README.md"><img src="docs/galerie/familie.jpg" width="720" alt="N8-WalkiTalki auf CYD, T-Deck und T-Embed"></a></p>
+<p align="center"><a href="docs/galerie/README.md"><img src="docs/galerie/tdeck-foto.gif" height="300" alt="N8-WalkiTalki auf dem T-Deck"> <img src="docs/galerie/cyd-foto.gif" height="300" alt="N8-WalkiTalki auf dem CYD"> <img src="docs/galerie/tembed-foto.gif" height="300" alt="N8-WalkiTalki auf dem T-Embed CC1101"></a></p>
 
 <p align="center"><img src="docs/screenshots/geraete.png" alt="Funk-Ansicht auf T-Deck, CYD 2,8&quot;, T-Embed, CYD 3,5&quot; und T-Deck Pro"></p>
 
