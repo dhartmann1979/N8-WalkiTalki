@@ -111,6 +111,8 @@ static const uint8_t lcd_init_seq[] = {
     LCD_END};
 #endif
 
+void board_set_rotation(uint8_t r) { lcd_spi_rotate(r); }
+
 void board_set_brightness(uint8_t percent) { ledcWrite(BL_CH, percent * 255 / 100); }
 
 /* ---------------------------------------------------------------- Touch */

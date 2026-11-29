@@ -80,7 +80,7 @@ static void epd_refresh(void) {
         epd.displayWindow(dx1, dy1, dx2 - dx1 + 1, dy2 - dy1 + 1);
     }
     dirty = false;
-    dx1 = LCD_W, dy1 = LCD_H, dx2 = dy2 = -1;
+    dx1 = dy1 = 10000, dx2 = dy2 = -1;
     last_refresh = millis();
 }
 
@@ -100,6 +100,16 @@ static void display_init(void) {
 }
 
 /* Kein Licht am E-Paper */
+/* GxEPD2 dreht beim Zeichnen (Adafruit-GFX: im Uhrzeigersinn); LVGL zählt andersherum */
+void board_set_rotation(uint8_t cw) {
+    cw &= 3;
+    uint8_t r = (uint8_t)((4 - cw) & 3);
+    epd.setRotation(cw);
+    epd.fillScreen(GxEPD_WHITE);
+    partials = EPD_FULL_EVERY;  /* nächstes Bild komplett, sonst bleiben Reste der alten Lage */
+    lv_display_set_rotation(lv_display_get_default(), (lv_display_rotation_t)r);
+}
+
 void board_set_brightness(uint8_t percent) { (void)percent; }
 
 /* ---------------------------------------------------------------- I2C-Hilfen (16-Bit-Register) */

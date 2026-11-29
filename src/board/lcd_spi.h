@@ -32,3 +32,6 @@ typedef struct {
 } lcd_spi_cfg_t;
 
 lv_display_t *lcd_spi_init(const lcd_spi_cfg_t *cfg);
+/* Bild um cw × 90° im Uhrzeigersinn drehen (0..3). Der Controller dreht selbst
+ * (MADCTL), LVGL tauscht die Auflösung und rechnet Touch-Punkte um – kostet keine Rechenzeit. */
+void lcd_spi_rotate(uint8_t cw);

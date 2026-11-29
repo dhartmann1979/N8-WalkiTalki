@@ -23,7 +23,8 @@ typedef enum {
 } n8_layout_t;
 
 typedef struct {
-    uint16_t width, height;
+    uint16_t width, height;  /* in der aktuellen Ausrichtung */
+    uint8_t rotation;      /* 0..3 × 90° gegenüber der Grundlage des Geräts (Einstellungen → Darstellung) */
     bool has_touch;
     bool has_keyboard;     /* Tastatur erkannt → Chat bei „Automatisch“ sichtbar */
     bool has_ptt_key;      /* PTT über eine Taste am Gerät (Bildschirm-PTT bleibt zusätzlich) */

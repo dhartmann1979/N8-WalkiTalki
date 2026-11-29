@@ -100,6 +100,10 @@ static void on_settings(const n8_ui_config_t *cfg) {
     prefs.putUChar("vol", cfg->volume);
     prefs.putUChar("micgain", cfg->mic_gain);
     prefs.putBool("autoupd", cfg->auto_update);
+    if (cfg->rotation != prefs.getUChar("rot", 0)) {
+        prefs.putUChar("rot", cfg->rotation);
+        board_set_rotation(cfg->rotation);
+    }
     board_set_brightness(cfg->brightness);
     board_audio_volume(cfg->volume);
     board_audio_mic_gain(cfg->mic_gain);
@@ -559,7 +563,7 @@ static void hw_info(void) {
     size_t l = 0;
 #define ADD(...) l += snprintf(t + l, l < tsz ? tsz - l : 0, __VA_ARGS__)
     ADD("#Gerät\nModell\t%s (%s)\n", board.name, N8_ENV_NAME);
-    ADD("Display\t%u×%u%s%s\n", board.width, board.height, board.has_touch ? ", Touch" : "",
+    ADD("Display\t%u×%u%s%s\n", (unsigned)lv_display_get_horizontal_resolution(NULL), (unsigned)lv_display_get_vertical_resolution(NULL), board.has_touch ? ", Touch" : "",
         board.monochrome ? ", E-Paper" : "");
     ADD("Tastatur\t%s\n", board.has_keyboard ? (board.kb_release ? "ja (mit Loslassen)" : "ja") : "nein");
     char pk[32];
@@ -637,8 +641,10 @@ void setup() {
     prefs.begin("n8", false);
     board_audio_mic_clock(prefs.getUChar("micclk", 0));
     n8_ui_config_t cfg = {};
-    cfg.width = board.width;
-    cfg.height = board.height;
+    cfg.rotation = prefs.getUChar("rot", 0) & 3;
+    if (cfg.rotation) board_set_rotation(cfg.rotation);
+    cfg.width = (uint16_t)lv_display_get_horizontal_resolution(NULL);
+    cfg.height = (uint16_t)lv_display_get_vertical_resolution(NULL);
     cfg.has_touch = board.has_touch;
     cfg.has_keyboard = board.has_keyboard;
     cfg.has_ptt_key = board.has_ptt_key;

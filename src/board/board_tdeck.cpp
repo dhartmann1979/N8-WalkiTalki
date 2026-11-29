@@ -93,6 +93,8 @@ static void display_init(void) {
 }
 
 /* Hintergrundbeleuchtung: Treiber mit 16 Stufen, gesteuert über Pulse (wie im LilyGO-Beispiel) */
+void board_set_rotation(uint8_t r) { lcd_spi_rotate(r); }
+
 void board_set_brightness(uint8_t percent) {
     static uint8_t level = 0;
     const uint8_t steps = 16;

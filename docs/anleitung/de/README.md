@@ -226,7 +226,8 @@ zeigen rechts, wie viel eingestellt ist (*80 %*, *+30 dB*).
 - **Audio**: *Ton testen*, Lautstärke in %, Mikrofon-Verstärkung in dB (mit Aufteilung Chip/digital).
 - **PTT & Tasten**: Senden auf eine Taste legen (Anlernen), Belegung löschen, *Halten* oder *Umschalten*.
 - **Darstellung**: Farbprofil (N8 Night, Ocean, Aurora, Ember, Violet, Graphite, Daylight), Funkgerät-Design,
-  Chat (Automatisch, Immer, Aus), Helligkeit in %.
+  Chat (Automatisch, Immer, Aus), Helligkeit in %, **Ausrichtung** (0°, 90°, 180°, 270° im Uhrzeigersinn;
+  die Oberfläche ordnet sich für hochkant oder quer neu an, Touch dreht mit).
 - **Update & Version**: eigene Version, *Jetzt prüfen*, automatische Updates *An/Aus*.
 - **Daten & SD-Karte**: Kartentyp, Größe, belegter Platz. **Sichern** schreibt alle Einstellungen nach
   `n8-walkitalki/einstellungen.txt` auf der Karte, **Wiederherstellen** holt sie zurück und startet neu,

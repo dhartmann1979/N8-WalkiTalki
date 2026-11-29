@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.12"
+version: "0.4.13"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.12 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.4.13 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -451,7 +451,7 @@ Die Einstellungen sind seit 0.4.9 **genau so aufgebaut wie im N8-Client auf dem 
 | | **Netz & WLAN** | Verbindung mit WLAN, IP-Adresse und **WLAN-Signal** in dBm; WLAN-Name, Passwort, **Suchen** (4.2) |
 | | **Audio** | **Schnelltest** (*Ton testen*, 11.1), **Wiedergabe** (Lautstärke in %), **Mikrofon** (Verstärkung in dB, 9.3) |
 | | **PTT & Tasten** | **Sendetaste**: Anlernen, Löschen, *Halten* oder *Umschalten* (6.2) |
-| | **Darstellung** | **Stilvorlagen** (Farbprofil, Funkgerät), **Chat** (Automatisch, Immer, Aus – Kapitel 7), **Display** (Helligkeit in %) |
+| | **Darstellung** | **Stilvorlagen** (Farbprofil, Funkgerät), **Chat** (Automatisch, Immer, Aus – Kapitel 7), **Display** (Helligkeit in %, **Ausrichtung** 0°/90°/180°/270°, 9.5) |
 | System | **Update & Version** | Version, *Jetzt prüfen*, automatische Updates *An/Aus* (3.4) |
 | | **Daten & SD-Karte** | Karte, Platz, Datenbank, *Neu einlesen*, *Formatieren*; *Sichern*, *Wiederherstellen* (9.2) |
 | | **Hardware** | Gerät, Prozessor & Speicher, Mikrofon, Akku & Netz (9.4) |
@@ -558,6 +558,21 @@ das Design das Funkgerät selbst. Beides lässt sich frei kombinieren.
 <p align="center"><img src="../../screenshots/tdeck-daylight.png" alt="Farbprofil Daylight"></p>
 
 ---
+
+### 9.5 Display drehen
+
+<p align="center"><img src="../../screenshots/tdeck-darstellung.png" alt="Ausrichtung in Darstellung"></p>
+
+Unter **Darstellung → Display → Ausrichtung** lässt sich das Bild in 90°-Schritten **im Uhrzeigersinn**
+drehen (*0°*, *90°*, *180°*, *270°*). 0° ist die übliche Lage des Geräts. Die Oberfläche baut sich sofort
+neu auf und ordnet sich für die neue Lage an: hochkant stehen Funkdisplay und PTT untereinander, quer
+nebeneinander, beim flachen T-Embed bleibt nur das Funkdisplay. Touch dreht mit, Trackball und
+Drehknopf sind ohnehin richtungslos. Die Wahl bleibt nach dem Neustart erhalten und steht in der
+SD-Sicherung. Das Display dreht im Controller selbst, das kostet keine Rechenzeit; am E-Paper (T-Deck Pro)
+wird nach dem Drehen einmal komplett neu gezeichnet.
+
+<p align="center"><img src="../../screenshots/tdeck-hochkant.png" alt="T-Deck hochkant"> <img src="../../screenshots/tdeck-hochkant-chat.png" alt="Chat am T-Deck hochkant"> <img src="../../screenshots/cyd-quer.png" alt="CYD 2,8 quer"></p>
+<p align="center"><img src="../../screenshots/tembed-cc1101-quer.png" alt="T-Embed CC1101 quer"></p>
 
 ## 10. Die Geräte im Einzelnen
 

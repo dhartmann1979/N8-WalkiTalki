@@ -42,6 +42,10 @@ bool board_keyboard_present(void);
 /* Akkustand 0..100 oder -1, wenn kein Akku. */
 int board_battery_percent(void);
 
+/* Bild um r × 90° im Uhrzeigersinn drehen (0..3), gegenüber der Grundlage des Geräts; Breite und Höhe danach über
+ * lv_display_get_horizontal/vertical_resolution. Touch-Punkte rechnet LVGL selbst um. */
+void board_set_rotation(uint8_t r);
+
 /* Helligkeit 0..100 */
 void board_set_brightness(uint8_t percent);
 

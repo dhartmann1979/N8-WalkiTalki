@@ -52,7 +52,7 @@ static int save_png(const char *path) {
 
 typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
 
-typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET, EX_CAT_AUDIO, EX_CAT_HW, EX_CAT_UPDATE } extra_t;
+typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET, EX_CAT_AUDIO, EX_CAT_HW, EX_CAT_UPDATE, EX_CAT_LOOK } extra_t;
 
 typedef struct {
     const char *file, *device;
@@ -63,6 +63,7 @@ typedef struct {
     scene_state_t state;
     n8_mode_t mode;
     extra_t extra;
+    int rot;  /* Einstellungen → Darstellung → Ausrichtung (w/h sind schon gedreht) */
 } shot_t;
 
 /* Regler „Mikrofon“ wie am T-Deck: halbe Prozent in dB, davon bis 30 dB in 3-dB-Stufen im ES7210 */
@@ -138,7 +139,7 @@ static void render(const shot_t *s, const char *dir) {
         .width = s->w, .height = s->h, .has_touch = true, .has_keyboard = s->keyboard, .has_ptt_key = s->ptt_key,
         .has_battery = s->battery, .monochrome = s->mono, .chat_mode = N8_CHAT_AUTO, .preset = s->preset,
         .skin = s->skin, .brightness = 80, .volume = 80, .mic_gain = 60, .device_name = s->device,
-        .version = "v0.4.12", .auto_update = true,
+        .version = "v0.4.13", .auto_update = true, .rotation = (uint8_t)s->rot,
     };
     n8_ui_callbacks_t cb = {.mic_gain_text = mic_text};
     n8_ui_init(&cfg, &cb);
@@ -162,6 +163,7 @@ static void render(const shot_t *s, const char *dir) {
         case EX_CAT_SD: cat = N8_SET_DATA; break;
         case EX_CAT_HW: cat = N8_SET_HARDWARE; break;
         case EX_CAT_UPDATE: cat = N8_SET_UPDATE; break;
+        case EX_CAT_LOOK: cat = N8_SET_LOOK; break;
         default: break;
     }
     if (!strcmp(s->file, "wischtest")) cat = N8_SET_ALL;
@@ -212,6 +214,10 @@ static void render(const shot_t *s, const char *dir) {
         lv_obj_update_layout(scr);
         lv_obj_t *sl = find_type(settings, &lv_slider_class, 0);  /* Lautstärke, danach Mikrofon */
         if (sl) scroll_top(sl, 70);
+    } else if (s->extra == EX_CAT_LOOK) {
+        lv_obj_update_layout(scr);
+        lv_obj_t *sl = find_type(settings, &lv_slider_class, 0);  /* Helligkeit, darunter Ausrichtung */
+        if (sl) scroll_top(sl, 80);
     } else if (s->extra == EX_ROOMS) {
         n8_ui_open_rooms();
     } else if (s->extra == EX_DTMF) {
@@ -364,6 +370,12 @@ int main(int argc, char **argv) {
         {"tembed-320x170", "T-Embed", 320, 170, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
         /* T-Embed CC1101: hochkant 170×320 */
         {"tembed-cc1101", "T-Embed CC1101", 170, 320, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV},
+        /* Gedreht (Einstellungen → Darstellung → Ausrichtung) */
+        {"tdeck-hochkant", "T-Deck Plus", 240, 320, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV, EX_NONE, 1},
+        {"tdeck-hochkant-chat", "T-Deck Plus", 240, 320, true, true, true, false, 0, 0, N8_PAGE_CHAT, SC_IDLE, N8_MODE_QRV, EX_NONE, 1},
+        {"tdeck-darstellung", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_LOOK, 0},
+        {"tembed-cc1101-quer", "T-Embed CC1101", 320, 170, false, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV, EX_NONE, 1},
+        {"cyd-quer", "CYD 2,8\"", 320, 240, false, false, false, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV, EX_NONE, 1},
         {"tembed-cc1101-einstellungen", "T-Embed CC1101", 170, 320, false, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
         /* Einstellungen: WLAN und FRN-Konto, Raumwahl, Bildschirmtastatur */
         {"tdeck-wlan", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_SCROLL_WLAN},

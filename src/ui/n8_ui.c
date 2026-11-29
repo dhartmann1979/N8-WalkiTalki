@@ -1170,6 +1170,14 @@ static void settings_apply(intptr_t which, int v) {
         case 4: ui.cfg.volume = (uint8_t)v; break;
         case 5: ui.cfg.mic_gain = (uint8_t)v; break;
         case 6: ui.cfg.auto_update = v == 0; break;
+        case 8:
+            if (((v ^ ui.cfg.rotation) & 1) != 0) {
+                uint16_t t = ui.cfg.width;
+                ui.cfg.width = ui.cfg.height;
+                ui.cfg.height = t;
+            }
+            ui.cfg.rotation = (uint8_t)(v & 3);
+            break;
         case 7:
             ui.cfg.ptt_mode_toggle = v == 1;
             ui.cfg.ptt_toggle = ui.cfg.ptt_toggle_forced || ui.cfg.ptt_mode_toggle;
@@ -1177,7 +1185,7 @@ static void settings_apply(intptr_t which, int v) {
     }
     if (which >= 3 && which <= 5) slider_text(which, v);
     if (ui.cb.settings_changed) ui.cb.settings_changed(&ui.cfg);
-    if (which < 3 || which == 7) {
+    if (which < 3 || which == 7 || which == 8) {
         /* Farben, Funkgerät, Chat und PTT-Anzeige wirken auf alle Seiten: neu aufbauen – erst nach dem
          * Ereignis, weil dabei auch das gerade bediente Element gelöscht wird */
         lv_async_call(rebuild_async, NULL);
@@ -1663,7 +1671,7 @@ static const struct {
     {"Netz & WLAN", "WLAN, Verbindung, Signal", N8_ICON_WIFI, "wlan wifi ssid internet", C_NET, 0, pg_net},
     {"Audio", "Lautstärke, Mikrofon, Test", N8_ICON_SPEAKER, "ton lautsprecher mikrofon test verstärkung", C_AUDIO, 0, pg_audio},
     {"PTT & Tasten", "Sendetaste, Halten oder Umschalten", N8_ICON_KEYBOARD, "sendetaste taste umschalten halten", C_PTT, 0, pg_ptt},
-    {"Darstellung", "Stilvorlagen, Funk-Ansicht, Chat, Helligkeit", N8_ICON_PALETTE, "farbe design farbprofil funkgerät chat helligkeit", C_LOOK, 0, pg_look},
+    {"Darstellung", "Stilvorlagen, Funk-Ansicht, Chat, Display", N8_ICON_PALETTE, "farbe design farbprofil funkgerät chat helligkeit display drehen ausrichtung hochkant quer", C_LOOK, 0, pg_look},
     {"Update & Version", "Version, automatische Updates", N8_ICON_ROTATE, "update version firmware", C_SYSTEM, 1, pg_update},
     {"Daten & SD-Karte", "Sichern, Wiederherstellen, Datenbank", N8_ICON_SDCARD, "sd karte sichern backup datenbank formatieren", C_SYSTEM, 1, pg_data},
     {"Hardware", "Gerät, Prozessor, Speicher, Mikrofon", N8_ICON_CHIP, "hardware chip speicher psram akku mac", C_SYSTEM, 1, pg_hardware},
@@ -2095,8 +2103,12 @@ static void pg_look(lv_obj_t *page) {
     static const char *const co[] = {"Automatisch", "Immer", "Aus"};
     segmented(b, co, 3, ui.cfg.chat_mode, 2);
     para(b, "Automatisch: nur mit Tastatur", true);
-    b = sec(page, N8_ICON_SUN, "Display", "Helligkeit der Hintergrundbeleuchtung");
+    b = sec(page, N8_ICON_SUN, "Display", "Helligkeit und Ausrichtung");
     slider(b, "Helligkeit", 5, ui.cfg.brightness, 3, NULL);
+    label(b, ui.m.f_bold, ui.look.text, "Ausrichtung");
+    static const char *const ro[] = {"0°", "90°", "180°", "270°"};
+    segmented(b, ro, 4, ui.cfg.rotation & 3, 8);
+    para(b, "Dreht das Bild im Uhrzeigersinn; Touch dreht mit, die Oberfläche ordnet sich neu an.", true);
 }
 
 static void pg_update(lv_obj_t *page) {

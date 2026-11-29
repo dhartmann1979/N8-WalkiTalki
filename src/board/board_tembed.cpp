@@ -84,6 +84,8 @@ static const uint8_t lcd_init_seq[] = {
     0x13, 0,            /* Normalbetrieb */
     LCD_END};
 
+void board_set_rotation(uint8_t r) { lcd_spi_rotate(r); }
+
 void board_set_brightness(uint8_t percent) { ledcWrite(BL_CH, percent * 255 / 100); }
 
 /* ---------------------------------------------------------------- Drehknopf */

@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.13 – 2026-11-29
+
+- **Display drehen**: *Einstellungen → Darstellung → Display → Ausrichtung* dreht das Bild in 90°-Schritten im Uhrzeigersinn (0°, 90°, 180°, 270°), auf allen Geräten. Die Oberfläche baut sich sofort für die neue Lage auf (hochkant, quer oder flach), Touch-Punkte drehen mit. Bei den Farbdisplays dreht der Display-Controller selbst (MADCTL), das kostet keine Rechenzeit; das E-Paper des T-Deck Pro zeichnet nach dem Drehen einmal komplett neu. Gespeichert und in der SD-Sicherung.
+- *Hardware → Display* zeigt die Auflösung in der aktuellen Lage.
+- Handbuch 9.5, Anleitung; neue Bilder `tdeck-darstellung`, `tdeck-hochkant`, `tdeck-hochkant-chat`, `tembed-cc1101-quer`, `cyd-quer`.
+
 ## 0.4.12 – 2026-11-29
 
 - **T-Embed: SD-Karte wird erkannt.** Für das T-Embed gab es noch keinen Kartenleser-Treiber, daher hieß es immer *Keine SD-Karte*. Beim CC1101 hängt die Karte jetzt am SPI-Bus des Displays (SCK 11, MISO 10, MOSI 9, CS 13), beim älteren T-Embed an einem eigenen Bus (SCK 40, MISO 38, MOSI 41, CS 39). Sichern, Wiederherstellen, Formatieren und Aufnahmen von *Ton testen* gehen damit auch hier.
