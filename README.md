@@ -10,7 +10,8 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
   <a href="docs/handbuch/de/Handbuch.md">📖 Handbuch</a> ·
   <a href="docs/anleitung/de/README.md">📘 Anleitung</a> ·
   <a href="docs/plan.md">🗺️ Plan</a> ·
-  <a href="CHANGELOG.md">📝 Änderungen</a>
+  <a href="CHANGELOG.md">📝 Änderungen</a> ·
+  <a href="IMPRESSUM.md">⚖️ Impressum</a>
 </p>
 
 <p align="center"><img src="docs/screenshots/geraete.png" alt="Funk-Ansicht auf T-Deck, CYD 2,8&quot;, T-Embed, CYD 3,5&quot; und T-Deck Pro"></p>

@@ -52,7 +52,7 @@ static int save_png(const char *path) {
 
 typedef enum { SC_IDLE, SC_RX, SC_TX } scene_state_t;
 
-typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET, EX_CAT_AUDIO, EX_CAT_HW, EX_CAT_UPDATE, EX_CAT_LOOK } extra_t;
+typedef enum { EX_NONE, EX_SCROLL_WLAN, EX_SCROLL_FRN, EX_ROOMS, EX_KEYBOARD, EX_SCROLL_TON, EX_ENC_KEYBOARD, EX_DTMF, EX_PTT_KEY, EX_PTT_SETTINGS, EX_CAT_SD, EX_CAT_NET, EX_CAT_AUDIO, EX_CAT_HW, EX_CAT_UPDATE, EX_CAT_LOOK, EX_CAT_ABOUT } extra_t;
 
 typedef struct {
     const char *file, *device;
@@ -83,6 +83,17 @@ static void mic_text(uint8_t p, char *v, int vn, char *d, int dn) {
     "Verstärkung\t+30 dB (30 dB Chip + 0 dB digital)\nBit-Güte\t3,41 (sauber)\n#Akku & Netz\n"           \
     "Akku\t78 % · 3,98 V\nWLAN\tFunkbude · −58 dBm · Kanal 6\nIP-Adresse\t192.168.1.42\n"                \
     "MAC\t34:85:18:A1:B2:C3\nSD-Karte\tSDHC 14,8 GB"
+
+/* sichtbares Label mit genau diesem Text suchen (z. B. die Überschrift „Impressum“) */
+static lv_obj_t *find_text(lv_obj_t *o, const char *txt) {
+    if (lv_obj_has_flag(o, LV_OBJ_FLAG_HIDDEN)) return NULL;
+    if (lv_obj_check_type(o, &lv_label_class) && !strcmp(lv_label_get_text(o), txt)) return o;
+    for (uint32_t i = 0; i < lv_obj_get_child_count(o); i++) {
+        lv_obj_t *r = find_text(lv_obj_get_child(o, (int32_t)i), txt);
+        if (r) return r;
+    }
+    return NULL;
+}
 
 /* Objekt o oben in seiner scrollbaren Seite zeigen (Abstand off) */
 static void scroll_top(lv_obj_t *o, int off) {
@@ -163,6 +174,7 @@ static void render(const shot_t *s, const char *dir) {
         case EX_CAT_SD: cat = N8_SET_DATA; break;
         case EX_CAT_HW: cat = N8_SET_HARDWARE; break;
         case EX_CAT_UPDATE: cat = N8_SET_UPDATE; break;
+        case EX_CAT_ABOUT: cat = N8_SET_ABOUT; break;
         case EX_CAT_LOOK: cat = N8_SET_LOOK; break;
         default: break;
     }
@@ -218,6 +230,10 @@ static void render(const shot_t *s, const char *dir) {
         lv_obj_update_layout(scr);
         lv_obj_t *sl = find_type(settings, &lv_slider_class, 0);  /* Helligkeit, darunter Ausrichtung */
         if (sl) scroll_top(sl, 80);
+    } else if (s->extra == EX_CAT_ABOUT) {
+        lv_obj_update_layout(scr);
+        lv_obj_t *t = find_text(settings, "Impressum");     /* ⚖️ Impressum & Datenschutz */
+        if (t) scroll_top(t, 30);
     } else if (s->extra == EX_ROOMS) {
         n8_ui_open_rooms();
     } else if (s->extra == EX_DTMF) {
@@ -389,6 +405,7 @@ int main(int argc, char **argv) {
         {"tdeck-audio", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_AUDIO},
         {"tdeck-hardware", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_HW},
         {"tdeck-update", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_UPDATE},
+        {"cyd-ueber", "CYD 3,5\"", 320, 480, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_ABOUT},
         {"cyd-einstellungen", "CYD 2,8\"", 240, 320, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV},
         {"cyd-hardware", "CYD 3,5\"", 320, 480, false, false, false, false, 0, 0, N8_PAGE_SETTINGS, SC_IDLE, N8_MODE_QRV, EX_CAT_HW},
         {"tdeck-ptt-taste", "T-Deck Plus", 320, 240, true, true, true, false, 0, 0, N8_PAGE_RADIO, SC_RX, N8_MODE_QRV, EX_PTT_KEY},
