@@ -128,7 +128,9 @@ LilyGO-Geräte brauchen keinen.
 30 Sekunden nach dem Verbinden mit dem WLAN und danach **zu jeder vollen Stunde** schaut es nach (solange
 die Uhrzeit aus dem Netz noch fehlt: stündlich ab dem Start). Läuft gerade ein Durchgang, wird direkt danach
 geprüft. Gibt es eine neuere Version, lädt es nur das Programm (`…-ota.bin`), startet neu und behält
-**WLAN, FRN-Konto und alle Einstellungen**. Unter **Einstellungen → Update & Version** stehen die eigene Version, der
+**WLAN, FRN-Konto und alle Einstellungen**. Ab **0.4.15** lädt es nur noch über eine **geprüfte HTTPS-Verbindung**: Das Zertifikat von
+GitHub wird gegen fest eingebaute Wurzelzertifikate geprüft (Sectigo/USERTrust, DigiCert, ISRG). Passt es nicht, bricht das Update mit
+einer Meldung ab, statt ein fremdes Image zu laden. Unter **Einstellungen → Update & Version** stehen die eigene Version, der
 letzte Stand und der Knopf **Jetzt prüfen**; *Automatisch: Aus* schaltet das selbstständige Laden ab.
 Vorabversionen (z. B. `v0.4.1-test4`) werden nicht automatisch verteilt.
 

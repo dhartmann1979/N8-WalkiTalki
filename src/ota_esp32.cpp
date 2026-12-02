@@ -1,5 +1,6 @@
 // Siehe ota_esp32.h
 #include "ota_esp32.h"
+#include "github_roots.h"
 
 #include <Arduino.h>
 #include <HTTPClient.h>
@@ -94,7 +95,7 @@ static bool latest_tag_redirect(char *tag, size_t n) {
     redir_diag[0] = 0;
     set_status(false, "Frage github.com … (RAM %u KB)", heap_kb());
     WiFiClientSecure tls;
-    tls.setInsecure();
+    tls.setCACert(N8_GITHUB_ROOTS);
     tls.setHandshakeTimeout(20);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
@@ -120,7 +121,7 @@ static bool latest_tag_redirect(char *tag, size_t n) {
 static bool latest_tag_api(char *tag, size_t n) {
     set_status(false, "Frage GitHub-API … (github.com: %s)", redir_diag[0] ? redir_diag : "?");
     WiFiClientSecure tls;
-    tls.setInsecure();  /* GitHub wechselt Zertifikate; das Image prüft der Bootloader selbst */
+    tls.setCACert(N8_GITHUB_ROOTS);  /* Zertifikat wird geprüft (Wurzeln in github_roots.h) */
     tls.setHandshakeTimeout(20);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
@@ -180,7 +181,7 @@ static void download(const char *tag, const char *url) {
     String loc;
     {
         WiFiClientSecure tls;
-        tls.setInsecure();
+        tls.setCACert(N8_GITHUB_ROOTS);
         tls.setHandshakeTimeout(20);
         HTTPClient http;
         http.setUserAgent("N8-WalkiTalki");
@@ -212,7 +213,7 @@ static void download(const char *tag, const char *url) {
         }
     }
     WiFiClientSecure tls;
-    tls.setInsecure();
+    tls.setCACert(N8_GITHUB_ROOTS);
     tls.setHandshakeTimeout(20);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");

@@ -1,5 +1,12 @@
 # Änderungen
 
+## 0.4.15 – 2026-12-02
+
+- **🔒 Sicherheit verbessert – Updates nur über geprüfte Verbindung:** Das Gerät prüft beim Update jetzt das Zertifikat von GitHub
+  (github.com, API und Download-Server) gegen fest eingebaute Wurzelzertifikate (`include/github_roots.h`: Sectigo/USERTrust, DigiCert,
+  ISRG). Bisher wurde die TLS-Verbindung ohne Prüfung aufgebaut. Passt das Zertifikat nicht, bricht das Update mit Meldung ab.
+- Handbuch 3.4 und Anleitung (Updates) ergänzt.
+
 ## 0.4.14 – 2026-11-30
 
 - **⚖️ Impressum & Datenschutz** (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen): *Einstellungen → Über* zeigt nach Version und Lizenzen das **Impressum** (Dennis Prohl · Die N8schicht, info(at)auf-der-nachtschicht.de, Verantwortlicher nach § 18 Abs. 2 MStV) und eine kurze **Datenschutzerklärung**: was auf dem Gerät und der SD-Karte bleibt, welche Verbindungen es gibt (FRN-Server, Zeitserver pool.ntp.org/time.google.com, GitHub für Updates), keine Werbung, kein Tracking, Rechte nach DSGVO. Hinweis: für die FRN-Server ist deren Betreiber verantwortlich (N8-Systeme: `/impressum`, `/datenschutz`).

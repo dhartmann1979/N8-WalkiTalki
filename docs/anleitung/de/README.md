@@ -36,7 +36,8 @@
 
 Das Gerät holt neue Versionen **selbst** von GitHub (Einstellungen → Update & Version, automatische Updates *An*): kurz nach dem
 Verbinden mit dem WLAN und danach zu jeder vollen Stunde. Es lädt nur das
-Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort; klappt es nicht, steht dort der genaue
+Programm und behält alle Einstellungen – ab 0.4.15 nur über eine geprüfte HTTPS-Verbindung (Zertifikat von GitHub wird gegen eingebaute
+Wurzelzertifikate geprüft). *Jetzt prüfen* sucht sofort; klappt es nicht, steht dort der genaue
 Grund (z. B. *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*). Bis 0.4.4 blieb die Prüfung manchmal bei
 *Suche nach Updates …* stehen oder meldete *SSL – Memory allocation failed*; ab 0.4.5 ist das behoben – einmal von Hand aufspielen (siehe unten).
 
