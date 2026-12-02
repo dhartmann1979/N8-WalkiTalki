@@ -155,6 +155,17 @@ jede Stufe (*Frage github.com …*, *Frage GitHub-API …*, *Lade … %*) und be
 Stelle es hängt, z. B. *keine Antwort seit 60 s bei „Frage github.com …“*, *github.com nicht erreichbar*, *Download-Server antwortet 403*
 oder *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*. Diesen Text bitte bei Fehlermeldungen mitschicken.
 
+> 🔒 **Ab 0.5.0 nur noch mit geprüftem Zertifikat.** Jede Verbindung des Autoupdates (github.com, GitHub-API,
+> Download-Server) prüft das Zertifikat des Servers gegen die Wurzelzertifikate von Mozilla, die im Gerät
+> eingebaut sind – wie ein Browser. Vorher lief die Verbindung zwar verschlüsselt, aber ungeprüft: ein Angreifer im
+> selben WLAN hätte sich als GitHub ausgeben und ein fremdes Programm unterschieben können. Weil die Prüfung die
+> richtige Uhrzeit braucht, wartet das Gerät bis zu 15 Sekunden auf die Zeit aus dem Netz (*Warte auf die Uhrzeit (NTP) …*).
+> Mögliche neue Meldungen: *keine Uhrzeit (NTP) – Zertifikate lassen sich nicht prüfen* (Zeitserver gesperrt?
+> Später noch einmal *Jetzt prüfen*) und *github.com nicht erreichbar (… X509 – Certificate verification failed …)* –
+> dann schiebt sich etwas zwischen Gerät und GitHub (Firmen- oder Hotel-WLAN mit Filter); in einem anderen WLAN versuchen.
+> Die Verbindung zum FRN-Server bleibt wie bisher unverschlüsselt: Das FRN-Protokoll kennt keine Verschlüsselung,
+> und das Gerät soll mit jedem FRN-Server funktionieren.
+
 > Beim CYD hat sich mit 0.4.1 die Aufteilung des Speichers geändert (Platz für das Autoupdate). Einmal muss
 > deshalb das volle Image an 0x0, danach geht es automatisch.
 
@@ -579,7 +590,7 @@ wird nach dem Drehen einmal komplett neu gezeichnet.
 Unter **Einstellungen → Über** stehen nach Version und Lizenzen das **Impressum** (Dennis Prohl · Die N8schicht,
 info(at)auf-der-nachtschicht.de) und die **Datenschutzerklärung** des Geräts: WLAN-Zugang, FRN-Konto und Einstellungen bleiben
 auf dem Gerät und in der Sicherung auf deiner SD-Karte; Verbindungen gibt es nur zum eingetragenen FRN-Server, zu Zeitservern
-und für Updates zu GitHub. Für die FRN-Server ist deren Betreiber verantwortlich – N8-Systeme zeigen dessen Angaben unter
+und für Updates zu GitHub (nur HTTPS mit geprüftem Zertifikat). Für die FRN-Server ist deren Betreiber verantwortlich – N8-Systeme zeigen dessen Angaben unter
 `/impressum` und `/datenschutz`.
 
 <p align="center"><img src="../../screenshots/cyd-ueber.png" alt="Über: Impressum und Datenschutz"></p>
@@ -674,6 +685,7 @@ und für Updates zu GitHub. Für die FRN-Server ist deren Betreiber verantwortli
 | Andere hören mich nicht | Betriebsart **QRV**? Pegel beim Sprechen sichtbar? **Audio → Mikrofon** erhöhen |
 | Andere hören mich verzerrt oder kratzig | **Audio → Ton testen**: meldet es *Bits gestört*, stellt das Gerät den Takt selbst um – noch einmal testen. Sonst **Audio → Mikrofon** verringern (9.3) |
 | Autoupdate klappt nicht | Text unter **Update & Version** ansehen (3.4); bis dahin das `…-ota.bin` an 0x10000 von Hand |
+| Update: *Certificate verification failed* oder *keine Uhrzeit (NTP)* | WLAN filtert GitHub oder Zeitserver – anderes WLAN probieren (3.4) |
 | SD-Karte wird nicht erkannt | FAT32/exFAT? Fest eingesteckt? **Neu einlesen**; sonst **Formatieren** |
 | Ich höre nichts | **Audio → Ton testen**: Piept es? Dann liegt es an der Verbindung, nicht am Lautsprecher. Im Demo-Betrieb gibt es keinen Empfangston. Betriebsart nicht **QRT**? Beim CYD Lautsprecher an SPEAK? |
 | Mikrofon prüfen | **Audio → Ton testen**: Nach dem Piepen 3 s sprechen. Die Meldung nennt die Spitze; *keine Daten* oder *nur Stille* bitte mit der USB-Ausgabe melden |

@@ -40,6 +40,11 @@ Programm und behält alle Einstellungen. *Jetzt prüfen* sucht sofort; klappt es
 Grund (z. B. *Verbindung bei 40 % abgebrochen – WLAN zu schwach?*). Bis 0.4.4 blieb die Prüfung manchmal bei
 *Suche nach Updates …* stehen oder meldete *SSL – Memory allocation failed*; ab 0.4.5 ist das behoben – einmal von Hand aufspielen (siehe unten).
 
+🔒 **Ab 0.5.0 prüft das Gerät das Zertifikat von GitHub** (eingebaute Wurzelzertifikate von Mozilla, wie im Browser). So kann
+niemand im WLAN ein fremdes Programm unterschieben. Dafür braucht es die Uhrzeit aus dem Netz – das Gerät wartet bis zu 15 s darauf.
+Meldet es *Certificate verification failed* oder *keine Uhrzeit (NTP)*, filtert das WLAN GitHub bzw. die Zeitserver: anderes WLAN
+probieren. Die FRN-Verbindung bleibt unverschlüsselt (das FRN-Protokoll kennt keine Verschlüsselung).
+
 **Von Hand ohne Datenverlust:** beim Release `n8-walkitalki-<gerät>-ota.bin` laden (T-Deck: `…-tdeck-ota.bin`,
 T-Deck Plus: `…-tdeck-plus-ota.bin`), im ESP Web Flasher verbinden, **kein** *Erase Flash*, Adresse
 **0x10000** eintragen, Datei wählen, *Program*. WLAN, FRN-Konto und alle Einstellungen bleiben erhalten.
@@ -329,6 +334,7 @@ LVGL wird beim ersten Bauen automatisch geladen.
 | *Server nicht erreichbar* | Server und Port prüfen; das Gerät versucht es von selbst weiter |
 | *falsches Passwort* o. ä. | Zugangsdaten korrigieren und *Speichern und verbinden* |
 | Autoupdate klappt nicht | Text unter *Einstellungen → Update & Version* lesen; bis dahin das `…-ota.bin` von Hand an 0x10000 (siehe *Updates*) |
+| Update: *Certificate verification failed* / *keine Uhrzeit (NTP)* | WLAN filtert GitHub oder die Zeitserver – anderes WLAN probieren |
 | SD-Karte wird nicht erkannt | FAT32 oder exFAT? *Neu einlesen*; notfalls *Formatieren* |
 | Andere hören mich nicht oder sehr leise | Pegel im Display beim Sprechen beobachten; die serielle Ausgabe zeigt beim Start, welches Mikrofon gefunden wurde – bitte melden |
 | Empfang stottert | WLAN-Empfang prüfen; der Vorlauf von 0,4 s fängt nur kurze Aussetzer ab |

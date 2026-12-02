@@ -1,5 +1,18 @@
 # Änderungen
 
+## 0.5.0 – 2026-12-02
+
+- **🔒 Autoupdate nur noch mit geprüftem Zertifikat:** Alle Verbindungen zu github.com, zur GitHub-API und zum Download-Server
+  prüfen jetzt das Zertifikat des Servers (vorher `setInsecure()` – verschlüsselt, aber ungeprüft; ein Angreifer im WLAN hätte
+  ein fremdes Image unterschieben können). Eingebaut sind die Wurzelzertifikate von Mozilla (`src/ca_bundle.h`, ~55 KB im
+  Flash, im RAM nur eine Zeigertabelle), gebaut mit `tools/ca_bundle/make_ca_bundle.py` aus `tools/ca_bundle/mozilla.pem`
+  (Stand Oktober 2026) und `extra.pem` (AAA Certificate Services, DigiCert Global Root CA – noch in Ketten von GitHub im Umlauf).
+- Umleitungen beim Download werden nur noch auf `https://` befolgt.
+- Vor dem ersten Abruf wartet das Gerät bis zu 15 s auf die Uhrzeit (NTP), denn ohne Uhrzeit lässt sich ein Zertifikat
+  nicht prüfen. Fehlermeldungen nennen jetzt auch den Grund von mbedTLS (z. B. *X509 – Certificate verification failed*).
+- Die FRN-Verbindung bleibt unverändert (das FRN-Protokoll kennt keine Verschlüsselung).
+- Handbuch 3.4, 9.6 und Fehlertabelle, Anleitung *Updates*, `THIRD_PARTY_NOTICES.md` ergänzt.
+
 ## 0.4.14 – 2026-11-30
 
 - **⚖️ Impressum & Datenschutz** (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen): *Einstellungen → Über* zeigt nach Version und Lizenzen das **Impressum** (Dennis Prohl · Die N8schicht, info(at)auf-der-nachtschicht.de, Verantwortlicher nach § 18 Abs. 2 MStV) und eine kurze **Datenschutzerklärung**: was auf dem Gerät und der SD-Karte bleibt, welche Verbindungen es gibt (FRN-Server, Zeitserver pool.ntp.org/time.google.com, GitHub für Updates), keine Werbung, kein Tracking, Rechte nach DSGVO. Hinweis: für die FRN-Server ist deren Betreiber verantwortlich (N8-Systeme: `/impressum`, `/datenschutz`).

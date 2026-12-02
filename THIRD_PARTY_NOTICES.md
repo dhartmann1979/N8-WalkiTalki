@@ -11,3 +11,4 @@ Das N8-WalkiTalki selbst steht unter der GNU GPL v3 (siehe `LICENSE`). Es enthä
 | Font Awesome Free 6 | Icons | Icons CC BY 4.0, Schrift SIL OFL 1.1, siehe `assets/fonts/FontAwesome-LICENSE.txt` |
 | [libgsm](https://github.com/timothytylee/libgsm) 1.0.16 | GSM 06.10 Sprachcodec (`lib/gsm`) | eigene freie Lizenz (TU Berlin), siehe `lib/gsm/COPYRIGHT` |
 | N8-Logo, Farbprofile, Designs | aus dem N8-Client | GPL v3 |
+| Mozilla CA Certificate Store (über [ESP-IDF](https://github.com/espressif/esp-idf/tree/master/components/mbedtls/esp_crt_bundle)) | Wurzelzertifikate für die Zertifikatsprüfung beim Autoupdate (`tools/ca_bundle`, `src/ca_bundle.h`) | MPL 2.0 |

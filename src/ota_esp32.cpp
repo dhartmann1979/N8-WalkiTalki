@@ -8,6 +8,9 @@
 #include <WiFiClientSecure.h>
 #include <esp_heap_caps.h>
 #include <mbedtls/platform.h>
+#include <time.h>
+
+#include "ca_bundle.h"
 
 #ifndef N8_ENV
 #define N8_ENV ""  /* Name des Images (tdeck, cyd28 …), kommt aus dem CI; leer = kein Autoupdate */
@@ -90,12 +93,40 @@ static char redir_diag[48];  /* was github.com bei Weg 1 geantwortet hat, für d
 
 static unsigned heap_kb(void) { return (unsigned)(heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL) / 1024); }
 
+/* 🔒 Seit 0.5.0: jede Verbindung prüft das Zertifikat des Servers gegen die Wurzelzertifikate in ca_bundle.h
+ * (Mozilla-Liste, ~55 KB im Flash, im RAM nur eine Zeigertabelle). Vorher lief alles ohne Prüfung – ein
+ * Angreifer im WLAN hätte dem Gerät ein fremdes Image unterschieben können, denn der Bootloader prüft nur die
+ * Prüfsumme, nicht die Herkunft. */
+static void secure(WiFiClientSecure &tls) {
+    tls.setCACertBundle(n8_ca_bundle);
+    tls.setHandshakeTimeout(20);
+}
+
+/* Die Gültigkeit eines Zertifikats lässt sich nur mit richtiger Uhrzeit prüfen. Kurz nach dem Verbinden mit
+ * dem WLAN kann NTP noch fehlen – dann bis zu 15 s warten. */
+static bool clock_ok(void) {
+    for (int i = 0; i < 30; i++) {
+        if (time(NULL) > 1735689600) return true; /* nach dem 1.1.2025 */
+        if (i == 0) set_status(false, "Warte auf die Uhrzeit (NTP) …");
+        delay(500);
+    }
+    set_status(true, "Update: keine Uhrzeit (NTP) – Zertifikate lassen sich nicht prüfen");
+    return false;
+}
+
+/* Fehlertext von mbedTLS, wenn die Verbindung scheiterte (z. B. Zertifikat nicht vertrauenswürdig) */
+static const char *tls_err(WiFiClientSecure &tls) {
+    static char e[64];
+    e[0] = 0;
+    tls.lastError(e, sizeof e);
+    return e;
+}
+
 static bool latest_tag_redirect(char *tag, size_t n) {
     redir_diag[0] = 0;
     set_status(false, "Frage github.com … (RAM %u KB)", heap_kb());
     WiFiClientSecure tls;
-    tls.setInsecure();
-    tls.setHandshakeTimeout(20);
+    secure(tls);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setConnectTimeout(10000);
@@ -105,7 +136,7 @@ static bool latest_tag_redirect(char *tag, size_t n) {
     if (!http.begin(tls, "https://github.com/" OTA_REPO "/releases/latest")) return false;
     http.collectHeaders(keys, 1);
     int code = http.GET();
-    if (code < 0) snprintf(redir_diag, sizeof redir_diag, "%s", http.errorToString(code).c_str());
+    if (code < 0) snprintf(redir_diag, sizeof redir_diag, "%s %s", http.errorToString(code).c_str(), tls_err(tls));
     else if (code != 301 && code != 302) snprintf(redir_diag, sizeof redir_diag, "Antwort %d", code);
     String loc = http.header("Location");
     http.end();
@@ -120,8 +151,7 @@ static bool latest_tag_redirect(char *tag, size_t n) {
 static bool latest_tag_api(char *tag, size_t n) {
     set_status(false, "Frage GitHub-API … (github.com: %s)", redir_diag[0] ? redir_diag : "?");
     WiFiClientSecure tls;
-    tls.setInsecure();  /* GitHub wechselt Zertifikate; das Image prüft der Bootloader selbst */
-    tls.setHandshakeTimeout(20);
+    secure(tls);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setTimeout(10000);
@@ -180,8 +210,7 @@ static void download(const char *tag, const char *url) {
     String loc;
     {
         WiFiClientSecure tls;
-        tls.setInsecure();
-        tls.setHandshakeTimeout(20);
+        secure(tls);
         HTTPClient http;
         http.setUserAgent("N8-WalkiTalki");
         http.setConnectTimeout(15000);
@@ -202,8 +231,8 @@ static void download(const char *tag, const char *url) {
             return;
         }
         if (code < 0) {
-            set_status(true, "Update: github.com nicht erreichbar (%s, RAM %u KB)", http.errorToString(code).c_str(),
-                       heap_kb());
+            set_status(true, "Update: github.com nicht erreichbar (%s %s, RAM %u KB)", http.errorToString(code).c_str(),
+                       tls_err(tls), heap_kb());
             return;
         }
         if ((code != 301 && code != 302) || !loc.length()) {
@@ -211,9 +240,12 @@ static void download(const char *tag, const char *url) {
             return;
         }
     }
+    if (!loc.startsWith("https://")) {
+        set_status(true, "Update: Download-Adresse ist nicht HTTPS – abgebrochen");
+        return;
+    }
     WiFiClientSecure tls;
-    tls.setInsecure();
-    tls.setHandshakeTimeout(20);
+    secure(tls);
     HTTPClient http;
     http.setUserAgent("N8-WalkiTalki");
     http.setConnectTimeout(15000);
@@ -227,8 +259,8 @@ static void download(const char *tag, const char *url) {
     Serial.printf("Update: Download-Server → %d, %d Bytes, RAM %u KB\n", code, total, heap_kb());
     if (code != 200) {
         if (code < 0)
-            set_status(true, "Update: Download-Server nicht erreichbar (%s, RAM %u KB)",
-                       http.errorToString(code).c_str(), heap_kb());
+            set_status(true, "Update: Download-Server nicht erreichbar (%s %s, RAM %u KB)",
+                       http.errorToString(code).c_str(), tls_err(tls), heap_kb());
         else
             set_status(true, "Update: Download-Server antwortet %d", code);
         http.end();
@@ -296,6 +328,8 @@ static void ota_check(bool install) {
     char tag[32];
     if (WiFi.status() != WL_CONNECTED) {
         set_status(true, "Kein WLAN – Update nicht möglich");
+    } else if (!clock_ok()) {
+        /* Meldung kommt aus clock_ok() */
     } else if (latest_tag_redirect(tag, sizeof tag) || latest_tag_api(tag, sizeof tag)) {
         if (!ota_newer(tag, N8_VERSION)) {
             set_status(false, "Aktuell – neueste Version ist %s", tag);

@@ -2210,7 +2210,8 @@ static void pg_about(lv_obj_t *page) {
             "Keine Werbung, kein Tracking, keine Nutzungsdaten an den Entwickler.", false);
     para(b, "Verbindungen: zum FRN-Server, den du einträgst (er erhält IP-Adresse und Anmeldung: Rufzeichen, Name, Ort, "
             "Gerät; Rufzeichen und Sprechzeiten sind im Funkbetrieb öffentlich), zu Zeitservern (pool.ntp.org, "
-            "time.google.com) und für Updates zu GitHub (GitHub Inc., USA). Sprache wird nicht gespeichert.", true);
+            "time.google.com) und für Updates zu GitHub (GitHub Inc., USA; nur HTTPS mit geprüftem Zertifikat). "
+            "Das FRN-Protokoll ist unverschlüsselt. Sprache wird nicht gespeichert.", true);
     para(b, "Rechte nach Art. 15–21 und 77 DSGVO: Auskunft über info(at)auf-der-nachtschicht.de. Löschen: "
             "Einstellungen zurücksetzen oder die Sicherung auf der Karte entfernen.", true);
 }
