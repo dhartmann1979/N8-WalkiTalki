@@ -455,7 +455,7 @@ Die Einstellungen sind seit 0.4.9 **genau so aufgebaut wie im N8-Client auf dem 
 | System | **Update & Version** | Version, *Jetzt prüfen*, automatische Updates *An/Aus* (3.4) |
 | | **Daten & SD-Karte** | Karte, Platz, Datenbank, *Neu einlesen*, *Formatieren*; *Sichern*, *Wiederherstellen* (9.2) |
 | | **Hardware** | Gerät, Prozessor & Speicher, Mikrofon, Akku & Netz (9.4) |
-| | **Über** | Version, Projekt, Lizenzen |
+| | **Über** | Version, Projekt, Lizenzen, Impressum, Datenschutz |
 
 Alles wird im Gerät gespeichert und gilt nach dem Neustart weiter.
 
@@ -573,6 +573,16 @@ wird nach dem Drehen einmal komplett neu gezeichnet.
 
 <p align="center"><img src="../../screenshots/tdeck-hochkant.png" alt="T-Deck hochkant"> <img src="../../screenshots/tdeck-hochkant-chat.png" alt="Chat am T-Deck hochkant"> <img src="../../screenshots/cyd-quer.png" alt="CYD 2,8 quer"></p>
 <p align="center"><img src="../../screenshots/tembed-cc1101-quer.png" alt="T-Embed CC1101 quer"></p>
+
+### 9.6 Impressum & Datenschutz
+
+Unter **Einstellungen → Über** stehen nach Version und Lizenzen das **Impressum** (Dennis Prohl · Die N8schicht,
+info(at)auf-der-nachtschicht.de) und die **Datenschutzerklärung** des Geräts: WLAN-Zugang, FRN-Konto und Einstellungen bleiben
+auf dem Gerät und in der Sicherung auf deiner SD-Karte; Verbindungen gibt es nur zum eingetragenen FRN-Server, zu Zeitservern
+und für Updates zu GitHub. Für die FRN-Server ist deren Betreiber verantwortlich – N8-Systeme zeigen dessen Angaben unter
+`/impressum` und `/datenschutz`.
+
+<p align="center"><img src="../../screenshots/cyd-ueber.png" alt="Über: Impressum und Datenschutz"></p>
 
 ## 10. Die Geräte im Einzelnen
 

@@ -11,7 +11,8 @@ Im Aussehen des <a href="https://github.com/dhartmann1979/N8-Client">N8-Client</
   <a href="docs/anleitung/de/README.md">📘 Anleitung</a> ·
   <a href="docs/galerie/README.md">🖼️ Galerie</a> ·
   <a href="docs/plan.md">🗺️ Plan</a> ·
-  <a href="CHANGELOG.md">📝 Änderungen</a>
+  <a href="CHANGELOG.md">📝 Änderungen</a> ·
+  <a href="IMPRESSUM.md">⚖️ Impressum</a>
 </p>
 
 <p align="center"><a href="docs/galerie/README.md"><img src="docs/galerie/tdeck-foto.gif" height="300" alt="N8-WalkiTalki auf dem T-Deck"> <img src="docs/galerie/cyd-foto.gif" height="300" alt="N8-WalkiTalki auf dem CYD"> <img src="docs/galerie/tembed-foto.gif" height="300" alt="N8-WalkiTalki auf dem T-Embed CC1101"></a></p>

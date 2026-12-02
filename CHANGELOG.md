@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.4.14 – 2026-11-30
+
+- **⚖️ Impressum & Datenschutz** (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen): *Einstellungen → Über* zeigt nach Version und Lizenzen das **Impressum** (Dennis Prohl · Die N8schicht, info(at)auf-der-nachtschicht.de, Verantwortlicher nach § 18 Abs. 2 MStV) und eine kurze **Datenschutzerklärung**: was auf dem Gerät und der SD-Karte bleibt, welche Verbindungen es gibt (FRN-Server, Zeitserver pool.ntp.org/time.google.com, GitHub für Updates), keine Werbung, kein Tracking, Rechte nach DSGVO. Hinweis: für die FRN-Server ist deren Betreiber verantwortlich (N8-Systeme: `/impressum`, `/datenschutz`).
+- Suche in den Einstellungen findet *Impressum* und *Datenschutz*.
+- Simulator: neues Bild `cyd-ueber` (blättert zur Überschrift *Impressum*); Handbuch 9.6; `IMPRESSUM.md` im Repository.
+
 ## 0.4.13 – 2026-11-29
 
 - **Display drehen**: *Einstellungen → Darstellung → Display → Ausrichtung* dreht das Bild in 90°-Schritten im Uhrzeigersinn (0°, 90°, 180°, 270°), auf allen Geräten. Die Oberfläche baut sich sofort für die neue Lage auf (hochkant, quer oder flach), Touch-Punkte drehen mit. Bei den Farbdisplays dreht der Display-Controller selbst (MADCTL), das kostet keine Rechenzeit; das E-Paper des T-Deck Pro zeichnet nach dem Drehen einmal komplett neu. Gespeichert und in der SD-Sicherung.

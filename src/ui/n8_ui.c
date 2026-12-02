@@ -1675,7 +1675,7 @@ static const struct {
     {"Update & Version", "Version, automatische Updates", N8_ICON_ROTATE, "update version firmware", C_SYSTEM, 1, pg_update},
     {"Daten & SD-Karte", "Sichern, Wiederherstellen, Datenbank", N8_ICON_SDCARD, "sd karte sichern backup datenbank formatieren", C_SYSTEM, 1, pg_data},
     {"Hardware", "Gerät, Prozessor, Speicher, Mikrofon", N8_ICON_CHIP, "hardware chip speicher psram akku mac", C_SYSTEM, 1, pg_hardware},
-    {"Über", "Version, Lizenzen, Projekt", N8_ICON_INFO, "über lizenz projekt", C_SYSTEM, 1, pg_about},
+    {"Über", "Version, Lizenzen, Impressum, Datenschutz", N8_ICON_INFO, "über lizenz projekt impressum datenschutz", C_SYSTEM, 1, pg_about},
 };
 
 /* Hinweis unter dem Namen in der Übersicht – wie im N8-Client teils mit dem aktuellen Stand */
@@ -2198,6 +2198,21 @@ static void pg_about(lv_obj_t *page) {
     kv(b, "IBM Plex Sans, JetBrains Mono, DSEG7", "SIL OFL 1.1");
     kv(b, "Font Awesome Free 6", "CC BY 4.0 / SIL OFL 1.1");
     kv(b, "libgsm 1.0.16", "TU Berlin (frei)");
+    /* ⚖️ Impressum & Datenschutz (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen) */
+    b = sec(page, N8_ICON_INFO, "Impressum", "Angaben nach § 5 DDG und § 18 Abs. 2 MStV");
+    kv(b, "Anbieter", "Dennis Prohl · Die N8schicht");
+    kv(b, "E-Mail", "info(at)auf-der-nachtschicht.de");
+    kv(b, "Verantwortlich", "Dennis Prohl");
+    para(b, "Privates, nicht-kommerzielles Projekt. Für die FRN-Server, mit denen sich das Gerät verbindet, ist deren "
+            "Betreiber verantwortlich – N8-Systeme zeigen dessen Angaben unter /impressum und /datenschutz.", true);
+    b = sec(page, N8_ICON_INFO, "Datenschutz", "Was das Gerät speichert und sendet");
+    para(b, "WLAN-Zugang, FRN-Konto und Einstellungen bleiben auf dem Gerät (und in der Sicherung auf deiner SD-Karte). "
+            "Keine Werbung, kein Tracking, keine Nutzungsdaten an den Entwickler.", false);
+    para(b, "Verbindungen: zum FRN-Server, den du einträgst (er erhält IP-Adresse und Anmeldung: Rufzeichen, Name, Ort, "
+            "Gerät; Rufzeichen und Sprechzeiten sind im Funkbetrieb öffentlich), zu Zeitservern (pool.ntp.org, "
+            "time.google.com) und für Updates zu GitHub (GitHub Inc., USA). Sprache wird nicht gespeichert.", true);
+    para(b, "Rechte nach Art. 15–21 und 77 DSGVO: Auskunft über info(at)auf-der-nachtschicht.de. Löschen: "
+            "Einstellungen zurücksetzen oder die Sicherung auf der Karte entfernen.", true);
 }
 
 /* ---- Rahmen ---- */
