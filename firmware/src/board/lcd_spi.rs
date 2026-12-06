@@ -237,9 +237,10 @@ impl LcdSpi {
 
     /// Ganze Fläche schwarz (vor dem ersten Bild)
     pub fn clear(&mut self) {
-        let w = self.width as usize;
-        for y in 0..self.height as usize {
-            self.process_line(y, 0..w, |l| l.fill(Rgb565Pixel(0)));
+        let (w, h) = (self.width as usize, self.height as usize);
+        let mut this = &mut *self;
+        for y in 0..h {
+            this.process_line(y, 0..w, |l| l.fill(Rgb565Pixel(0)));
         }
         self.finish();
     }
