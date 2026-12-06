@@ -3,6 +3,8 @@
 //! Die Oberfläche ist reines Rust/Slint und läuft gleich auf dem Gerät (Software-Renderer, Zeile für
 //! Zeile ins Display) und im PC-Simulator (`n8-sim`, Bildschirmfotos als PNG).
 
+pub use slint;
+
 slint::include_modules!();
 
 pub mod scope;

@@ -2,9 +2,7 @@
 //! Pins und Init-Folge wie `src/board/board_tdeck.cpp` der Arduino-Firmware.
 
 use core::ffi::c_void;
-use core::ptr;
-use core::sync::atomic::{AtomicBool, AtomicI32, AtomicPtr, AtomicU8, Ordering};
-use std::sync::Mutex;
+use core::sync::atomic::{AtomicI32, Ordering};
 use std::time::Duration;
 
 use esp_idf_svc::hal::delay::{Ets, FreeRtos};
@@ -15,7 +13,8 @@ use esp_idf_svc::hal::units::FromValueType;
 use esp_idf_svc::sys as idf;
 use log::info;
 
-use crate::ui::{self, sys as lv};
+use super::lcd_spi::{self, LcdSpi};
+use super::{Device, Input, Key, Touch};
 
 const PIN_POWER_ON: i32 = 10;
 const PIN_TFT_CS: i32 = 12;
@@ -41,12 +40,8 @@ const LCD_SPI_HZ: u32 = 40_000_000;
 const LCD_BUF_LINES: usize = 40;
 const I2C_TIMEOUT: u32 = 20; // Ticks (1 ms bei 1000 Hz)
 
-// MADCTL-Bits
-const LCD_MX: u8 = 0x40;
-const LCD_MV: u8 = 0x20;
 /// Querlage wie TFT_eSPI setRotation(1) beim LilyGO-Beispiel
-const TDECK_MADCTL: u8 = LCD_MX | LCD_MV;
-const TDECK_INVERT: bool = true;
+const TDECK_MADCTL: u8 = lcd_spi::MX | lcd_spi::MV;
 
 /// Init-Folge aus dem LilyGO-T-Deck-Beispiel (ST7789V): (Befehl, Daten, danach warten)
 const LCD_INIT: &[(u8, &[u8], bool)] = &[
@@ -77,22 +72,19 @@ const LCD_INIT: &[(u8, &[u8], bool)] = &[
     ),
 ];
 
-static LCD_IO: AtomicPtr<c_void> = AtomicPtr::new(ptr::null_mut());
-static MADCTL: AtomicU8 = AtomicU8::new(TDECK_MADCTL);
-static MADCTL_DIRTY: AtomicBool = AtomicBool::new(false);
-static TB_STEPS: AtomicI32 = AtomicI32::new(0);
-static KB_PRESENT: AtomicBool = AtomicBool::new(false);
-
-struct I2cBus {
-    i2c: I2cDriver<'static>,
-    gt911: u8,
-}
-static I2C: Mutex<Option<I2cBus>> = Mutex::new(None);
+static TB_X: AtomicI32 = AtomicI32::new(0);
+static TB_Y: AtomicI32 = AtomicI32::new(0);
 
 pub struct TDeck {
     _spi: SpiDriver<'static>,
+    pub lcd: LcdSpi,
+    i2c: I2cDriver<'static>,
+    gt911: u8,
+    kb_present: bool,
     backlight_level: u8,
-    pub has_touch: bool,
+    touch_down: bool,
+    touch_xy: (i32, i32),
+    tb_click: bool,
 }
 
 fn gpio_out(pin: i32, level: u32) {
@@ -111,192 +103,17 @@ fn gpio_in_pullup(pin: i32) {
     }
 }
 
-fn lcd_param(cmd: u8, data: &[u8]) {
-    let io = LCD_IO.load(Ordering::Acquire) as idf::esp_lcd_panel_io_handle_t;
-    let p = if data.is_empty() {
-        ptr::null()
-    } else {
-        data.as_ptr() as *const c_void
-    };
-    unsafe {
-        idf::esp_lcd_panel_io_tx_param(io, cmd as i32, p, data.len());
-    }
-}
-
-/// DMA fertig: LVGL darf den Puffer wieder beschreiben
-unsafe extern "C" fn flush_done(
-    _io: idf::esp_lcd_panel_io_handle_t,
-    _e: *mut idf::esp_lcd_panel_io_event_data_t,
-    ctx: *mut c_void,
-) -> bool {
-    lv::lv_display_flush_ready(ctx as *mut lv::lv_display_t);
-    false
-}
-
-unsafe extern "C" fn flush(_d: *mut lv::lv_display_t, a: *const lv::lv_area_t, px: *mut u8) {
-    let a = &*a;
-    let n = lv::lv_area_get_size(a);
-    lv::lv_draw_sw_rgb565_swap(px as *mut c_void, n);
-    if MADCTL_DIRTY.swap(false, Ordering::AcqRel) {
-        lcd_param(0x36, &[MADCTL.load(Ordering::Acquire)]);
-    }
-    let (x1, x2, y1, y2) = (a.x1 as u16, a.x2 as u16, a.y1 as u16, a.y2 as u16);
-    lcd_param(
-        0x2A,
-        &[(x1 >> 8) as u8, x1 as u8, (x2 >> 8) as u8, x2 as u8],
-    );
-    lcd_param(
-        0x2B,
-        &[(y1 >> 8) as u8, y1 as u8, (y2 >> 8) as u8, y2 as u8],
-    );
-    // läuft per DMA im Hintergrund; flush_done meldet LVGL das Ende
-    let io = LCD_IO.load(Ordering::Acquire) as idf::esp_lcd_panel_io_handle_t;
-    idf::esp_lcd_panel_io_tx_color(io, 0x2C, px as *const c_void, n as usize * 2);
-}
-
-fn display_init(host: idf::spi_host_device_t) -> anyhow::Result<()> {
-    unsafe {
-        let disp = lv::lv_display_create(LCD_W as i32, LCD_H as i32);
-        let mut ioc: idf::esp_lcd_panel_io_spi_config_t = core::mem::zeroed();
-        ioc.cs_gpio_num = PIN_TFT_CS;
-        ioc.dc_gpio_num = PIN_TFT_DC;
-        ioc.spi_mode = 0;
-        ioc.pclk_hz = LCD_SPI_HZ;
-        ioc.trans_queue_depth = 10;
-        ioc.on_color_trans_done = Some(flush_done);
-        ioc.user_ctx = disp as *mut c_void;
-        ioc.lcd_cmd_bits = 8;
-        ioc.lcd_param_bits = 8;
-        let mut io: idf::esp_lcd_panel_io_handle_t = ptr::null_mut();
-        idf::esp!(idf::esp_lcd_new_panel_io_spi(host as _, &ioc, &mut io))?;
-        LCD_IO.store(io as *mut c_void, Ordering::Release);
-
-        lcd_param(0x01, &[]); // Software-Reset
-        FreeRtos::delay_ms(150);
-        for (cmd, data, wait) in LCD_INIT {
-            lcd_param(*cmd, data);
-            if *wait {
-                FreeRtos::delay_ms(120);
-            }
-        }
-        lcd_param(0x36, &[TDECK_MADCTL]);
-        lcd_param(0x3A, &[0x55]); // 16 Bit
-        lcd_param(if TDECK_INVERT { 0x21 } else { 0x20 }, &[]);
-        lcd_param(0x11, &[]); // aufwachen
-        FreeRtos::delay_ms(120);
-        lcd_param(0x29, &[]); // Anzeige an
-
-        let sz = LCD_W as usize * LCD_BUF_LINES * 2;
-        let caps = idf::MALLOC_CAP_DMA | idf::MALLOC_CAP_INTERNAL;
-        let b1 = idf::heap_caps_malloc(sz, caps);
-        let b2 = idf::heap_caps_malloc(sz, caps);
-        anyhow::ensure!(
-            !b1.is_null() && !b2.is_null(),
-            "kein DMA-Speicher für das Display"
-        );
-        lv::lv_display_set_color_format(disp, ui::COLOR_FORMAT_RGB565 as _);
-        lv::lv_display_set_buffers(disp, b1, b2, sz as u32, ui::RENDER_PARTIAL as _);
-        lv::lv_display_set_flush_cb(disp, Some(flush));
-    }
-    Ok(())
-}
-
-// ---------------------------------------------------------------- Touch (GT911)
-
-fn gt911_read(bus: &mut I2cBus, reg: u16, buf: &mut [u8]) -> bool {
-    bus.i2c
-        .write_read(bus.gt911, &reg.to_be_bytes(), buf, I2C_TIMEOUT)
-        .is_ok()
-}
-
-unsafe extern "C" fn touch_read(_i: *mut lv::lv_indev_t, data: *mut lv::lv_indev_data_t) {
-    static STATE: Mutex<(i32, i32, bool)> = Mutex::new((0, 0, false));
-    let mut st = STATE.lock().unwrap();
-    if let Some(bus) = I2C.lock().unwrap().as_mut() {
-        let mut s = [0u8];
-        // Ohne neue Daten (Bit 7) den letzten Zustand behalten, sonst erkennt LVGL kein Wischen
-        if gt911_read(bus, 0x814E, &mut s) && s[0] & 0x80 != 0 {
-            st.2 = false;
-            if s[0] & 0x0F > 0 {
-                let mut p = [0u8; 4];
-                if gt911_read(bus, 0x8150, &mut p) {
-                    let rx = i16::from_le_bytes([p[0], p[1]]) as i32;
-                    let ry = i16::from_le_bytes([p[2], p[3]]) as i32;
-                    // Touch ist hochkant verbaut: auf die Querlage des Displays drehen
-                    st.0 = ry.clamp(0, LCD_W as i32 - 1);
-                    st.1 = (LCD_H as i32 - 1 - rx).clamp(0, LCD_H as i32 - 1);
-                    st.2 = true;
-                }
-            }
-            let _ = bus.i2c.write(bus.gt911, &[0x81, 0x4E, 0], I2C_TIMEOUT);
-        }
-    }
-    let d = &mut *data;
-    d.state = if st.2 {
-        ui::STATE_PRESSED
-    } else {
-        ui::STATE_RELEASED
-    } as _;
-    d.point.x = st.0;
-    d.point.y = st.1;
-}
-
-// ---------------------------------------------------------------- Tastatur (I2C, ESP32-C3)
-
-unsafe extern "C" fn keyboard_read(_i: *mut lv::lv_indev_t, data: *mut lv::lv_indev_data_t) {
-    static LAST: Mutex<(u32, bool)> = Mutex::new((0, false));
-    let d = &mut *data;
-    let mut last = LAST.lock().unwrap();
-    if last.1 {
-        // jede Taste kommt als Druck + Loslassen
-        last.1 = false;
-        d.key = last.0;
-        d.state = ui::STATE_RELEASED as _;
-        return;
-    }
-    d.state = ui::STATE_RELEASED as _;
-    if !KB_PRESENT.load(Ordering::Relaxed) {
-        return;
-    }
-    let mut c = [0u8];
-    let ok = I2C
-        .lock()
-        .unwrap()
-        .as_mut()
-        .map(|b| b.i2c.read(KB_ADDR, &mut c, I2C_TIMEOUT).is_ok());
-    if ok != Some(true) || c[0] == 0 {
-        return;
-    }
-    let k = match c[0] {
-        b'\r' | b'\n' => ui::KEY_ENTER,
-        0x08 => ui::KEY_BACKSPACE,
-        0x1B => ui::KEY_ESC,
-        x => x as u32,
-    };
-    if crate::board::key_hook(k, true) {
-        return; // PTT-Taste
-    }
-    *last = (k, true);
-    d.key = k;
-    d.state = ui::STATE_PRESSED as _;
-}
-
 // ---------------------------------------------------------------- Trackball
 
+/// Bit 0: Achse (0 = x, 1 = y), Bit 2: Richtung (+1, sonst −1)
 unsafe extern "C" fn tb_isr(arg: *mut c_void) {
-    TB_STEPS.fetch_add(arg as isize as i32, Ordering::Relaxed);
-}
-
-unsafe extern "C" fn trackball_read(_i: *mut lv::lv_indev_t, data: *mut lv::lv_indev_data_t) {
-    let d = &mut *data;
-    d.enc_diff = TB_STEPS.swap(0, Ordering::Relaxed) as i16;
-    // gedrückt halten = PTT, wenn die PTT-Taste im Fokus ist
-    let pressed = idf::gpio_get_level(PIN_TB_CLICK) == 0;
-    d.state = if pressed {
-        ui::STATE_PRESSED
+    let a = arg as usize;
+    let d = if a & 4 != 0 { 1 } else { -1 };
+    if a & 1 == 0 {
+        TB_X.fetch_add(d, Ordering::Relaxed);
     } else {
-        ui::STATE_RELEASED
-    } as _;
+        TB_Y.fetch_add(d, Ordering::Relaxed);
+    }
 }
 
 fn trackball_init() -> anyhow::Result<()> {
@@ -305,18 +122,18 @@ fn trackball_init() -> anyhow::Result<()> {
         if r != idf::ESP_OK as i32 && r != idf::ESP_ERR_INVALID_STATE as i32 {
             idf::esp!(r)?;
         }
-        for (pin, dir) in [
-            (PIN_TB_UP, -1),
-            (PIN_TB_LEFT, -1),
-            (PIN_TB_DOWN, 1),
-            (PIN_TB_RIGHT, 1),
+        for (pin, arg) in [
+            (PIN_TB_LEFT, 0usize),
+            (PIN_TB_RIGHT, 4),
+            (PIN_TB_UP, 1),
+            (PIN_TB_DOWN, 5),
         ] {
             gpio_in_pullup(pin);
             idf::gpio_set_intr_type(pin, idf::gpio_int_type_t_GPIO_INTR_NEGEDGE);
             idf::esp!(idf::gpio_isr_handler_add(
                 pin,
                 Some(tb_isr),
-                dir as isize as *mut c_void
+                arg as *mut c_void
             ))?;
             idf::gpio_intr_enable(pin);
         }
@@ -328,9 +145,10 @@ fn trackball_init() -> anyhow::Result<()> {
 // ---------------------------------------------------------------- Start
 
 impl TDeck {
-    pub fn init(p: Peripherals) -> anyhow::Result<(Self, ui::Device)> {
+    pub fn init(p: Peripherals) -> anyhow::Result<(Self, Device)> {
         gpio_out(PIN_POWER_ON, 1); // Peripherie (Display, Tastatur, Funkmodul, …) einschalten
-                                   // Gemeinsamer SPI-Bus: SD-Karte und Funkmodul abwählen
+
+        // Gemeinsamer SPI-Bus: SD-Karte und Funkmodul abwählen
         gpio_out(PIN_SD_CS, 1);
         gpio_out(PIN_RADIO_CS, 1);
         gpio_out(PIN_TFT_CS, 1);
@@ -347,14 +165,19 @@ impl TDeck {
             &DriverConfig::new().dma(Dma::Auto(LCD_W as usize * LCD_BUF_LINES * 2 + 8)),
         )?;
         info!("T-Deck: Display …");
-        display_init(spi.host())?;
-        let mut me = TDeck {
-            _spi: spi,
-            backlight_level: 0,
-            has_touch: false,
-        };
-        me.set_brightness(80);
-        info!("T-Deck: Display fertig, Licht an");
+        let mut lcd = LcdSpi::new(&lcd_spi::Config {
+            host: spi.host(),
+            cs: PIN_TFT_CS,
+            dc: PIN_TFT_DC,
+            hz: LCD_SPI_HZ,
+            width: LCD_W,
+            height: LCD_H,
+            madctl: TDECK_MADCTL,
+            invert: true,
+            init: LCD_INIT,
+            buf_lines: LCD_BUF_LINES,
+        })?;
+        lcd.clear();
         FreeRtos::delay_ms(500); // Tastatur-Controller und Touch brauchen etwas zum Starten
 
         let i2c = I2cDriver::new(
@@ -363,76 +186,151 @@ impl TDeck {
             pins.gpio8,
             &I2cConfig::new().baudrate(400.kHz().into()),
         )?;
-        let mut bus = I2cBus { i2c, gt911: 0 };
         unsafe {
             idf::gpio_reset_pin(PIN_TOUCH_INT);
             idf::gpio_set_direction(PIN_TOUCH_INT, idf::gpio_mode_t_GPIO_MODE_INPUT);
         }
-        let probe = |b: &mut I2cBus, a: u8| b.i2c.write(a, &[], I2C_TIMEOUT).is_ok();
-        bus.gt911 = if probe(&mut bus, GT911_ADDR1) {
+        let mut me = TDeck {
+            _spi: spi,
+            lcd,
+            i2c,
+            gt911: 0,
+            kb_present: false,
+            backlight_level: 0,
+            touch_down: false,
+            touch_xy: (0, 0),
+            tb_click: false,
+        };
+        me.gt911 = if me.probe(GT911_ADDR1) {
             GT911_ADDR1
-        } else if probe(&mut bus, GT911_ADDR2) {
+        } else if me.probe(GT911_ADDR2) {
             GT911_ADDR2
         } else {
             0
         };
-        me.has_touch = bus.gt911 != 0;
-        KB_PRESENT.store(probe(&mut bus, KB_ADDR), Ordering::Relaxed);
+        me.kb_present = me.probe(KB_ADDR);
         info!(
             "T-Deck: Touch {}, Tastatur {}",
-            if me.has_touch {
+            if me.gt911 != 0 {
                 "gefunden"
             } else {
                 "nicht gefunden"
             },
-            if KB_PRESENT.load(Ordering::Relaxed) {
+            if me.kb_present {
                 "gefunden"
             } else {
                 "nicht gefunden"
             }
         );
-        *I2C.lock().unwrap() = Some(bus);
         trackball_init()?;
 
-        let dev = ui::Device {
+        let dev = Device {
             name: if cfg!(feature = "tdeck-plus") {
-                c"T-Deck Plus"
+                "T-Deck Plus"
             } else {
-                c"T-Deck"
+                "T-Deck"
             },
             width: LCD_W,
             height: LCD_H,
-            has_touch: me.has_touch,
-            has_keyboard: KB_PRESENT.load(Ordering::Relaxed),
+            has_touch: me.gt911 != 0,
+            has_keyboard: me.kb_present,
             has_ptt_key: true, // Trackball drücken und halten
             has_battery: false,
             monochrome: false,
+            kb_release: false, // die Tastatur meldet kein Loslassen
         };
         Ok((me, dev))
     }
 
-    /// Eingabegeräte für LVGL anlegen (nach dem Display, vor `ui::init`); liefert Tastatur und Trackball
-    /// für die Eingabegruppe.
-    pub fn create_indevs(&self) -> Vec<*mut lv::lv_indev_t> {
-        if self.has_touch {
-            ui::add_indev(ui::INDEV_POINTER, touch_read);
-        }
-        vec![
-            ui::add_indev(ui::INDEV_KEYPAD, keyboard_read),
-            ui::add_indev(ui::INDEV_ENCODER, trackball_read),
-        ]
+    fn probe(&mut self, a: u8) -> bool {
+        self.i2c.write(a, &[], I2C_TIMEOUT).is_ok()
+    }
+
+    fn gt911_read(&mut self, reg: u16, buf: &mut [u8]) -> bool {
+        self.i2c
+            .write_read(self.gt911, &reg.to_be_bytes(), buf, I2C_TIMEOUT)
+            .is_ok()
     }
 
     /// Ist die Tastatur (noch) angeschlossen?
-    pub fn keyboard_present(&self) -> bool {
-        let p = I2C
-            .lock()
-            .unwrap()
-            .as_mut()
-            .map(|b| b.i2c.write(KB_ADDR, &[], I2C_TIMEOUT).is_ok())
-            .unwrap_or(false);
-        KB_PRESENT.store(p, Ordering::Relaxed);
-        p
+    pub fn keyboard_present(&mut self) -> bool {
+        self.kb_present = self.probe(KB_ADDR);
+        self.kb_present
+    }
+
+    fn poll_touch(&mut self) -> Option<Touch> {
+        if self.gt911 == 0 {
+            return None;
+        }
+        let mut s = [0u8];
+        // Ohne neue Daten (Bit 7) bleibt der letzte Zustand
+        if !self.gt911_read(0x814E, &mut s) || s[0] & 0x80 == 0 {
+            return None;
+        }
+        let mut down = false;
+        if s[0] & 0x0F > 0 {
+            let mut p = [0u8; 4];
+            if self.gt911_read(0x8150, &mut p) {
+                let rx = i16::from_le_bytes([p[0], p[1]]) as i32;
+                let ry = i16::from_le_bytes([p[2], p[3]]) as i32;
+                // Touch ist hochkant verbaut: erst auf die Querlage, dann auf die gewählte Drehung
+                let bx = ry.clamp(0, LCD_W as i32 - 1);
+                let by = (LCD_H as i32 - 1 - rx).clamp(0, LCD_H as i32 - 1);
+                self.touch_xy =
+                    lcd_spi::rotate_point(bx, by, LCD_W as i32, LCD_H as i32, self.lcd.rotation());
+                down = true;
+            }
+        }
+        let _ = self.i2c.write(self.gt911, &[0x81, 0x4E, 0], I2C_TIMEOUT);
+        let changed = down != self.touch_down || down;
+        self.touch_down = down;
+        changed.then_some(Touch {
+            x: self.touch_xy.0,
+            y: self.touch_xy.1,
+            down,
+        })
+    }
+
+    fn poll_key(&mut self) -> Option<Key> {
+        if !self.kb_present {
+            return None;
+        }
+        let mut c = [0u8];
+        if self.i2c.read(KB_ADDR, &mut c, I2C_TIMEOUT).is_err() || c[0] == 0 {
+            return None;
+        }
+        Some(match c[0] {
+            b'\r' | b'\n' => Key::Enter,
+            0x08 => Key::Backspace,
+            0x1B => Key::Escape,
+            x => Key::Char(x as char),
+        })
+    }
+
+    /// Alles, was seit dem letzten Aufruf an Eingaben kam
+    pub fn poll(&mut self, out: &mut Vec<Input>) {
+        if let Some(t) = self.poll_touch() {
+            out.push(Input::Touch(t));
+        }
+        // Die Tastatur liefert ein Zeichen je Abfrage
+        for _ in 0..4 {
+            match self.poll_key() {
+                Some(k) => out.push(Input::Key(k)),
+                None => break,
+            }
+        }
+        let (dx, dy) = (
+            TB_X.swap(0, Ordering::Relaxed),
+            TB_Y.swap(0, Ordering::Relaxed),
+        );
+        if dx != 0 || dy != 0 {
+            out.push(Input::Trackball(dx, dy));
+        }
+        let click = unsafe { idf::gpio_get_level(PIN_TB_CLICK) } == 0;
+        if click != self.tb_click {
+            self.tb_click = click;
+            out.push(Input::PttButton(click));
+        }
     }
 
     /// Hintergrundbeleuchtung: Treiber mit 16 Stufen, gesteuert über Pulse (wie im LilyGO-Beispiel)
@@ -466,11 +364,9 @@ impl TDeck {
         self.backlight_level = value;
     }
 
-    /// Bild um r × 90° im Uhrzeigersinn drehen (folgt in einem späteren Schritt; MADCTL wird schon
-    /// vor der nächsten Übertragung gesendet)
-    #[allow(dead_code)]
-    pub fn set_madctl(&self, m: u8) {
-        MADCTL.store(m, Ordering::Release);
-        MADCTL_DIRTY.store(true, Ordering::Release);
+    /// Bild um r × 90° im Uhrzeigersinn drehen; liefert die neue Größe
+    pub fn set_rotation(&mut self, r: u8) -> (u16, u16) {
+        self.lcd.set_rotation(r, LCD_W, LCD_H);
+        (self.lcd.width, self.lcd.height)
     }
 }

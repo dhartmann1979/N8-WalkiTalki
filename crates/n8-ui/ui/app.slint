@@ -231,6 +231,8 @@ export component App inherits Window {
     property <bool> show-ptt: !(layout == 0 && has-ptt-key);
     // Bildschirmtastatur: ohne Hardware-Tastatur, solange ein Eingabefeld den Fokus hat
     in property <bool> hw-keyboard;
+    // Wird gerade Text eingegeben? Dann gehört jede Taste dem Text (auch die PTT-Taste)
+    out property <bool> typing: TextInputInterface.text-input-focused;
     in-out property <bool> kb-hidden;
     property <bool> kb-show: !hw-keyboard && !kb-hidden && TextInputInterface.text-input-focused;
     property <length> kb-h: kb-show ? root.height * (layout == 0 ? 0.62 : 0.5) : 0px;

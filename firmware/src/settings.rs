@@ -145,4 +145,13 @@ impl Store {
     pub fn save_u8(&mut self, key: &str, v: u8) -> anyhow::Result<()> {
         Ok(self.nvs.set_u8(key, v)?)
     }
+
+    /// Wahrheitswert wie `Preferences::putBool` (als u8)
+    pub fn save_bool(&mut self, key: &str, v: bool) -> anyhow::Result<()> {
+        self.save_u8(key, v as u8)
+    }
+
+    pub fn save_u32(&mut self, key: &str, v: u32) -> anyhow::Result<()> {
+        Ok(self.nvs.set_u32(key, v)?)
+    }
 }
