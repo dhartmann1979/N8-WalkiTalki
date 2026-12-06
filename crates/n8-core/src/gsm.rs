@@ -338,9 +338,9 @@ impl Encoder {
 
     /// 1600 Samples → 325 Byte (FRN-Paket)
     pub fn encode_packet(&mut self, pcm: &[i16; PACKET_SAMPLES], out: &mut [u8; PACKET_BYTES]) {
-        for (pair, o) in out.chunks_exact_mut(PAIR_BYTES).enumerate() {
+        for (pair, o) in out.as_chunks_mut::<PAIR_BYTES>().0.iter_mut().enumerate() {
             let s = &pcm[pair * 2 * FRAME_SAMPLES..(pair + 1) * 2 * FRAME_SAMPLES];
-            self.encode_pair(s.try_into().unwrap(), o.try_into().unwrap());
+            self.encode_pair(s.try_into().unwrap(), o);
         }
     }
 
@@ -727,9 +727,9 @@ impl Decoder {
 
     /// 325 Byte → 1600 Samples. WAV49 hat keine Prüfsumme, jedes Paket lässt sich dekodieren.
     pub fn decode_packet(&mut self, inp: &[u8; PACKET_BYTES], pcm: &mut [i16; PACKET_SAMPLES]) {
-        for (pair, i) in inp.chunks_exact(PAIR_BYTES).enumerate() {
+        for (pair, i) in inp.as_chunks::<PAIR_BYTES>().0.iter().enumerate() {
             let o = &mut pcm[pair * 2 * FRAME_SAMPLES..(pair + 1) * 2 * FRAME_SAMPLES];
-            self.decode_pair(i.try_into().unwrap(), o.try_into().unwrap());
+            self.decode_pair(i, o.try_into().unwrap());
         }
     }
 
