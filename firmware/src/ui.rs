@@ -135,6 +135,10 @@ impl Ui {
         let ev = self.events.clone();
         let push = move |e: UiEvent| ev.borrow_mut().push(e);
         macro_rules! on {
+            ($set:ident, || $e:expr) => {{
+                let p = push.clone();
+                a.$set(move || p($e));
+            }};
             ($set:ident, |$($arg:ident),*| $e:expr) => {{
                 let p = push.clone();
                 a.$set(move |$($arg),*| p($e));
@@ -155,6 +159,10 @@ impl Ui {
 
         let c = a.global::<Cfg>();
         macro_rules! cfg_on {
+            ($set:ident, || $e:expr) => {{
+                let p = push.clone();
+                c.$set(move || p($e));
+            }};
             ($set:ident, |$($arg:ident),*| $e:expr) => {{
                 let p = push.clone();
                 c.$set(move |$($arg),*| p($e));
