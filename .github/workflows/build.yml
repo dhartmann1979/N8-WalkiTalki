@@ -83,6 +83,54 @@ jobs:
       - name: Ohne std (no_std) bauen
         run: cargo build --release --target riscv32imc-unknown-none-elf
 
+  firmware-rust:
+    name: Rust-Firmware ${{ matrix.env }} (Vorschau)
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { env: tdeck-plus, chip: esp32s3, features: tdeck-plus, part: default_16MB.csv }
+    defaults:
+      run:
+        working-directory: firmware
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust für Xtensa (espup)
+        uses: esp-rs/xtensa-toolchain@v1.6
+        with:
+          default: true
+          buildtargets: ${{ matrix.chip }}
+          ldproxy: true
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: firmware
+      - uses: actions/cache@v4
+        with:
+          path: firmware/.embuild
+          key: embuild-${{ matrix.chip }}-${{ hashFiles('firmware/Cargo.toml', 'firmware/.cargo/config.toml', 'firmware/sdkconfig.defaults*') }}
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: espflash
+      - name: Bauen
+        env:
+          N8_ENV: ${{ matrix.env }}
+        run: |
+          VER="${{ inputs.release }}"; [ -n "$VER" ] || VER=dev
+          N8_VERSION="$VER" cargo build --release --no-default-features --features ${{ matrix.features }}
+      - name: Images
+        run: |
+          ELF=target/xtensa-${{ matrix.chip }}-espidf/release/n8-walkitalki
+          mkdir -p out
+          espflash save-image --chip ${{ matrix.chip }} --merge --flash-size 16mb \
+            --partition-table partitions/${{ matrix.part }} $ELF out/n8-walkitalki-rust-${{ matrix.env }}.bin
+          espflash save-image --chip ${{ matrix.chip }} --flash-size 16mb $ELF out/n8-walkitalki-rust-${{ matrix.env }}-ota.bin
+          ls -l out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: firmware-rust-${{ matrix.env }}
+          path: firmware/out/*.bin
+
   simulator:
     name: Simulator und Bildschirmfotos
     runs-on: ubuntu-latest

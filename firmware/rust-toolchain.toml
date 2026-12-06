@@ -1,0 +1,3 @@
+[toolchain]
+# Xtensa (ESP32, ESP32-S3) braucht die Rust-Werkzeuge von Espressif: `espup install`
+channel = "esp"

@@ -1,0 +1,39 @@
+[package]
+name = "n8-walkitalki"
+version = "0.5.0"
+edition = "2021"
+rust-version = "1.88"
+license = "GPL-3.0-only"
+description = "N8-WalkiTalki – FRN-Funkgerät für ESP32 (Rust, ESP-IDF)"
+publish = false
+
+[[bin]]
+name = "n8-walkitalki"
+harness = false
+
+[features]
+default = ["tdeck-plus"]
+# Geräte (genau eins wählen)
+tdeck = []
+tdeck-plus = ["tdeck"]
+
+[profile.release]
+opt-level = "s"
+lto = "fat"
+codegen-units = 1
+
+[profile.dev]
+debug = true
+opt-level = "z"
+
+[dependencies]
+log = "0.4"
+anyhow = "1"
+esp-idf-svc = { version = "0.54", features = ["critical-section"] }
+n8-core = { path = "../crates/n8-core", features = ["std"] }
+
+[build-dependencies]
+embuild = "0.33.7"
+
+[package.metadata.esp-idf-sys]
+esp_idf_sdkconfig_defaults = ["sdkconfig.defaults", "sdkconfig.defaults.esp32s3"]
