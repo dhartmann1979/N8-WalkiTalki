@@ -449,7 +449,9 @@ fn lpc_analysis(s: &mut [i16; FRAME_SAMPLES], larc: &mut [i16; 8]) {
         } else if t < 31130 {
             t -= 11059;
         } else {
-            t -= 26112;
+            // black_box: wie in coeff() – ohne LTO bildet LLVM hier sonst die Grenze
+            // (32768 − 26112)·4 = 26624, an der das Xtensa-Backend scheitert.
+            t -= core::hint::black_box(26112);
             t = ((t as i32) << 2) as i16;
         }
         *r = if *r < 0 { -t } else { t };
