@@ -45,7 +45,7 @@ Das macht einen schrittweisen Umbau möglich.
 | R1 | **Kern-Crate `n8-core`** (`no_std` + `alloc`): FRN-Protokoll und GSM 06.10 in Rust, gegen dieselben Testfälle und Referenzdaten wie heute (`test/fixtures`) | lokal und in CI (`cargo test`) |
 | R2 | **Firmware-Gerüst** (`firmware/`, ESP-IDF + Rust): Start, NVS, T-Deck/T-Deck Plus Display, Tastatur, Trackball, Touch; übergangsweise LVGL-Oberfläche. CI baut für ESP32-S3 | ✅ CI baut |
 | R2b | **Oberfläche in Rust (Slint)**: Funk-Ansicht, Kopfzeile, Stationen, Chat, Raumwahl, DTMF, Einstellungen (alle Seiten, Suche), Bildschirmtastatur, Farbprofile, Designs, Layouts; PC-Simulator mit Bildschirmfotos | ✅ Simulator + CI |
-| R2c | **Slint in der Firmware**: Display Zeile für Zeile per DMA (nur Geänderte Bereiche), Touch, Tastatur, Trackball (blättern, Seiten wechseln, Klick = PTT), Einstellungen wirken sofort und landen im NVS, Drehung | CI + Daniels T-Deck |
+| R2c | **Slint in der Firmware**: Display Zeile für Zeile per DMA (nur Geänderte Bereiche), Touch, Tastatur, Trackball (blättern, Seiten wechseln, Klick = PTT), Einstellungen wirken sofort und landen im NVS, Drehung | ✅ CI baut (Abbild 6,4 MB, App-Bereich zu 97 % voll – wird in R3 verkleinert), wartet auf Test am T-Deck |
 | R3 | **FRN + Ton auf dem T-Deck**: Verbindung, Empfang, Senden, ES7210/I2S | CI + Daniels T-Deck |
 | R4 | **Update, SD, Einstellungen**: OTA über GitHub-Releases (HTTPS, eingebaute Wurzelzertifikate), SD-Sicherung, Datenbank | CI + T-Deck |
 | R5 | **Weitere Geräte**: T-Deck Pro (E-Paper), T-Embed (alt/CC1101), CYD 2,8"/3,5" (ESP32 klassisch, Xtensa) | CI |
