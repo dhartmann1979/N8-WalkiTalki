@@ -37,3 +37,10 @@ embuild = "0.33.7"
 
 [package.metadata.esp-idf-sys]
 esp_idf_sdkconfig_defaults = ["sdkconfig.defaults", "sdkconfig.defaults.esp32s3"]
+
+# Oberfläche: src/ui (C + LVGL 9.2.2 aus der ESP-IDF-Komponentenverwaltung), Bindungen über bindgen
+[[package.metadata.esp-idf-sys.extra_components]]
+component_dirs = ["components/n8ui"]
+bindings_header = "components/n8ui/bindings.h"
+bindings_module = "n8ui"
+

@@ -1,10 +1,19 @@
 //! N8-WalkiTalki – Firmware in Rust (ESP-IDF). Schritt R2 des Rust-Umbaus, siehe docs/rust/plan.md.
+//!
+//! Aufbau: `n8-core` (FRN-Protokoll, GSM) ist reines Rust; die Oberfläche ist dieselbe C/LVGL-Oberfläche
+//! wie in der Arduino-Firmware (Komponente `components/n8ui`); Geräte, Einstellungen und Ablauf sind Rust.
 
+mod board;
 mod settings;
+mod ui;
 
+use std::ffi::CString;
+use std::time::{Duration, Instant};
+
+use esp_idf_svc::hal::peripherals::Peripherals;
 use esp_idf_svc::log::EspLogger;
 use esp_idf_svc::nvs::EspDefaultNvsPartition;
-use log::info;
+use log::{info, warn};
 
 /// Version aus der CI (z. B. „v0.5.0“), lokal „dev“
 pub const VERSION: &str = match option_env!("N8_VERSION") {
@@ -29,8 +38,8 @@ fn main() -> anyhow::Result<()> {
     info!("N8-WalkiTalki {VERSION} ({ENV}, Rust)");
 
     let nvs = EspDefaultNvsPartition::take()?;
-    let store = settings::Store::open(nvs)?;
-    let s = store.load();
+    let mut store = settings::Store::open(nvs)?;
+    let mut s = store.load();
     info!(
         "Einstellungen: WLAN „{}“, Server {}:{}, Rufzeichen {}, Raum „{}“",
         s.account.wifi_ssid,
@@ -40,21 +49,67 @@ fn main() -> anyhow::Result<()> {
         s.account.login.room
     );
 
-    // Kern-Probe: ein Sprachpaket kodieren und wieder dekodieren (zeigt, dass n8-core auf dem Gerät läuft)
-    let t = std::time::Instant::now();
-    let mut pcm = [0i16; n8_core::gsm::PACKET_SAMPLES];
-    for (i, s) in pcm.iter_mut().enumerate() {
-        *s = if i % 16 < 8 { 6000 } else { -6000 };
-    }
-    let mut pkt = [0u8; n8_core::gsm::PACKET_BYTES];
-    n8_core::gsm::Encoder::new().encode_packet(&pcm, &mut pkt);
-    n8_core::gsm::Decoder::new().decode_packet(&pkt, &mut pcm);
-    info!(
-        "GSM: 200 ms Sprache kodiert und dekodiert in {} µs",
-        t.elapsed().as_micros()
-    );
+    ui::lvgl_init();
+    let p = Peripherals::take()?;
+    let (mut board, dev) = board::Board::init(p)?;
+    let group_indevs = board.create_indevs();
+    board.set_brightness(s.brightness.max(5));
 
+    // Version für die Oberfläche („Rust“ dazu, solange die Rust-Firmware eine Vorschau ist)
+    let version: &'static std::ffi::CStr =
+        Box::leak(CString::new(format!("{VERSION} (Rust)"))?.into_boxed_c_str());
+    ui::init(&dev, &s, version);
+    ui::attach_group(&group_indevs);
+    ui::set_net_info("Rust-Vorschau: WLAN und FRN folgen im nächsten Schritt");
+
+    let mut model: ui::sys::n8_model_t = unsafe { core::mem::zeroed() };
+    model.battery = -1;
+    model.mode = s.mode as _;
+    ui::set_cstr(&mut model.own_call, &s.account.login.callsign);
+    ui::set_cstr(&mut model.room, &s.account.login.room);
+    ui::set_cstr(&mut model.server, &s.account.login.host);
+    ui::set_cstr(&mut model.last, "Rust-Firmware läuft");
+
+    let mut kb_check = Instant::now();
+    let mut kb = dev.has_keyboard;
     loop {
-        std::thread::sleep(std::time::Duration::from_secs(1));
+        for e in ui::take_events() {
+            match e {
+                ui::UiEvent::AccountChanged(a) => {
+                    s.account = ui::account_from_c(&a);
+                    if let Err(e) = store.save_account(&s.account) {
+                        warn!("Konto speichern: {e}");
+                    }
+                    ui::toast("Gespeichert", false);
+                }
+                ui::UiEvent::Mode(m) => {
+                    model.mode = m as _;
+                    let _ = store.save_u8("mode", m as u8);
+                }
+                ui::UiEvent::Ptt(on) => {
+                    model.tx = on;
+                    ui::set_cstr(
+                        &mut model.callsign,
+                        if on {
+                            s.account.login.callsign.as_str()
+                        } else {
+                            ""
+                        },
+                    );
+                }
+                _ => ui::toast("Kommt im nächsten Schritt der Rust-Firmware", false),
+            }
+        }
+        if kb_check.elapsed() > Duration::from_secs(3) {
+            kb_check = Instant::now();
+            let now = board.keyboard_present();
+            if now != kb {
+                kb = now;
+                unsafe { ui::sys::n8_ui_set_keyboard(kb) };
+            }
+        }
+        ui::update(&model);
+        let wait = ui::lvgl_handler().clamp(1, 10);
+        std::thread::sleep(Duration::from_millis(wait as u64));
     }
 }

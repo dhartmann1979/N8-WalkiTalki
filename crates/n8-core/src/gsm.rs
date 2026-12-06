@@ -291,7 +291,9 @@ fn coeff(j1: &[i16; 8], j: &[i16; 8], part: u8) -> [i16; 8] {
         } else if t < 20070 {
             (t as i32 + 11059) as i16
         } else {
-            add((t >> 2) as i32, 26112)
+            // black_box: Der Xtensa-Backend von LLVM (esp-1.97) scheitert sonst an der zusammengefassten
+            // Sättigungsgrenze („Cannot select: i32 = Constant<26624>“ in Encoder::coder).
+            add((t >> 2) as i32, core::hint::black_box(26112))
         };
         *x = if neg { (-(r as i32)) as i16 } else { r };
     }
