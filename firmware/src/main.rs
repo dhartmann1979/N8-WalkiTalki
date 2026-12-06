@@ -33,7 +33,11 @@ fn main() -> anyhow::Result<()> {
     let s = store.load();
     info!(
         "Einstellungen: WLAN „{}“, Server {}:{}, Rufzeichen {}, Raum „{}“",
-        s.account.wifi_ssid, s.account.login.host, s.account.login.port, s.account.login.callsign, s.account.login.room
+        s.account.wifi_ssid,
+        s.account.login.host,
+        s.account.login.port,
+        s.account.login.callsign,
+        s.account.login.room
     );
 
     // Kern-Probe: ein Sprachpaket kodieren und wieder dekodieren (zeigt, dass n8-core auf dem Gerät läuft)
@@ -45,7 +49,10 @@ fn main() -> anyhow::Result<()> {
     let mut pkt = [0u8; n8_core::gsm::PACKET_BYTES];
     n8_core::gsm::Encoder::new().encode_packet(&pcm, &mut pkt);
     n8_core::gsm::Decoder::new().decode_packet(&pkt, &mut pcm);
-    info!("GSM: 200 ms Sprache kodiert und dekodiert in {} µs", t.elapsed().as_micros());
+    info!(
+        "GSM: 200 ms Sprache kodiert und dekodiert in {} µs",
+        t.elapsed().as_micros()
+    );
 
     loop {
         std::thread::sleep(std::time::Duration::from_secs(1));

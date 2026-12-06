@@ -10,7 +10,8 @@ CONFIG_FREERTOS_HZ=1000
 # Gleiche Partitionen wie die Arduino-Firmware, damit ein Update von C auf Rust WLAN, FRN-Konto und
 # alle Einstellungen behält (NVS bei 0x9000, zwei App-Bereiche für OTA)
 CONFIG_PARTITION_TABLE_CUSTOM=y
-CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="partitions/default_16MB.csv"
+# Pfad relativ zum ESP-IDF-Projekt in target/<ziel>/<profil>/build/esp-idf-sys-*/out (Standard-target-Ordner)
+CONFIG_PARTITION_TABLE_CUSTOM_FILENAME="../../../../../../partitions/default_16MB.csv"
 
 # Firmware-Update über HTTPS mit eingebauten Wurzelzertifikaten
 CONFIG_MBEDTLS_CERTIFICATE_BUNDLE=y

@@ -55,12 +55,19 @@ pub struct Store {
 
 impl Store {
     pub fn open(part: EspDefaultNvsPartition) -> anyhow::Result<Self> {
-        Ok(Self { nvs: EspNvs::new(part, NAMESPACE, true)? })
+        Ok(Self {
+            nvs: EspNvs::new(part, NAMESPACE, true)?,
+        })
     }
 
     fn str(&self, key: &str) -> String {
         let mut buf = [0u8; 128];
-        self.nvs.get_str(key, &mut buf).ok().flatten().unwrap_or("").to_string()
+        self.nvs
+            .get_str(key, &mut buf)
+            .ok()
+            .flatten()
+            .unwrap_or("")
+            .to_string()
     }
     fn u8(&self, key: &str, def: u8) -> u8 {
         self.nvs.get_u8(key).ok().flatten().unwrap_or(def)
@@ -85,7 +92,11 @@ impl Store {
             description: String::new(),
         };
         Settings {
-            account: Account { wifi_ssid: self.str("ssid"), wifi_pass: self.str("wpass"), login },
+            account: Account {
+                wifi_ssid: self.str("ssid"),
+                wifi_pass: self.str("wpass"),
+                login,
+            },
             mode: match self.u8("mode", 0) {
                 1 => Mode::Qrl,
                 2 => Mode::Qrt,
