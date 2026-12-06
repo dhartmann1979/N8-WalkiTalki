@@ -1,0 +1,125 @@
+// Erscheinungsbild der N8-Oberfläche – dieselben Farbprofile und Funkgerät-Designs wie der N8-Client.
+// Die Werte setzt Rust (src/theme.rs) aus Profil und Design; hier stehen nur Vorgaben (N8 Night / N8 Nacht).
+
+export global Look {
+    // Profil
+    in-out property <bool> light: false;
+    in-out property <bool> mono: false;          // E-Paper: schwarz-weiß, keine Verläufe
+    in-out property <color> accent: #5AC8FA;
+    in-out property <color> accent2: #9BD8FF;
+    in-out property <color> text: #F5F7FB;
+    in-out property <color> text-dim: #9EA6B4;
+    in-out property <color> text-faint: #6B7280;
+    in-out property <color> bg: #070B17;
+    in-out property <color> bg-glow: #082552;
+    in-out property <color> glass: #ffffff0e;
+    in-out property <color> glass-border: #ffffff1f;
+    in-out property <color> header: #141A2D9e;
+    in-out property <color> strip: #0C1122b8;
+    in-out property <color> popup: #12182C;
+    in-out property <color> input: #00000047;
+    in-out property <color> ptt-top: #5AC8FA;
+    in-out property <color> ptt-bottom: #2A6FD8;
+
+    // Design (Funkgerät)
+    in-out property <color> body-top: #2A3042eb;
+    in-out property <color> body-bottom: #141824f5;
+    in-out property <color> body-border: #ffffff1a;
+    in-out property <color> body-strong: #ffffff;    // Schrift auf dem Gehäuse
+    in-out property <color> body-dim: #ffffffbe;
+    in-out property <color> led-off: #262B38;
+    in-out property <int> radius: 22;
+    in-out property <color> lcd-top: #0A1A24;
+    in-out property <color> lcd-bottom: #07121B;
+    in-out property <color> lcd-border: #5AC8FA40;
+    in-out property <color> lcd-text: #CFEFFF;
+    in-out property <color> lcd-text-dim: #A4BECC;
+    in-out property <color> lcd-idle: #8DA7B5;
+    in-out property <color> lcd-bright: #F4FBFF;
+    in-out property <color> lcd-tint: #5AC8FA;       // Raumname
+    in-out property <color> rx-text: #8CC4FF;
+    in-out property <color> tx-text: #FF7AE4;
+    in-out property <color> scope-grid: #5AC8FA;
+    in-out property <color> scope-idle: #4DA9D4;
+    in-out property <color> scope-rx: #3D9BFF;
+    in-out property <bool> segment: false;           // 7-Segment-Ziffern für Uhr und Laufzeit
+    in-out property <bool> light-lcd: false;
+    in-out property <int> scan: 6;                   // Rasterzeilen (Deckkraft 0..255)
+}
+
+// Feste Statusfarben wie app.css / n8-header.css
+export global Pal {
+    out property <color> green: #30D158;
+    out property <color> amber: #FFD60A;
+    out property <color> orange: #FF9F0A;
+    out property <color> red: #FF453A;
+    out property <color> blue: #0A84FF;
+    out property <color> grey: #8E8E93;
+    out property <color> rx: #3D9BFF;
+    out property <color> tx: #FF2DD1;
+}
+
+// Maße, abhängig von der Displaygröße (wie metrics() in der C-Oberfläche)
+export global M {
+    in-out property <bool> big: false;               // kürzere Seite ≥ 300 px
+    out property <length> pad: big ? 8px : 4px;
+    out property <length> gap: big ? 6px : 4px;
+    out property <length> radius: big ? 16px : 12px;
+    in-out property <length> header-h: 36px;
+    out property <length> nav: header-h - (big ? 10px : 8px);
+    in-out property <length> strip-h: 16px;
+    out property <int> seg-n: big ? 20 : 16;
+    out property <length> seg-h: big ? 9px : 7px;
+    out property <length> f-small: 12px;
+    out property <length> f-body: big ? 14px : 12px;
+    out property <length> f-bold: big ? 14px : 12px;
+    out property <length> f-bold-l: big ? 20px : 16px;
+    out property <length> f-mono-s: big ? 14px : 12px;
+    in-out property <length> f-call: 20px;
+    out property <length> f-time: big ? 20px : 14px;
+    out property <length> f-seg: big ? 28px : 20px;
+    out property <length> f-seg-clock: big ? 20px : 16px;
+    out property <length> f-icon-s: 14px;
+    out property <length> f-icon: big ? 24px : 18px;
+    out property <length> f-icon-nav: big ? 18px : 14px;
+}
+
+export global Fonts {
+    out property <string> sans: "IBM Plex Sans";
+    out property <string> mono: "JetBrains Mono";
+    out property <string> seg: "DSEG7 Classic";
+    out property <string> icons: "Font Awesome 6 Free";
+    out property <string> brands: "Font Awesome 6 Brands";
+}
+
+// Font-Awesome-Symbole (dieselben wie tools/make_fonts.sh)
+export global Icon {
+    out property <string> tower: "\u{f519}";
+    out property <string> chat: "\u{f086}";
+    out property <string> users: "\u{f0c0}";
+    out property <string> gear: "\u{f013}";
+    out property <string> power: "\u{f011}";
+    out property <string> mic: "\u{f130}";
+    out property <string> send: "\u{f1d8}";
+    out property <string> wifi: "\u{f1eb}";
+    out property <string> bat-full: "\u{f240}";
+    out property <string> bat-3: "\u{f241}";
+    out property <string> bat-2: "\u{f242}";
+    out property <string> bat-1: "\u{f243}";
+    out property <string> bat-0: "\u{f244}";
+    out property <string> caret-down: "\u{f0d7}";
+    out property <string> caret-up: "\u{f0d8}";
+    out property <string> caret-right: "\u{f0da}";
+    out property <string> radio: "\u{f8d7}";
+    out property <string> ear: "\u{f2a2}";
+    out property <string> mute: "\u{f6a9}";
+    out property <string> keyboard: "\u{f11c}";
+    out property <string> back: "\u{f060}";
+    out property <string> chev-right: "\u{f054}";
+}
+
+// Zeichen, die als Bitmap-Schrift mit eingebettet werden. Der Software-Renderer bettet sonst nur ASCII und
+// die Zeichen aus festen Texten ein; Rufzeichen, Namen und Chat kommen aber zur Laufzeit (FRN: Latin-1).
+export global Charset {
+    in-out property <string> chars: "¡¢£¤¥¦§¨©ª«¬®¯°±²³´µ¶·¸¹º»¼½¾¿ÀÁÂÃÄÅÆÇÈÉÊËÌÍÎÏÐÑÒÓÔÕÖ×ØÙÚÛÜÝÞßàáâãäåæçèéêëìíîïðñòóôõö÷øùúûüýþÿ–—„“”‚‘’€•·←→↑↓✓";
+}

@@ -1,0 +1,24 @@
+[package]
+name = "n8-ui"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.88"
+license = "GPL-3.0-only"
+description = "N8-WalkiTalki: Oberfläche in Slint (Rust) – Funk-Ansicht, Farbprofile, Funkgerät-Designs"
+publish = false
+
+[features]
+default = []
+# PC-Simulator: Bildschirmfotos als PNG (wie sim/ der C-Oberfläche)
+sim = ["dep:png"]
+
+[dependencies]
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "renderer-software", "unsafe-single-threaded"] }
+png = { version = "0.17", optional = true }
+
+[build-dependencies]
+slint-build = "1.19"
+
+[[bin]]
+name = "n8-sim"
+required-features = ["sim"]

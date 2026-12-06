@@ -83,6 +83,29 @@ jobs:
       - name: Ohne std (no_std) bauen
         run: cargo build --release --target riscv32imc-unknown-none-elf
 
+  rust-ui:
+    name: Rust-Oberfläche (n8-ui, Slint) und Simulator
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crates/n8-ui
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal -c clippy,rustfmt
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --release --features sim --all-targets -- -D warnings
+      - name: Tests
+        run: cargo test --release
+      - name: Bildschirmfotos (Simulator)
+        run: cargo run --release --features sim --bin n8-sim -- ../../sim-rust-shots
+      - uses: actions/upload-artifact@v4
+        with:
+          name: screenshots-rust
+          path: sim-rust-shots/*.png
+
   firmware-rust:
     name: Rust-Firmware ${{ matrix.env }} (Vorschau)
     runs-on: ubuntu-latest

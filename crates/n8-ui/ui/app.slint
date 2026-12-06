@@ -1,0 +1,309 @@
+// Oberfläche des N8-WalkiTalki in Slint (Rust) – sieht aus wie der N8-Client.
+//
+// Aufbau: Kopfzeile mit Logo, Seiten-Knöpfen und Ein/Aus, darunter die Statusleiste, dann die Seite
+// (Funk, Chat, Stationen, Einstellungen). Das Layout folgt der Displaygröße: quer, hochkant oder sehr
+// flach (Streifen, z. B. T-Embed 320×170). Gezeichnet wird nur, was sich ändert.
+
+import "../../../assets/fonts/IBMPlexSans-400.ttf";
+import "../../../assets/fonts/IBMPlexSans-700.ttf";
+import "../../../assets/fonts/JetBrainsMono-700.ttf";
+import "../../../assets/fonts/DSEG7Classic-Bold.ttf";
+import "../../../assets/fonts/fa-solid-900.ttf";
+
+import { Look, Pal, M, Fonts, Icon, Charset } from "theme.slint";
+import { Radio, RadioState, PttPanel } from "radio.slint";
+
+export { Look, M, RadioState, Charset }
+
+component NavButton inherits TouchArea {
+    in property <string> icon;
+    in property <bool> on;
+    width: M.nav;
+    height: M.nav;
+    Rectangle {
+        border-radius: self.width / 2;
+        border-width: 1px;
+        border-color: on ? Look.accent.with-alpha(0.4) : transparent;
+        background: root.pressed ? Look.accent.with-alpha(0.24) : on ? Look.accent.with-alpha(0.18) : transparent;
+        Text {
+            text: icon;
+            font-family: Fonts.icons;
+            font-size: M.f-icon-nav;
+            color: on ? Look.accent : Look.text;
+        }
+    }
+}
+
+// WLAN-Signal: vier ansteigende Balken; ohne Verbindung grau mit rotem Strich
+component WifiBars inherits Rectangle {
+    in property <bool> up;
+    in property <int> bars;
+    property <length> bw: M.big ? 5px : 4px;
+    property <length> step: M.big ? 4px : 3px;
+    property <length> h0: M.big ? 6px : 5px;
+    property <int> n: up ? bars : 0;
+    property <color> on-col: Look.mono ? black : (n >= 3 ? Pal.green : n == 2 ? Pal.amber : Pal.red);
+    width: 4 * bw + 3 * 2px;
+    height: h0 + 3 * step;
+    for i in 4: Rectangle {
+        x: i * (bw + 2px);
+        y: parent.height - self.height;
+        width: bw;
+        height: h0 + i * step;
+        border-radius: 1px;
+        background: i < n ? on-col : Look.text-dim;
+    }
+    if !up: Rectangle {
+        width: parent.width + 2px;
+        height: 2px;
+        background: Pal.red;
+        transform-rotation: -35deg;
+    }
+}
+
+component Header inherits Rectangle {
+    in property <int> page;
+    in property <bool> chat-enabled;
+    in property <int> unread;
+    in property <bool> wifi;
+    in property <int> wifi-bars;
+    in property <bool> narrow;       // sehr schmal: kein WLAN-Symbol
+    in property <bool> strip-layout;
+    callback nav(int);
+    callback power();
+
+    border-radius: self.height / 2;
+    background: Look.mono ? transparent : Look.header;
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.glass-border;
+
+    // Logo
+    Image {
+        x: 4px;
+        width: M.big ? 36px : (strip-layout ? 22px : 26px);
+        height: self.width;
+        source: M.big ? @image-url("n8-logo-36.png") : @image-url("n8-logo-26.png");
+    }
+
+    // Seitenknöpfe genau in der Mitte
+    nav-row := HorizontalLayout {
+        x: (parent.width - self.preferred-width) / 2;
+        width: self.preferred-width;
+        height: M.nav;
+        spacing: M.big ? 8px : 4px;
+        NavButton { icon: Icon.tower; on: page == 0; clicked => { root.nav(0); } }
+        if chat-enabled: NavButton { icon: Icon.chat; on: page == 1; clicked => { root.nav(1); } }
+        NavButton { icon: Icon.users; on: page == 2; clicked => { root.nav(2); } }
+        NavButton { icon: Icon.gear; on: page == 3; clicked => { root.nav(3); } }
+    }
+    // Zähler ungelesener Nachrichten am Chat-Knopf
+    if chat-enabled && unread > 0 && page != 1: Rectangle {
+        x: nav-row.x + M.nav + (M.big ? 8px : 4px) + M.nav - 10px;
+        y: nav-row.y - 2px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: Pal.red;
+        Text {
+            text: min(unread, 9);
+            font-family: Fonts.sans;
+            font-weight: 700;
+            font-size: 12px;
+            color: white;
+        }
+    }
+
+    // Rechts: WLAN-Signal und Ein/Aus
+    HorizontalLayout {
+        x: parent.width - self.preferred-width - 4px;
+        width: self.preferred-width;
+        height: M.nav;
+        spacing: M.big ? 8px : 5px;
+        if !narrow: VerticalLayout {
+            alignment: center;
+            WifiBars { up: wifi; bars: wifi-bars; }
+        }
+        TouchArea {
+            width: M.nav;
+            height: M.nav;
+            clicked => { root.power(); }
+            Rectangle {
+                border-radius: self.width / 2;
+                background: Pal.red.with-alpha(0.24);
+                border-width: 1px;
+                border-color: Pal.red.with-alpha(0.43);
+                Text { text: Icon.power; font-family: Fonts.icons; font-size: M.f-icon-nav; color: #FFB4AE; }
+            }
+        }
+    }
+}
+
+component Dot inherits Rectangle {
+    width: 6px;
+    height: 6px;
+    border-radius: 3px;
+}
+
+component StatusStrip inherits Rectangle {
+    in property <int> net;
+    in property <string> room;
+    in property <int> stations;
+    in property <bool> wide;         // ≥ 400 px: auch die Zahl der Stationen
+    in property <bool> centered;     // Display ≥ 300 px breit: mittig
+    background: Look.mono ? transparent : Look.strip;
+    HorizontalLayout {
+        alignment: centered ? center : start;
+        padding-left: 6px;
+        padding-right: 6px;
+        spacing: 4px;
+        VerticalLayout {
+            alignment: center;
+            Dot { background: net == 2 ? Pal.green : net == 1 ? Pal.amber : net == 3 ? Pal.red : Pal.grey; }
+        }
+        Text { text: "FRN"; font-family: Fonts.sans; font-weight: 700; font-size: 12px; color: Look.text; vertical-alignment: center; }
+        Text {
+            text: net == 2 ? "Verbunden" : net == 1 ? "Verbinde …" : net == 3 ? "Fehler" : "Getrennt";
+            font-family: Fonts.sans;
+            font-weight: 700;
+            font-size: 12px;
+            color: Look.accent;
+            vertical-alignment: center;
+        }
+        Rectangle { width: 6px; }
+        VerticalLayout {
+            alignment: center;
+            Dot { background: Pal.blue; }
+        }
+        Text { text: "Raum"; font-family: Fonts.sans; font-size: 12px; color: Look.text-dim; vertical-alignment: center; }
+        Text {
+            text: room == "" ? "–" : room;
+            font-family: Fonts.sans;
+            font-weight: 700;
+            font-size: 12px;
+            color: Look.accent;
+            overflow: clip;
+            max-width: root.width / 3;
+            vertical-alignment: center;
+        }
+        if wide: Rectangle { width: 6px; }
+        if wide: Text { text: "Stationen"; font-family: Fonts.sans; font-size: 12px; color: Look.text-dim; vertical-alignment: center; }
+        if wide: Text { text: stations; font-family: Fonts.sans; font-weight: 700; font-size: 12px; color: Look.accent; vertical-alignment: center; }
+    }
+}
+
+// Platzhalter für Seiten, die noch aus der C-Oberfläche übernommen werden
+component Placeholder inherits Rectangle {
+    in property <string> title;
+    border-radius: M.radius;
+    background: Look.mono ? transparent : Look.glass;
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.glass-border;
+    Text {
+        text: title;
+        font-family: Fonts.sans;
+        font-size: M.f-body;
+        color: Look.text-dim;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+}
+
+export component App inherits Window {
+    // Gerät und Einstellungen
+    in property <bool> has-battery;
+    in property <bool> has-ptt-key;  // PTT über eine Taste am Gerät
+    in property <bool> chat-enabled;
+    in property <string> ptt-key;
+    // Zustand
+    in property <RadioState> st;
+    in property <bool> wifi;
+    in property <int> wifi-bars;
+    in property <int> unread;
+    in property <string> scope-curve;
+    in-out property <int> page: 0;
+    in-out property <bool> dtmf: false;
+
+    callback ptt(bool);
+    callback mode-next();
+    callback power();
+    callback open-rooms();
+
+    // Layout: 0 Streifen (sehr flach), 1 hochkant, 2 quer
+    property <int> layout: self.height < 200px ? 0 : self.height > self.width ? 1 : 2;
+    property <bool> show-ptt: !(layout == 0 && has-ptt-key);
+
+    background: Look.mono ? white : @linear-gradient(180deg, Look.bg-glow 0%, Look.bg 67%);
+    default-font-size: M.f-body;
+
+    header := Header {
+        x: M.pad;
+        y: M.pad;
+        width: root.width - 2 * M.pad;
+        height: M.header-h;
+        page: root.page;
+        chat-enabled: root.chat-enabled;
+        unread: root.unread;
+        wifi: root.wifi;
+        wifi-bars: root.wifi-bars;
+        narrow: root.width < 200px;
+        strip-layout: layout == 0;
+        nav(p) => { root.page = p; }
+        power => { root.power(); }
+    }
+    if M.strip-h > 0: StatusStrip {
+        x: M.pad + M.radius;
+        y: M.pad + M.header-h;
+        width: root.width - 2 * M.pad - 2 * M.radius;
+        height: M.strip-h;
+        net: st.net;
+        room: st.room;
+        stations: st.stations;
+        wide: root.width >= 400px;
+        centered: root.width >= 300px;
+    }
+
+    property <length> y0: M.pad + M.header-h + M.strip-h + M.gap;
+    page-area := Rectangle {
+        x: M.pad;
+        y: y0;
+        width: root.width - 2 * M.pad;
+        height: root.height - y0 - M.pad;
+
+        if page == 0 && layout == 1: VerticalLayout {
+            spacing: M.gap;
+            Radio { vertical-stretch: 0; fill: false; st: root.st; has-battery: root.has-battery; open-rooms => { root.open-rooms(); } }
+            PttPanel {
+                vertical-stretch: 1;
+                st: root.st;
+                curve: root.scope-curve;
+                chip-right: true;
+                ptt-key: root.ptt-key;
+                dtmf <=> root.dtmf;
+                ptt(on) => { root.ptt(on); }
+                mode-next => { root.mode-next(); }
+            }
+        }
+        if page == 0 && layout != 1: HorizontalLayout {
+            spacing: M.gap;
+            Radio {
+                width: show-ptt ? page-area.width * (page-area.width >= 400px ? 0.62 : 0.63) : page-area.width;
+                st: root.st;
+                has-battery: root.has-battery;
+                open-rooms => { root.open-rooms(); }
+            }
+            if show-ptt: PttPanel {
+                horizontal-stretch: 1;
+                st: root.st;
+                curve: root.scope-curve;
+                chip-right: false;
+                ptt-key: root.ptt-key;
+                dtmf <=> root.dtmf;
+                ptt(on) => { root.ptt(on); }
+                mode-next => { root.mode-next(); }
+            }
+        }
+        if page == 1: Placeholder { title: "Chat"; }
+        if page == 2: Placeholder { title: "Stationen"; }
+        if page == 3: Placeholder { title: "Einstellungen"; }
+    }
+}

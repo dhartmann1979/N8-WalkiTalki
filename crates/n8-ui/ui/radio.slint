@@ -1,0 +1,416 @@
+// Funk-Ansicht: Funkgerät (LED-Leiste, Raum, Display mit Sprecher, Laufzeit und Pegel) und daneben bzw.
+// darunter die PTT-Fläche mit Betriebsart, Oszilloskop und PTT-Taste.
+
+import { Look, Pal, M, Fonts, Icon } from "theme.slint";
+
+export struct RadioState {
+    net: int,            // 0 getrennt, 1 verbinde, 2 verbunden, 3 Fehler
+    rx: bool,
+    tx: bool,
+    bt: bool,
+    callsign: string,    // aktiver Sprecher (oder eigenes Rufzeichen beim Senden)
+    info: string,        // Name · Ort
+    talk: string,        // Laufzeit „0:21“
+    level: int,          // Pegel 0..100
+    last: string,        // „Zuletzt: …“, wenn niemand spricht
+    mode: int,           // 0 QRV, 1 QRL, 2 QRT
+    room: string,
+    stations: int,
+    battery: int,        // -1 = kein Akku
+    clock: string,
+}
+
+// Gehäuse im Stil des gewählten Funkgeräts
+export component Body inherits Rectangle {
+    border-radius: M.big ? min(Look.radius, 18) * 1px : 12px;
+    background: Look.mono ? white : @linear-gradient(180deg, Look.body-top 0%, Look.body-bottom 100%);
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.body-border;
+}
+
+// Bildschirm wie das Display des Funkgeräts
+export component Lcd inherits Rectangle {
+    border-radius: M.big ? 10px : 8px;
+    background: Look.mono ? white : @linear-gradient(180deg, Look.lcd-top 0%, Look.lcd-bottom 100%);
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.lcd-border;
+    clip: true;
+}
+
+component Led inherits HorizontalLayout {
+    in property <string> name;
+    in property <bool> on;
+    in property <color> color;
+    spacing: M.big ? 4px : 3px;
+    alignment: start;
+    horizontal-stretch: 0;
+    Rectangle {
+        width: M.big ? 10px : 8px;
+        height: self.width;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: on ? (Look.mono ? black : color) : (Look.mono ? white : Look.led-off);
+        border-width: 1px;
+        border-color: #0000003c;
+        drop-shadow-color: on && !Look.mono ? color.with-alpha(0.6) : transparent;
+        drop-shadow-blur: on ? 4px : 0px;
+    }
+    Text {
+        text: name;
+        font-family: Fonts.mono;
+        font-weight: 700;
+        font-size: M.f-mono-s;
+        color: on ? Look.body-strong : Look.body-dim.with-alpha(0.45);
+        vertical-alignment: center;
+    }
+}
+
+// Pegelanzeige aus Segmenten: grün, ab 70 % gelb, ab 88 % rot; unbeleuchtet schwach auf dem Displaygrund
+component Meter inherits Rectangle {
+    in property <int> lit;
+    height: M.seg-h;
+    HorizontalLayout {
+        spacing: 2px;
+        for i in M.seg-n: Rectangle {
+            property <float> pct: i * 100 / M.seg-n;
+            property <color> seg-col: pct < 70 ? Pal.green : (pct < 88 ? Pal.amber : Pal.red);
+            border-radius: 2px;
+            background: Look.mono ? (i < lit ? black : #DDDDDD)
+                : (i < lit ? seg-col : seg-col.mix(Look.lcd-bottom, Look.light-lcd ? 0.2 : 0.13));
+        }
+    }
+}
+
+export component Radio inherits Body {
+    in property <RadioState> st;
+    in property <bool> has-battery;
+    in property <bool> fill: true;   // Display füllt die Höhe (quer), sonst so hoch wie der Inhalt
+    callback open-rooms();
+
+    property <bool> active: st.rx || st.tx;
+
+    VerticalLayout {
+        padding: M.big ? 10px : 6px;
+        spacing: M.big ? 8px : 5px;
+
+        // LED-Leiste und Uhr
+        HorizontalLayout {
+            spacing: M.big ? 12px : 5px;
+            Led { name: "RX"; on: st.rx; color: Pal.rx; }
+            Led { name: "TX"; on: st.tx; color: Pal.tx; }
+            Led { name: "NET"; on: st.net == 1 || st.net == 2; color: st.net == 2 ? Pal.green : Pal.amber; }
+            Led { name: "BT"; on: st.bt; color: Pal.green; }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: st.clock == "" ? "--:--" : st.clock;
+                font-family: Look.segment ? Fonts.seg : Fonts.mono;
+                font-weight: 700;
+                font-size: Look.segment ? M.f-seg-clock : M.f-time;
+                color: Look.body-strong;
+                vertical-alignment: center;
+            }
+        }
+
+        // Raum, Stationen, Akku
+        HorizontalLayout {
+            spacing: 4px;
+            TouchArea {
+                clicked => { root.open-rooms(); }
+                HorizontalLayout {
+                    spacing: 4px;
+                    Text {
+                        text: st.room == "" ? "–" : st.room.to-uppercase();
+                        font-family: Fonts.mono;
+                        font-weight: 700;
+                        font-size: M.f-mono-s;
+                        letter-spacing: M.big ? 1px : 0px;
+                        color: Look.lcd-tint;
+                        overflow: clip;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        text: Icon.caret-down;
+                        font-family: Fonts.icons;
+                        font-size: M.f-icon-s;
+                        color: Look.lcd-tint;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: st.stations + " ST";
+                font-family: Fonts.mono;
+                font-weight: 700;
+                font-size: M.f-mono-s;
+                color: Look.body-dim;
+                vertical-alignment: center;
+            }
+            Rectangle { width: M.big ? 6px : 2px; }
+            if has-battery && st.battery >= 0: HorizontalLayout {
+                spacing: 4px;
+                Text {
+                    text: st.battery >= 88 ? Icon.bat-full : st.battery >= 63 ? Icon.bat-3 : st.battery >= 38 ? Icon.bat-2 : st.battery >= 13 ? Icon.bat-1 : Icon.bat-0;
+                    font-family: Fonts.icons;
+                    font-size: M.f-icon-s;
+                    color: st.battery < 15 ? Pal.red : Look.body-dim;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: st.battery + "%";
+                    font-family: Fonts.mono;
+                    font-weight: 700;
+                    font-size: M.f-mono-s;
+                    color: Look.body-dim;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Display
+        Lcd {
+            vertical-stretch: fill ? 1 : 0;
+            VerticalLayout {
+                padding-left: M.big ? 10px : 6px;
+                padding-right: self.padding-left;
+                padding-top: M.big ? 8px : 5px;
+                padding-bottom: self.padding-top;
+                alignment: fill ? space-evenly : start;
+                spacing: fill ? 0px : (M.big ? 4px : 2px);
+                HorizontalLayout {
+                    spacing: M.big ? 6px : 4px;
+                    if active: Text {
+                        text: st.tx ? Icon.caret-up : Icon.caret-down;
+                        font-family: Fonts.icons;
+                        font-size: M.f-icon;
+                        color: Look.mono ? black : st.tx ? Look.tx-text : Look.rx-text;
+                        vertical-alignment: center;
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: active ? st.callsign : (st.net == 2 ? "BEREIT" : st.net == 1 ? "VERBINDE" : "OFFLINE");
+                        font-family: Fonts.mono;
+                        font-weight: 700;
+                        font-size: M.f-call;
+                        letter-spacing: 1px;
+                        color: active ? Look.lcd-bright : Look.lcd-idle;
+                        overflow: elide;
+                        vertical-alignment: center;
+                    }
+                    if active: Text {
+                        text: st.talk;
+                        font-family: Look.segment ? Fonts.seg : Fonts.mono;
+                        font-weight: 700;
+                        font-size: Look.segment ? M.f-seg : M.f-call;
+                        color: Look.lcd-bright;
+                        vertical-alignment: center;
+                    }
+                }
+                Text {
+                    text: active ? (st.tx ? "Du sendest" : st.info) : (st.last == "" ? "Noch nichts gehört" : st.last);
+                    font-family: Fonts.sans;
+                    font-size: M.f-body;
+                    color: Look.lcd-text-dim;
+                    overflow: elide;
+                }
+                Meter { lit: active ? (st.level * M.seg-n + 50) / 100 : 0; }
+            }
+        }
+    }
+}
+
+// Oszilloskop: Gitter und Kurve (Punkte kommen als SVG-Pfad aus Rust)
+component Scope inherits Rectangle {
+    in property <string> curve;      // „M … L …“ im Bereich 0..100 × -100..100
+    in property <int> state;         // 0 Ruhe, 1 Empfang, 2 Senden
+    property <color> grid: Look.mono ? black : (Look.light-lcd ? Look.lcd-text : Look.accent);
+    property <color> line: Look.mono ? black : (state == 2 ? Pal.tx : state == 1 ? Look.scope-rx : Look.scope-idle);
+    // Raster: 8 × 6 Teilungen, Mittellinien kräftiger, kleine Striche auf der Mittelachse
+    for i in 7: Rectangle {
+        x: parent.width * (i + 1) / 8;
+        width: 1px;
+        background: grid.with-alpha(i == 3 ? 0.35 : 0.16);
+    }
+    for i in 5: Rectangle {
+        y: parent.height * (i + 1) / 6;
+        height: 1px;
+        background: grid.with-alpha(i == 2 ? 0.35 : 0.16);
+    }
+    for i in 39: Rectangle {
+        x: parent.width * (i + 1) / 40;
+        y: parent.height / 2 - 2px;
+        width: 1px;
+        height: 5px;
+        background: grid.with-alpha(0.35);
+    }
+    // Kurve: breiter, schwacher Schein und darüber die scharfe Linie
+    if !Look.mono: Path {
+        width: parent.width;
+        height: parent.height - 6px;
+        x: 0;
+        y: 3px;
+        viewbox-x: 0;
+        viewbox-y: -100;
+        viewbox-width: 100;
+        viewbox-height: 200;
+        commands: curve;
+        fit: fill;
+        stroke: line.with-alpha(state == 0 ? 0.12 : 0.24);
+        stroke-width: 5px;
+    }
+    Path {
+        width: parent.width;
+        height: parent.height - 6px;
+        x: 0;
+        y: 3px;
+        viewbox-x: 0;
+        viewbox-y: -100;
+        viewbox-width: 100;
+        viewbox-height: 200;
+        commands: curve;
+        fit: fill;
+        stroke: line.with-alpha(state == 0 ? 0.59 : 1);
+        stroke-width: 2px;
+    }
+}
+
+export component PttButton inherits TouchArea {
+    in property <bool> tx;
+    in property <int> mode;
+    in property <int> glow;          // 0..10 im Takt der Stimme
+    property <color> top: mode == 1 ? #8A8F9C : mode == 2 ? #6B4A4E : tx ? #FF5FDF : Look.ptt-top;
+    property <color> bottom: mode == 1 ? #4B505C : mode == 2 ? #3A2629 : tx ? #B0189A : Look.ptt-bottom;
+    property <length> d: min(self.width, self.height);
+    // Schein um die Taste (wie der LVGL-Schatten): Ringe mit abnehmender Deckkraft
+    property <length> g: d / 7 + glow * 1px;
+    property <color> gc: (tx ? Pal.tx : top).with-alpha((tx || glow > 0 ? 0.67 : 0.43) / 5);
+    for k in Look.mono ? 0 : 5: Rectangle {
+        width: d + g * (5 - k) / 5 * 1.4;
+        height: self.width;
+        border-radius: self.width / 2;
+        background: gc;
+    }
+    Rectangle {
+        width: d;
+        height: d;
+        border-radius: d / 2;
+        background: Look.mono ? (tx ? black : white) : @linear-gradient(180deg, top.with-alpha(0.88) 0%, bottom.with-alpha(0.88) 100%);
+        border-width: 2px;
+        border-color: Look.mono ? black : #ffffff46;
+        VerticalLayout {
+            alignment: center;
+            spacing: d > 110px ? 4px : 1px;
+            Text {
+                text: mode == 1 ? Icon.ear : mode == 2 ? Icon.mute : Icon.mic;
+                font-family: Fonts.icons;
+                font-size: d > 110px ? 40px : (d > 70px ? 24px : 18px);
+                color: Look.mono ? (tx ? white : black) : white;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: mode == 1 ? "HÖREN" : mode == 2 ? "STUMM" : tx ? "SENDET" : "PTT";
+                font-family: Fonts.sans;
+                font-weight: 700;
+                font-size: d > 110px ? 20px : (d > 70px ? 14px : 12px);
+                letter-spacing: 2px;
+                color: Look.mono ? (tx ? white : black) : white;
+                horizontal-alignment: center;
+            }
+        }
+    }
+}
+
+// Betriebsart als Chip: QRV grün, QRL gelb, QRT rot
+component ModeChip inherits TouchArea {
+    in property <int> mode;
+    property <color> c: Look.mono ? black : (mode == 1 ? Pal.amber : mode == 2 ? Pal.red : Pal.green);
+    height: M.big ? 30px : 24px;
+    width: row.preferred-width;
+    Rectangle {
+        border-radius: 10px;
+        background: c.with-alpha(0.16);
+        border-width: 1px;
+        border-color: c.with-alpha(0.55);
+    }
+    row := HorizontalLayout {
+        padding-left: M.big ? 10px : 7px;
+        padding-right: self.padding-left;
+        spacing: 5px;
+        Text { text: Icon.radio; font-family: Fonts.icons; font-size: 14px; color: c; vertical-alignment: center; }
+        Text {
+            text: mode == 1 ? "QRL" : mode == 2 ? "QRT" : "QRV";
+            font-family: Fonts.mono;
+            font-weight: 700;
+            font-size: M.f-mono-s;
+            color: c;
+            vertical-alignment: center;
+        }
+        Text { text: Icon.caret-down; font-family: Fonts.icons; font-size: 14px; color: c; vertical-alignment: center; }
+    }
+}
+
+export component PttPanel inherits Body {
+    in property <RadioState> st;
+    in property <string> curve;
+    in property <bool> chip-right;
+    in property <string> ptt-key;    // belegte PTT-Taste, leer = Bildschirm-PTT
+    in-out property <bool> dtmf;
+    callback ptt(bool);
+    callback mode-next();
+
+    VerticalLayout {
+        padding: M.big ? 10px : 6px;
+        spacing: M.big ? 8px : 5px;
+        HorizontalLayout {
+            alignment: chip-right ? end : center;
+            spacing: 4px;
+            ModeChip { mode: st.mode; clicked => { root.mode-next(); } }
+            TouchArea {
+                width: M.big ? 30px : 24px;
+                height: self.width;
+                clicked => { root.dtmf = !root.dtmf; }
+                Rectangle {
+                    border-radius: 10px;
+                    border-width: 1px;
+                    border-color: Look.accent.with-alpha(dtmf ? 1 : 0.43);
+                    background: Look.accent.with-alpha(dtmf ? 0.55 : 0.12);
+                    Text { text: "#"; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+                }
+            }
+        }
+        lcd := Lcd {
+            vertical-stretch: 1;
+            Scope {
+                curve: root.curve;
+                state: st.tx ? 2 : st.rx ? 1 : 0;
+            }
+            if ptt-key == "": PttButton {
+                property <length> d: max(44px, min(180px, min(lcd.width * 0.7, lcd.height * 0.86)));
+                width: d;
+                height: d;
+                tx: st.tx;
+                mode: st.mode;
+                glow: (st.rx || st.tx) ? st.level / 10 : 0;
+                pointer-event(e) => {
+                    if (st.mode != 0) { return; }
+                    if (e.kind == PointerEventKind.down) { root.ptt(true); }
+                    if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.ptt(false); }
+                }
+            }
+            if ptt-key != "": Rectangle {
+                y: parent.height - self.height - 4px;
+                height: 20px;
+                width: hint.preferred-width;
+                border-radius: 8px;
+                background: st.tx ? Pal.tx.with-alpha(0.86) : #00000078;
+                hint := HorizontalLayout {
+                    padding-left: 8px;
+                    padding-right: 8px;
+                    spacing: 4px;
+                    Text { text: Icon.keyboard; font-family: Fonts.icons; font-size: 14px; color: white; vertical-alignment: center; }
+                    Text { text: "PTT: " + ptt-key; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: white; vertical-alignment: center; }
+                }
+            }
+        }
+    }
+}
