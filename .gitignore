@@ -4,3 +4,4 @@ shots/
 .vscode/
 *.o
 include/n8_version.h
+target/

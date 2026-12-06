@@ -64,6 +64,25 @@ jobs:
             .pio/build/${{ matrix.env }}/n8-walkitalki-${{ matrix.env }}-ota.bin
             .pio/build/${{ matrix.env }}/firmware.bin
 
+  rust-core:
+    name: Rust-Kern (n8-core)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: crates/n8-core
+    steps:
+      - uses: actions/checkout@v4
+      - name: Rust
+        run: rustup toolchain install stable --profile minimal -c clippy,rustfmt && rustup target add riscv32imc-unknown-none-elf
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Tests (FRN-Protokoll, GSM gegen libgsm-Referenzdaten)
+        run: cargo test --release
+      - name: Ohne std (no_std) bauen
+        run: cargo build --release --target riscv32imc-unknown-none-elf
+
   simulator:
     name: Simulator und Bildschirmfotos
     runs-on: ubuntu-latest

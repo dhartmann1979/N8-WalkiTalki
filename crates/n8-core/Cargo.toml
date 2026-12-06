@@ -1,0 +1,16 @@
+[package]
+name = "n8-core"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-only"
+description = "N8-WalkiTalki: FRN-Protokoll und GSM 06.10 (WAV49), ohne Plattform-Code (no_std + alloc)"
+publish = false
+
+[features]
+default = []
+std = []
+
+[dependencies]
+
+[profile.release]
+opt-level = 3
