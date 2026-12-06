@@ -2,7 +2,7 @@
 // Abschnitten. Werte und Texte kommen aus Rust über den globalen Zustand `Cfg`.
 
 import { Look, Pal, M, Fonts, Icon } from "theme.slint";
-import { Button, Glass } from "pages.slint";
+import { Button, Glass, Kb } from "pages.slint";
 
 export struct Kv {
     key: string,
@@ -224,6 +224,13 @@ export component Input inherits Rectangle {
         vertical-alignment: center;
         edited => { root.edited(self.text); }
         accepted => { root.accepted(); }
+        changed has-focus => {
+            if (self.has-focus) {
+                Kb.focus-y = root.absolute-position.y;
+                Kb.focus-h = root.height;
+                Kb.focus-seq += 1;
+            }
+        }
     }
     if root.text == "": Text {
         x: 8px;
@@ -857,7 +864,24 @@ export component Settings inherits Glass {
     in-out property <length> scroll <=> flick.content-y;
     property <bool> two: screen-width >= 400px;
 
-    changed cat => { flick.content-y = 0; }
+    changed cat => { flick.content-y = 0; root.fc = -1px; }
+
+    // Eingabefeld mit Fokus sichtbar halten (auch wenn die Bildschirmtastatur die Seite verkleinert)
+    property <int> seq: Kb.focus-seq;
+    property <length> fc: -1px;   // Lage des Felds im Inhalt (unabhängig vom Blättern)
+    changed seq => {
+        root.fc = Kb.focus-y - flick.absolute-position.y - flick.content-y;
+        root.show-focus();
+    }
+    changed height => { root.show-focus(); }
+    function show-focus() {
+        if (root.fc < 0) { return; }
+        if (root.fc + Kb.focus-h + 8px > -flick.content-y + flick.height) {
+            flick.content-y = min(0px, -(root.fc + Kb.focus-h + 8px - flick.height));
+        } else if (root.fc - 8px < -flick.content-y) {
+            flick.content-y = min(0px, -(root.fc - 8px));
+        }
+    }
 
     flick := Flickable {
         content-height: col.preferred-height;

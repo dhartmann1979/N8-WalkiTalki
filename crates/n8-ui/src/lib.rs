@@ -36,3 +36,28 @@ pub fn set_metrics(m: &M<'_>, w: u32, h: u32) {
         20.0
     });
 }
+
+/// Taste der Bildschirmtastatur an das Eingabefeld mit Fokus geben
+pub fn kb_key(ui: &App, k: &str) {
+    use slint::platform::{Key, WindowEvent};
+    use slint::ComponentHandle;
+    let text: slint::SharedString = match k {
+        "BS" => Key::Backspace.into(),
+        "ENTER" => Key::Return.into(),
+        "LEFT" => Key::LeftArrow.into(),
+        "RIGHT" => Key::RightArrow.into(),
+        "HIDE" => {
+            ui.set_kb_hidden(true);
+            return;
+        }
+        "OK" => {
+            kb_key(ui, "ENTER");
+            ui.set_kb_hidden(true);
+            return;
+        }
+        t => t.into(),
+    };
+    let w = ui.window();
+    w.dispatch_event(WindowEvent::KeyPressed { text: text.clone() });
+    w.dispatch_event(WindowEvent::KeyReleased { text });
+}

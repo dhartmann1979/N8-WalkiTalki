@@ -55,6 +55,7 @@ struct Scene {
     scroll: f32,
     ptt_name: &'static str,
     forced: bool,
+    click: Option<(f32, f32)>,
 }
 
 const fn sc(file: &'static str, w: u32, h: u32, state: St) -> Scene {
@@ -76,6 +77,7 @@ const fn sc(file: &'static str, w: u32, h: u32, state: St) -> Scene {
         scroll: 0.0,
         ptt_name: "",
         forced: false,
+        click: None,
     }
 }
 
@@ -192,6 +194,12 @@ fn scenes() -> Vec<Scene> {
         Scene {
             battery: false,
             ..set("cyd-ueber", 320, 480, settings::ABOUT, -330.0)
+        },
+        Scene {
+            battery: false,
+            chat: false,
+            click: Some((120.0, 175.0)),
+            ..set("cyd-tastatur", 240, 320, settings::ACCOUNT, -200.0)
         },
         Scene {
             battery: false,
@@ -420,6 +428,12 @@ fn main() {
     .expect("Plattform");
     let ui = App::new().expect("Oberfläche anlegen");
     ui.show().expect("anzeigen");
+    let weak = ui.as_weak();
+    ui.on_kb_key(move |k| {
+        if let Some(ui) = weak.upgrade() {
+            n8_ui::kb_key(&ui, &k);
+        }
+    });
 
     for s in scenes() {
         theme::apply(&ui.global::<Look>(), s.preset, s.skin, s.mono);
@@ -441,6 +455,7 @@ fn main() {
         ui.set_wifi(s.state != St::Offline);
         ui.set_wifi_bars(if s.state == St::Offline { 0 } else { 3 });
         ui.set_chat_enabled(s.chat);
+        ui.set_hw_keyboard(s.chat);
         ui.set_unread(1);
         ui.set_page(s.page);
         ui.set_chat(chat());
@@ -464,6 +479,22 @@ fn main() {
         // Erst nach dem Layout blättern
         window.draw_if_needed(|_| {});
         ui.set_settings_scroll(s.scroll);
+        ui.set_kb_hidden(false);
+        if let Some((x, y)) = s.click {
+            use slint::platform::{PointerEventButton, WindowEvent};
+            let position = slint::LogicalPosition::new(x, y);
+            window.draw_if_needed(|_| {});
+            window.dispatch_event(WindowEvent::PointerPressed {
+                position,
+                button: PointerEventButton::Left,
+            });
+            window.dispatch_event(WindowEvent::PointerReleased {
+                position,
+                button: PointerEventButton::Left,
+            });
+            slint::platform::update_timers_and_animations();
+            window.draw_if_needed(|_| {});
+        }
         window.request_redraw();
 
         let (w, h) = (s.w as usize, s.h as usize);

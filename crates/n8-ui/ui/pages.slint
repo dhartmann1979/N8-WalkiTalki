@@ -149,6 +149,7 @@ export component Chat inherits Glass {
                     single-line: true;
                     vertical-alignment: center;
                     accepted => { if (root.draft != "") { root.send(root.draft); root.draft = ""; } }
+                    changed has-focus => { if (self.has-focus) { Kb.focus-seq += 1; } }
                 }
                 if root.draft == "": Text {
                     x: 10px;
@@ -324,5 +325,83 @@ export component Toast inherits Rectangle {
         color: Look.mono ? black : error ? #FF8A80 : Look.text;
         wrap: word-wrap;
         horizontal-alignment: center;
+    }
+}
+
+// ---------------------------------------------------------------- Bildschirmtastatur
+
+// Lage des Eingabefelds mit Fokus (Fenster-Koordinaten), damit die Seite es über der Tastatur zeigt
+export global Kb {
+    in-out property <length> focus-y;
+    in-out property <length> focus-h;
+    in-out property <int> focus-seq;   // zählt bei jedem neuen Fokus hoch
+}
+
+// Tasten: Sondertasten heißen „BS“, „ENTER“, „LEFT“, „RIGHT“, „HIDE“, „OK“, „SHIFT“, „NUM“, „ABC“, „SPACE“
+export component Keyboard inherits Rectangle {
+    callback key(string);
+    property <int> mode: 0;   // 0 klein, 1 groß, 2 Ziffern und Zeichen
+    property <[[string]]> lower: [
+        ["NUM", "q", "w", "e", "r", "t", "z", "u", "i", "o", "p", "BS"],
+        ["SHIFT", "a", "s", "d", "f", "g", "h", "j", "k", "l", "ENTER"],
+        ["_", "-", "y", "x", "c", "v", "b", "n", "m", ".", ",", ":"],
+        ["HIDE", "LEFT", "SPACE", "RIGHT", "OK"]];
+    property <[[string]]> upper: [
+        ["NUM", "Q", "W", "E", "R", "T", "Z", "U", "I", "O", "P", "BS"],
+        ["abc", "A", "S", "D", "F", "G", "H", "J", "K", "L", "ENTER"],
+        ["_", "-", "Y", "X", "C", "V", "B", "N", "M", ".", ",", ":"],
+        ["HIDE", "LEFT", "SPACE", "RIGHT", "OK"]];
+    property <[[string]]> num: [
+        ["abc", "1", "2", "3", "4", "5", "6", "7", "8", "9", "0", "BS"],
+        ["+", "&", "/", "*", "=", "%", "!", "?", "#", "<", ">", "ENTER"],
+        ["\\", "@", "$", "(", ")", "{", "}", "[", "]", ";", "\"", "'"],
+        ["HIDE", "LEFT", "SPACE", "RIGHT", "OK"]];
+    property <[[string]]> rows: mode == 0 ? lower : mode == 1 ? upper : num;
+    property <length> gap: 3px;
+
+    background: Look.mono ? white : Look.popup;
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.glass-border;
+    TouchArea { }   // Tippen zwischen den Tasten geht nicht an die Seite darunter
+
+    VerticalLayout {
+        padding: gap;
+        spacing: gap;
+        for r in rows: HorizontalLayout {
+            spacing: gap;
+            for k in r: TouchArea {
+                property <bool> special: k == "BS" || k == "ENTER" || k == "LEFT" || k == "RIGHT" || k == "HIDE"
+                    || k == "OK" || k == "SHIFT" || k == "NUM" || k == "abc";
+                horizontal-stretch: k == "SPACE" ? 4 : (k == "ENTER" || k == "SHIFT" || k == "abc" || k == "NUM") ? 1.4 : 1;
+                min-width: 0;
+                clicked => {
+                    if (k == "SHIFT") { root.mode = 1; }
+                    else if (k == "abc") { root.mode = 0; }
+                    else if (k == "NUM") { root.mode = 2; }
+                    else {
+                        root.key(k == "SPACE" ? " " : k);
+                        if (root.mode == 1 && !special) { root.mode = 0; }
+                    }
+                }
+                Rectangle {
+                    border-radius: 6px;
+                    background: Look.mono ? (parent.pressed ? black : white)
+                        : parent.pressed ? Look.accent.with-alpha(0.6)
+                        : k == "OK" ? Look.accent.with-alpha(0.35)
+                        : special ? Look.glass-border : Look.glass;
+                    border-width: Look.mono ? 1px : 0px;
+                    border-color: black;
+                }
+                Text {
+                    text: k == "BS" ? "\u{f55a}" : k == "ENTER" ? "\u{f3be}" : k == "LEFT" ? "\u{f053}" : k == "RIGHT" ? "\u{f054}"
+                        : k == "HIDE" ? "\u{f11c}" : k == "OK" ? "\u{f00c}" : k == "SHIFT" ? "ABC" : k == "NUM" ? "1#"
+                        : k == "SPACE" ? "" : k;
+                    font-family: (k == "BS" || k == "ENTER" || k == "LEFT" || k == "RIGHT" || k == "HIDE" || k == "OK") ? Fonts.icons : Fonts.sans;
+                    font-weight: special ? 700 : 400;
+                    font-size: special ? 12px : M.big ? 18px : 16px;
+                    color: Look.mono ? (parent.pressed ? white : black) : Look.text;
+                }
+            }
+        }
     }
 }

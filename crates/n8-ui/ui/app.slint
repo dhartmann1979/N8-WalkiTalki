@@ -12,7 +12,7 @@ import "../../../assets/fonts/fa-solid-900.ttf";
 
 import { Look, Pal, M, Fonts, Icon, Charset } from "theme.slint";
 import { Radio, RadioState, PttPanel } from "radio.slint";
-import { Chat, ChatLine, Stations, Station, RoomPopup, Toast } from "pages.slint";
+import { Chat, ChatLine, Stations, Station, RoomPopup, Toast, Keyboard, Kb } from "pages.slint";
 import { Settings, Cfg, Kv, HwSection } from "settings.slint";
 
 export { Look, M, RadioState, Charset, ChatLine, Station, Cfg, Kv, HwSection }
@@ -224,10 +224,18 @@ export component App inherits Window {
     callback send-text(string);
     callback room-selected(string);
     callback dtmf-key(string);
+    callback kb-key(string);       // Taste der Bildschirmtastatur (Sondertasten als Namen, z. B. „BS“)
 
     // Layout: 0 Streifen (sehr flach), 1 hochkant, 2 quer
     property <int> layout: self.height < 200px ? 0 : self.height > self.width ? 1 : 2;
     property <bool> show-ptt: !(layout == 0 && has-ptt-key);
+    // Bildschirmtastatur: ohne Hardware-Tastatur, solange ein Eingabefeld den Fokus hat
+    in property <bool> hw-keyboard;
+    in-out property <bool> kb-hidden;
+    property <bool> kb-show: !hw-keyboard && !kb-hidden && TextInputInterface.text-input-focused;
+    property <length> kb-h: kb-show ? root.height * (layout == 0 ? 0.62 : 0.5) : 0px;
+    property <int> kb-seq: Kb.focus-seq;
+    changed kb-seq => { kb-hidden = false; }
 
     background: Look.mono ? white : @linear-gradient(180deg, Look.bg-glow 0%, Look.bg 67%);
     default-font-size: M.f-body;
@@ -264,7 +272,7 @@ export component App inherits Window {
         x: M.pad;
         y: y0;
         width: root.width - 2 * M.pad;
-        height: root.height - y0 - M.pad;
+        height: root.height - y0 - M.pad - kb-h;
 
         if page == 0 && layout == 1: VerticalLayout {
             spacing: M.gap;
@@ -312,6 +320,14 @@ export component App inherits Window {
             scroll <=> root.settings-scroll;
             screen-width: root.width;
         }
+    }
+
+    if kb-show: Keyboard {
+        x: 0;
+        y: root.height - root.kb-h;
+        width: root.width;
+        height: root.kb-h;
+        key(k) => { root.kb-key(k); }
     }
 
     if rooms-open: RoomPopup {
