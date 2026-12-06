@@ -6,6 +6,7 @@
 slint::include_modules!();
 
 pub mod scope;
+pub mod settings;
 pub mod theme;
 
 /// Maße an die Displaygröße anpassen (wie `metrics()` der C-Oberfläche).

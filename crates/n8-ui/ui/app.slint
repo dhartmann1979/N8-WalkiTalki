@@ -13,8 +13,9 @@ import "../../../assets/fonts/fa-solid-900.ttf";
 import { Look, Pal, M, Fonts, Icon, Charset } from "theme.slint";
 import { Radio, RadioState, PttPanel } from "radio.slint";
 import { Chat, ChatLine, Stations, Station, RoomPopup, Toast } from "pages.slint";
+import { Settings, Cfg, Kv, HwSection } from "settings.slint";
 
-export { Look, M, RadioState, Charset, ChatLine, Station }
+export { Look, M, RadioState, Charset, ChatLine, Station, Cfg, Kv, HwSection }
 
 component NavButton inherits TouchArea {
     in property <string> icon;
@@ -192,23 +193,6 @@ component StatusStrip inherits Rectangle {
     }
 }
 
-// Platzhalter für Seiten, die noch aus der C-Oberfläche übernommen werden
-component Placeholder inherits Rectangle {
-    in property <string> title;
-    border-radius: M.radius;
-    background: Look.mono ? transparent : Look.glass;
-    border-width: 1px;
-    border-color: Look.mono ? black : Look.glass-border;
-    Text {
-        text: title;
-        font-family: Fonts.sans;
-        font-size: M.f-body;
-        color: Look.text-dim;
-        wrap: word-wrap;
-        horizontal-alignment: center;
-    }
-}
-
 export component App inherits Window {
     // Gerät und Einstellungen
     in property <bool> has-battery;
@@ -230,6 +214,8 @@ export component App inherits Window {
     in-out property <bool> rooms-open;
     in-out property <string> toast;
     in property <bool> toast-error;
+    in-out property <int> settings-cat: -1;
+    in-out property <length> settings-scroll;
 
     callback ptt(bool);
     callback mode-next();
@@ -321,7 +307,11 @@ export component App inherits Window {
             send(t) => { root.send-text(t); }
         }
         if page == 2: Stations { list: root.stations; }
-        if page == 3: Placeholder { title: "Einstellungen"; }
+        if page == 3: Settings {
+            cat <=> root.settings-cat;
+            scroll <=> root.settings-scroll;
+            screen-width: root.width;
+        }
     }
 
     if rooms-open: RoomPopup {

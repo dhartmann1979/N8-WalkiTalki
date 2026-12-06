@@ -1,0 +1,882 @@
+// Einstellungen wie im N8-Client: Übersicht mit Suche und Gruppen, darunter Seiten mit aufklappbaren
+// Abschnitten. Werte und Texte kommen aus Rust über den globalen Zustand `Cfg`.
+
+import { Look, Pal, M, Fonts, Icon } from "theme.slint";
+import { Button, Glass } from "pages.slint";
+
+export struct Kv {
+    key: string,
+    value: string,
+}
+
+export struct HwSection {
+    title: string,
+    icon: string,
+    rows: [Kv],
+}
+
+// Zustand und Aktionen der Einstellungen
+export global Cfg {
+    // Gerät
+    in-out property <bool> has-keyboard;
+    in-out property <bool> has-touch: true;
+    in-out property <bool> has-ptt-key;
+    in-out property <string> version: "dev";
+
+    // Werte
+    in-out property <int> preset;
+    in-out property <int> skin;
+    in-out property <int> chat-mode;              // 0 Automatisch, 1 Immer, 2 Aus
+    in-out property <int> brightness: 80;
+    in-out property <int> volume: 80;
+    in-out property <int> mic-gain: 60;
+    in-out property <int> rotation;
+    in-out property <bool> auto-update: true;
+    in-out property <bool> ptt-mode-toggle;
+    in-out property <bool> ptt-toggle;             // wirksam: Umschalten
+    in-out property <bool> ptt-toggle-forced;      // Tastatur ohne Loslassen-Meldung
+    in-out property <string> ptt-key;
+    in-out property <string> mic-value: mic-gain + " %";
+    in-out property <string> mic-detail;
+
+    // Texte (aus Rust)
+    in-out property <string> net-text;
+    in-out property <string> sig-text;
+    in-out property <string> upd-text;
+    in-out property <string> sd-text;
+    in-out property <[string]> notes: ["", "", "", "", "", "", "", "", ""];
+    in-out property <[bool]> hits: [true, true, true, true, true, true, true, true, true];
+    in-out property <string> search;
+    in-out property <[string]> wifi-list;
+    in-out property <[HwSection]> hw;
+    in-out property <[string]> preset-names;
+    in-out property <[string]> skin-names;
+    in-out property <bool> sd-format-armed;
+
+    // Konto
+    in-out property <string> wifi-ssid;
+    in-out property <string> wifi-pass;
+    in-out property <string> server;
+    in-out property <string> port: "10024";
+    in-out property <string> email;
+    in-out property <string> password;
+    in-out property <string> callsign;
+    in-out property <string> name;
+    in-out property <string> city;
+    in-out property <string> country;
+    in-out property <string> band;
+    in-out property <string> room;
+
+    // Aktionen
+    callback changed(string);         // Name der geänderten Einstellung, z. B. „preset“
+    callback search-changed(string);
+    callback save-account();
+    callback frn-connect(bool);
+    callback wifi-scan();
+    callback audio-test();
+    callback update-check();
+    callback ptt-learn();
+    callback ptt-clear();
+    callback sd-action(int);          // 0 neu einlesen, 1 sichern, 2 wiederherstellen, 3 formatieren
+}
+
+// Seiten der Einstellungen (Reihenfolge wie N8_SET_… der C-Oberfläche)
+export global Pages {
+    out property <[string]> titles: ["Konto & Server", "Netz & WLAN", "Audio", "PTT & Tasten", "Darstellung",
+        "Update & Version", "Daten & SD-Karte", "Hardware", "Über"];
+    out property <[string]> notes: ["FRN-Konto, Server, Verbinden", "WLAN, Verbindung, Signal", "Lautstärke, Mikrofon, Test",
+        "Sendetaste, Halten oder Umschalten", "Stilvorlagen, Funk-Ansicht, Chat, Display", "Version, automatische Updates",
+        "Sichern, Wiederherstellen, Datenbank", "Gerät, Prozessor, Speicher, Mikrofon", "Version, Lizenzen, Impressum, Datenschutz"];
+    out property <[string]> icons: [Icon.user, Icon.wifi, Icon.speaker, Icon.keyboard, Icon.palette, Icon.rotate,
+        Icon.sdcard, Icon.chip, Icon.info];
+    // Gruppenfarben wie settingsTree im N8-Client
+    out property <[color]> colors: [#3D9BFF, #40C8E0, #30D158, #FF2DD1, #BF5AF2, #FF9F0A, #FF9F0A, #FF9F0A, #FF9F0A];
+}
+
+// ---------------------------------------------------------------- Bausteine
+
+component IconTile inherits Rectangle {
+    in property <string> icon;
+    in property <color> tint;
+    in property <length> size;
+    width: size;
+    height: size;
+    border-radius: size * 0.3;
+    border-width: 1px;
+    border-color: Look.mono ? black : tint.with-alpha(0.55);
+    background: Look.mono ? transparent : @linear-gradient(180deg, tint.with-alpha(0.32) 0%, tint.with-alpha(0.14) 100%);
+    Text {
+        text: icon;
+        font-family: Fonts.icons;
+        font-size: size >= 30px ? 18px : 14px;
+        color: Look.mono ? black : white.mix(tint, 0.27);
+    }
+}
+
+export component Card inherits Rectangle {
+    border-radius: M.radius - 2px;
+    background: Look.mono ? transparent : Look.glass;
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.glass-border;
+}
+
+// Aufklappbarer Abschnitt (SettingsSection)
+component Section inherits Card {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> sub;
+    in-out property <bool> open: true;
+    border-color: Look.mono ? black : open ? Look.accent.with-alpha(0.51) : Look.glass-border;
+    VerticalLayout {
+        padding: M.big ? 8px : 6px;
+        spacing: open ? (M.big ? 8px : 6px) : 0px;
+        TouchArea {
+            height: head.preferred-height;
+            clicked => { root.open = !root.open; }
+            head := HorizontalLayout {
+                spacing: M.big ? 10px : 8px;
+                VerticalLayout {
+                    alignment: center;
+                    IconTile { icon: root.icon; tint: Look.accent; size: M.big ? 30px : 24px; }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    Text { text: root.title; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+                    if root.sub != "": Text { text: root.sub; font-family: Fonts.sans; font-size: 12px; color: Look.text-dim; wrap: word-wrap; }
+                }
+                Text {
+                    text: open ? Icon.chev-up : Icon.chev-down;
+                    font-family: Fonts.icons;
+                    font-size: 14px;
+                    color: Look.text-dim;
+                    vertical-alignment: center;
+                }
+            }
+        }
+        VerticalLayout {
+            visible: open;
+            max-height: open ? 100000px : 0px;
+            spacing: M.big ? 6px : 4px;
+            @children
+        }
+    }
+}
+
+// Text, der in der Breite umbricht
+component Para inherits Text {
+    in property <bool> dim;
+    font-family: Fonts.sans;
+    font-size: 12px;
+    color: dim ? Look.text-dim : Look.text;
+    wrap: word-wrap;
+}
+
+// Name links, Wert rechts
+component KvRow inherits Rectangle {
+    in property <string> key;
+    in property <string> value;
+    height: max(k.preferred-height, v.preferred-height);
+    k := Text {
+        x: 0;
+        y: 0;
+        width: root.width * 0.38;
+        text: key;
+        font-family: Fonts.sans;
+        font-size: 12px;
+        color: Look.text-dim;
+        wrap: word-wrap;
+    }
+    v := Text {
+        x: root.width * 0.38 + 8px;
+        y: 0;
+        width: root.width * 0.62 - 8px;
+        text: value;
+        font-family: Fonts.sans;
+        font-size: 12px;
+        color: Look.text;
+        wrap: word-wrap;
+        horizontal-alignment: right;
+    }
+}
+
+// Eingabefeld (einzeilig) mit Beschriftung: schmal darüber, breit (≥ 400 px) links daneben
+export component Input inherits Rectangle {
+    in property <string> placeholder;
+    in property <bool> password;
+    in-out property <string> text;
+    callback edited(string);
+    callback accepted();
+    height: ti.preferred-height + (M.big ? 12px : 6px);
+    border-radius: 10px;
+    background: Look.mono ? white : Look.input;
+    border-width: 1px;
+    border-color: Look.mono ? black : ti.has-focus ? Look.accent.with-alpha(0.55) : Look.glass-border;
+    ti := TextInput {
+        x: 8px;
+        width: parent.width - 16px;
+        text <=> root.text;
+        input-type: password ? InputType.password : InputType.text;
+        font-family: Fonts.sans;
+        font-size: M.f-body;
+        color: Look.mono ? black : Look.text;
+        single-line: true;
+        vertical-alignment: center;
+        edited => { root.edited(self.text); }
+        accepted => { root.accepted(); }
+    }
+    if root.text == "": Text {
+        x: 8px;
+        text: placeholder;
+        font-family: Fonts.sans;
+        font-size: M.f-body;
+        color: Look.text-faint;
+    }
+}
+
+component Field inherits Rectangle {
+    in property <string> label;
+    in property <string> placeholder;
+    in property <bool> password;
+    in property <bool> two;
+    in-out property <string> text;
+    height: two ? max(lb.preferred-height, input.height) : lb.preferred-height + 2px + input.height;
+    lb := Text {
+        x: 0;
+        y: two ? (parent.height - self.height) / 2 : 0;
+        width: two ? 150px : parent.width;
+        text: label;
+        font-family: Fonts.sans;
+        font-size: 12px;
+        color: Look.text-dim;
+    }
+    input := Input {
+        x: two ? 158px : 0;
+        y: two ? 0 : lb.preferred-height + 2px;
+        width: two ? parent.width - 158px : parent.width;
+        placeholder: root.placeholder;
+        password: root.password;
+        text <=> root.text;
+    }
+}
+
+// Regler wie N8Slider: Name links, Wert rechts in Akzentfarbe, Regler darunter, optional Erklärung
+component SliderRow inherits VerticalLayout {
+    in property <string> name;
+    in property <string> value-text;
+    in property <string> help;
+    in property <int> minimum;
+    in-out property <int> value;
+    callback changed(int);
+    spacing: M.big ? 6px : 4px;
+    HorizontalLayout {
+        spacing: 6px;
+        Text { horizontal-stretch: 1; text: name; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+        Text { text: value-text; font-family: Fonts.mono; font-weight: 700; font-size: M.f-mono-s; color: Look.mono ? black : Look.accent; }
+    }
+    track := TouchArea {
+        height: 14px;
+        property <float> frac: (root.value - root.minimum) / (100 - root.minimum);
+        function set(x: length) {
+            root.value = round(max(root.minimum, min(100, root.minimum + (x - 6px) / (self.width - 12px) * (100 - root.minimum))));
+            root.changed(root.value);
+        }
+        pointer-event(e) => { if (e.kind == PointerEventKind.down) { self.set(self.mouse-x); } }
+        moved => { if (self.pressed) { self.set(self.mouse-x); } }
+        Rectangle {
+            x: 6px;
+            y: 4px;
+            width: parent.width - 12px;
+            height: 6px;
+            border-radius: 3px;
+            background: Look.mono ? white : Look.glass-border.with-alpha(0.31);
+            border-width: Look.mono ? 1px : 0px;
+            border-color: black;
+        }
+        Rectangle {
+            x: 6px;
+            y: 4px;
+            width: (parent.width - 12px) * frac;
+            height: 6px;
+            border-radius: 3px;
+            background: Look.mono ? black : Look.accent;
+        }
+        Rectangle {
+            x: 6px + (parent.width - 12px) * frac - 7px;
+            y: 0;
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            background: white;
+            border-width: Look.mono ? 1px : 0px;
+            border-color: black;
+        }
+    }
+    if help != "": Para { text: help; dim: true; }
+}
+
+// Umschalter mit zwei bis vier Feldern
+component Segmented inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> selected;
+    callback changed(int);
+    height: (M.big ? 30px : 24px) + 8px;
+    border-radius: self.height / 2;
+    background: Look.mono ? white : Look.input;
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.glass-border;
+    HorizontalLayout {
+        padding: 3px;
+        spacing: 2px;
+        for o[i] in options: TouchArea {
+            clicked => { root.selected = i; root.changed(i); }
+            Rectangle {
+                border-radius: self.height / 2;
+                background: Look.mono ? (i == selected ? black : white)
+                    : Look.accent.with-alpha(i == selected ? 0.24 : parent.pressed ? 0.16 : 0);
+                border-width: i == selected ? 1px : 0px;
+                border-color: Look.mono ? black : Look.accent.with-alpha(0.59);
+                Text {
+                    text: o;
+                    font-family: Fonts.sans;
+                    font-weight: 700;
+                    font-size: M.f-bold;
+                    color: Look.mono ? (i == selected ? white : black) : Look.text;
+                }
+            }
+        }
+    }
+}
+
+// Auswahlliste: Feld mit Pfeil, darunter klappt die Liste auf
+component Dropdown inherits TouchArea {
+    in property <[string]> options;
+    in property <string> label-text;   // statt des gewählten Eintrags (z. B. „Gefunden …“)
+    in-out property <int> selected;
+    callback changed(int);
+    height: txt.preferred-height + (M.big ? 12px : 6px);
+    clicked => { popup.show(); }
+    Rectangle {
+        border-radius: 10px;
+        background: Look.mono ? white : Look.input;
+        border-width: 1px;
+        border-color: Look.mono ? black : Look.glass-border;
+    }
+    HorizontalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 4px;
+        txt := Text {
+            horizontal-stretch: 1;
+            text: label-text != "" ? label-text : options[selected];
+            font-family: Fonts.sans;
+            font-size: M.f-body;
+            color: Look.mono ? black : Look.text;
+            overflow: elide;
+            vertical-alignment: center;
+        }
+        Text { text: Icon.caret-down; font-family: Fonts.icons; font-size: 14px; color: Look.mono ? black : Look.text; vertical-alignment: center; }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 2px;
+        width: root.width;
+        Rectangle {
+            border-radius: 10px;
+            background: Look.mono ? white : Look.popup;
+            border-width: 1px;
+            border-color: Look.mono ? black : Look.glass-border;
+        }
+        VerticalLayout {
+            padding: 3px;
+            for o[i] in options: TouchArea {
+                height: t.preferred-height + 8px;
+                clicked => { root.selected = i; root.changed(i); popup.close(); }
+                Rectangle {
+                    border-radius: 8px;
+                    background: i == selected ? (Look.mono ? black : Look.accent) : transparent;
+                }
+                t := Text {
+                    x: 6px;
+                    text: o;
+                    font-family: Fonts.sans;
+                    font-size: M.f-body;
+                    color: i == selected ? (Look.mono ? white : #0B1224) : (Look.mono ? black : Look.text);
+                }
+            }
+        }
+    }
+}
+
+// Zeile mit Symbol und Namen links, Bedienelement rechts
+component SettingRow inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> name;
+    spacing: 8px;
+    padding-top: 2px;
+    padding-bottom: 2px;
+    Text { width: 18px; text: icon; font-family: Fonts.icons; font-size: 14px; color: Look.mono ? black : Look.accent; vertical-alignment: center; }
+    Text { horizontal-stretch: 1; text: name; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; vertical-alignment: center; }
+    @children
+}
+
+// ---------------------------------------------------------------- Übersicht
+
+component HomeRow inherits TouchArea {
+    in property <int> i;
+    in property <bool> divider;
+    min-height: M.big ? 52px : 40px;
+    preferred-height: max(self.min-height, row.preferred-height);
+    Rectangle { background: root.pressed ? Look.accent.with-alpha(0.16) : transparent; }
+    if divider: Rectangle {
+        y: 0;
+        height: 1px;
+        background: Look.mono ? black : Look.glass-border;
+    }
+    row := HorizontalLayout {
+        padding-left: M.big ? 10px : 8px;
+        padding-right: self.padding-left;
+        padding-top: M.big ? 6px : 4px;
+        padding-bottom: self.padding-top;
+        spacing: M.big ? 10px : 8px;
+        VerticalLayout {
+            alignment: center;
+            IconTile { icon: Pages.icons[i]; tint: Pages.colors[i]; size: M.big ? 34px : 26px; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: Pages.titles[i]; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+            Text {
+                text: Cfg.notes[i] != "" ? Cfg.notes[i] : Pages.notes[i];
+                font-family: Fonts.sans;
+                font-size: 12px;
+                color: Look.text-dim;
+                overflow: elide;
+            }
+        }
+        Text { text: Icon.chev-right; font-family: Fonts.icons; font-size: 14px; color: Look.text-dim; vertical-alignment: center; }
+    }
+}
+
+component GroupHead inherits HorizontalLayout {
+    in property <string> icon;
+    in property <color> tint;
+    in property <string> title;
+    spacing: 6px;
+    padding-top: M.big ? 6px : 4px;
+    padding-left: 4px;
+    alignment: start;
+    Text { text: icon; font-family: Fonts.icons; font-size: 14px; color: Look.mono ? black : tint; vertical-alignment: center; }
+    Text { text: title; font-family: Fonts.sans; font-weight: 700; font-size: 12px; letter-spacing: 1px; color: Look.text-dim; vertical-alignment: center; }
+}
+
+component Home inherits VerticalLayout {
+    callback open(int);
+    property <[int]> g0: [0, 1, 2, 3, 4];
+    property <[int]> g1: [5, 6, 7, 8];
+    property <bool> any0: Cfg.hits[0] || Cfg.hits[1] || Cfg.hits[2] || Cfg.hits[3] || Cfg.hits[4];
+    property <bool> any1: Cfg.hits[5] || Cfg.hits[6] || Cfg.hits[7] || Cfg.hits[8];
+    spacing: M.big ? 8px : 6px;
+    // Suchfeld – nur wenn man auch tippen kann
+    if Cfg.has-keyboard || Cfg.has-touch: Input {
+        placeholder: "Einstellung suchen …";
+        text <=> Cfg.search;
+        edited(t) => { Cfg.search-changed(t); }
+    }
+    if any0: GroupHead { icon: Icon.tower; tint: Pal.rx; title: "FUNKBETRIEB"; }
+    if any0: Card {
+        VerticalLayout {
+            for i[k] in g0: HomeRow {
+                i: i;
+                divider: k > 0;
+                visible: Cfg.hits[i];
+                max-height: Cfg.hits[i] ? 1000px : 0px;
+                clicked => { root.open(i); }
+            }
+        }
+    }
+    if any1: GroupHead { icon: Icon.gear; tint: #FF9F0A; title: "SYSTEM"; }
+    if any1: Card {
+        VerticalLayout {
+            for i[k] in g1: HomeRow {
+                i: i;
+                divider: k > 0;
+                visible: Cfg.hits[i];
+                max-height: Cfg.hits[i] ? 1000px : 0px;
+                clicked => { root.open(i); }
+            }
+        }
+    }
+}
+
+// Kopf einer Seite: Zurück, Kachel, Hinweis klein, Titel groß
+component PageHeader inherits Card {
+    in property <int> i;
+    callback back();
+    height: row.preferred-height;
+    row := HorizontalLayout {
+        padding: M.big ? 8px : 5px;
+        spacing: M.big ? 10px : 8px;
+        TouchArea {
+            width: M.big ? 34px : 28px;
+            height: self.width;
+            y: (parent.height - self.height) / 2;
+            clicked => { root.back(); }
+            Rectangle {
+                border-radius: self.width / 2;
+                background: parent.pressed ? Look.accent.with-alpha(0.24) : transparent;
+                Text { text: Icon.back; font-family: Fonts.icons; font-size: M.big ? 18px : 14px; color: Look.text; }
+            }
+        }
+        VerticalLayout {
+            alignment: center;
+            IconTile { icon: Pages.icons[i]; tint: Pages.colors[i]; size: M.big ? 34px : 26px; }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            Text { text: Pages.notes[i]; font-family: Fonts.sans; font-size: 12px; color: Look.text-dim; overflow: elide; }
+            Text { text: Pages.titles[i]; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold-l; color: Look.text; }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Seiten
+
+component AccountPage inherits VerticalLayout {
+    in property <bool> two;
+    spacing: M.big ? 8px : 6px;
+    Section {
+        icon: Icon.tower;
+        title: "FRN-Konto";
+        sub: "Server, Zugang, Rufzeichen und Raum";
+        Field { label: "Server"; placeholder: "frn.example.org"; two: two; text <=> Cfg.server; }
+        Field { label: "Port"; placeholder: "10024"; two: two; text <=> Cfg.port; }
+        Field { label: "E-Mail"; placeholder: "name@example.org"; two: two; text <=> Cfg.email; }
+        Field { label: "FRN-Passwort"; password: true; two: two; text <=> Cfg.password; }
+        Field { label: "Rufzeichen"; placeholder: "DO1ABC"; two: two; text <=> Cfg.callsign; }
+        Field { label: "Name"; placeholder: "Vorname"; two: two; text <=> Cfg.name; }
+        Field { label: "Ort"; placeholder: "Minden - JO42"; two: two; text <=> Cfg.city; }
+        Field { label: "Land"; placeholder: "Germany"; two: two; text <=> Cfg.country; }
+        Field { label: "Band / Beschreibung"; placeholder: "PC Only"; two: two; text <=> Cfg.band; }
+        Field { label: "Raum"; placeholder: "Test"; two: two; text <=> Cfg.room; }
+        HorizontalLayout {
+            alignment: start;
+            Button { icon: Icon.check; text: "Speichern und verbinden"; primary: true; clicked => { Cfg.save-account(); } }
+        }
+    }
+    Section {
+        icon: Icon.power;
+        title: "Verbindung";
+        sub: "Zum FRN-Server von Hand verbinden oder trennen";
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Button { icon: Icon.power; text: "Verbinden"; clicked => { Cfg.frn-connect(true); } }
+            Button { icon: Icon.xmark; text: "Trennen"; clicked => { Cfg.frn-connect(false); } }
+        }
+    }
+}
+
+component NetPage inherits VerticalLayout {
+    in property <bool> two;
+    spacing: M.big ? 8px : 6px;
+    Section {
+        icon: Icon.wifi;
+        title: "Verbindung";
+        sub: "WLAN, Server und Signal";
+        Para { text: Cfg.net-text == "" ? "–" : Cfg.net-text; }
+        Para { text: Cfg.sig-text; dim: true; }
+    }
+    Section {
+        icon: Icon.wifi;
+        title: "WLAN";
+        sub: "Netz suchen, Name und Passwort";
+        Field { label: "WLAN-Name (SSID)"; placeholder: "Mein WLAN"; two: two; text <=> Cfg.wifi-ssid; }
+        Field { label: "WLAN-Passwort"; password: true; two: two; text <=> Cfg.wifi-pass; }
+        HorizontalLayout {
+            spacing: 6px;
+            alignment: Cfg.wifi-list.length > 0 ? stretch : start;
+            Button { icon: Icon.search; text: "Suchen"; clicked => { Cfg.wifi-scan(); } }
+            if Cfg.wifi-list.length > 0: Dropdown {
+                horizontal-stretch: 1;
+                y: (parent.height - self.height) / 2;
+                options: Cfg.wifi-list;
+                label-text: "Gefunden …";
+                changed(i) => { Cfg.wifi-ssid = Cfg.wifi-list[i]; }
+            }
+        }
+    }
+}
+
+component AudioPage inherits VerticalLayout {
+    spacing: M.big ? 8px : 6px;
+    Section {
+        icon: Icon.mic;
+        title: "Schnelltest";
+        sub: "Piep, aufnehmen und abspielen";
+        HorizontalLayout {
+            alignment: start;
+            Button { icon: Icon.mic; text: "Ton testen"; primary: true; clicked => { Cfg.audio-test(); } }
+        }
+        Para {
+            text: "Erst kommt ein Piep, dann 3 Sekunden sprechen – danach hört ihr euch selbst. Mit SD-Karte landen die Aufnahmen als WAV auf der Karte, und das Gerät prüft, ob die Bits vom Mikrofon sauber ankommen.";
+            dim: true;
+        }
+    }
+    Section {
+        icon: Icon.speaker;
+        title: "Wiedergabe";
+        sub: "Lautstärke des Lautsprechers";
+        SliderRow {
+            name: "Lautstärke Empfang";
+            value <=> Cfg.volume;
+            value-text: Cfg.volume + " %";
+            changed => { Cfg.changed("volume"); }
+        }
+    }
+    Section {
+        icon: Icon.mic;
+        title: "Mikrofon";
+        sub: "Verstärkung beim Senden";
+        SliderRow {
+            name: "Mikrofon-Verstärkung";
+            value <=> Cfg.mic-gain;
+            value-text: Cfg.mic-value;
+            help: Cfg.mic-detail;
+            changed => { Cfg.changed("mic-gain"); }
+        }
+    }
+}
+
+component PttPage inherits VerticalLayout {
+    spacing: M.big ? 8px : 6px;
+    property <int> mode: Cfg.ptt-mode-toggle ? 1 : 0;
+    Section {
+        icon: Icon.keyboard;
+        title: "Sendetaste";
+        sub: "Taste anlernen, Halten oder Umschalten";
+        Para {
+            text: Cfg.ptt-key != "" ? "Belegt: " + Cfg.ptt-key + " (" + (Cfg.ptt-toggle ? "drücken = Senden an/aus" : "halten = Senden") + ")"
+                : "Keine Taste belegt – PTT auf dem Display";
+            dim: Cfg.ptt-key == "";
+        }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Button { icon: Icon.keyboard; text: "Anlernen"; clicked => { Cfg.ptt-learn(); } }
+            if Cfg.ptt-key != "": Button { icon: Icon.trash; text: "Löschen"; clicked => { Cfg.ptt-clear(); } }
+        }
+        if (Cfg.ptt-key != "" && !Cfg.ptt-toggle-forced) || Cfg.has-ptt-key: Para { text: "Verhalten der Sendetaste"; dim: true; }
+        if (Cfg.ptt-key != "" && !Cfg.ptt-toggle-forced) || Cfg.has-ptt-key: Segmented {
+            options: ["Halten", "Umschalten"];
+            selected: mode;
+            changed(i) => {
+                Cfg.ptt-mode-toggle = i == 1;
+                Cfg.ptt-toggle = Cfg.ptt-toggle-forced || Cfg.ptt-mode-toggle;
+                Cfg.changed("ptt-mode");
+            }
+        }
+        if (Cfg.ptt-key != "" && !Cfg.ptt-toggle-forced) || Cfg.has-ptt-key: Para {
+            text: Cfg.ptt-mode-toggle ? "Umschalten: einmal drücken = Senden an, nochmal = aus" : "Halten: Senden, solange die Taste gedrückt ist";
+            dim: true;
+        }
+        if Cfg.ptt-toggle-forced: Para { text: "Die T-Deck-Tastatur meldet kein Loslassen – mit ihr geht nur Umschalten."; dim: true; }
+    }
+}
+
+component LookPage inherits VerticalLayout {
+    in property <length> dd-width;
+    spacing: M.big ? 8px : 6px;
+    Section {
+        icon: Icon.palette;
+        title: "Stilvorlagen";
+        sub: "Farbprofil und Funkgerät-Design";
+        SettingRow {
+            icon: Icon.palette;
+            name: "Farbprofil";
+            Dropdown { width: dd-width; options: Cfg.preset-names; selected <=> Cfg.preset; changed => { Cfg.changed("preset"); } }
+        }
+        SettingRow {
+            icon: Icon.walkie;
+            name: "Funkgerät";
+            Dropdown { width: dd-width; options: Cfg.skin-names; selected <=> Cfg.skin; changed => { Cfg.changed("skin"); } }
+        }
+    }
+    Section {
+        icon: Icon.chat;
+        title: "Chat";
+        sub: "Wann die Chat-Seite erscheint";
+        Segmented { options: ["Automatisch", "Immer", "Aus"]; selected <=> Cfg.chat-mode; changed => { Cfg.changed("chat-mode"); } }
+        Para { text: "Automatisch: nur mit Tastatur"; dim: true; }
+    }
+    Section {
+        icon: Icon.sun;
+        title: "Display";
+        sub: "Helligkeit und Ausrichtung";
+        SliderRow {
+            name: "Helligkeit";
+            minimum: 5;
+            value <=> Cfg.brightness;
+            value-text: Cfg.brightness + " %";
+            changed => { Cfg.changed("brightness"); }
+        }
+        Text { text: "Ausrichtung"; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+        Segmented { options: ["0°", "90°", "180°", "270°"]; selected <=> Cfg.rotation; changed => { Cfg.changed("rotation"); } }
+        Para { text: "Dreht das Bild im Uhrzeigersinn; Touch dreht mit, die Oberfläche ordnet sich neu an."; dim: true; }
+    }
+}
+
+component UpdatePage inherits VerticalLayout {
+    spacing: M.big ? 8px : 6px;
+    property <int> auto: Cfg.auto-update ? 0 : 1;
+    Section {
+        icon: Icon.rotate;
+        title: "Version";
+        sub: "Installierte Firmware und Suche nach Updates";
+        Text { text: "Version " + Cfg.version; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+        Para { text: Cfg.upd-text == "" ? "Noch nicht geprüft" : Cfg.upd-text; dim: true; }
+        HorizontalLayout {
+            alignment: start;
+            Button { icon: Icon.rotate; text: "Jetzt prüfen"; clicked => { Cfg.update-check(); } }
+        }
+    }
+    Section {
+        icon: Icon.check;
+        title: "Automatische Updates";
+        sub: "Neue Versionen von GitHub selbst holen";
+        Segmented {
+            options: ["An", "Aus"];
+            selected: auto;
+            changed(i) => { Cfg.auto-update = i == 0; Cfg.changed("auto-update"); }
+        }
+    }
+}
+
+component DataPage inherits VerticalLayout {
+    spacing: M.big ? 8px : 6px;
+    Section {
+        icon: Icon.sdcard;
+        title: "SD-Karte";
+        sub: "Karte, Platz und Datenbank";
+        Para { text: Cfg.sd-text == "" ? "–" : Cfg.sd-text; }
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Button { icon: Icon.rotate; text: "Neu einlesen"; clicked => { Cfg.sd-action(0); } }
+            Button {
+                icon: Icon.trash;
+                text: Cfg.sd-format-armed ? "Wirklich formatieren?" : "Formatieren";
+                primary: Cfg.sd-format-armed;
+                clicked => { Cfg.sd-action(3); }
+            }
+        }
+    }
+    Section {
+        icon: Icon.check;
+        title: "Sichern";
+        sub: "Einstellungen auf der Karte sichern und zurückholen";
+        HorizontalLayout {
+            alignment: start;
+            spacing: 6px;
+            Button { icon: Icon.check; text: "Sichern"; clicked => { Cfg.sd-action(1); } }
+            Button { icon: Icon.back; text: "Wiederherstellen"; clicked => { Cfg.sd-action(2); } }
+        }
+        Para {
+            text: "Sichern legt WLAN, FRN-Konto und alle Einstellungen als Textdatei auf der Karte ab (auch die Passwörter). Mit Karte zeichnet das Gerät Stationen und Durchgänge in einer Datenbank auf.";
+            dim: true;
+        }
+    }
+}
+
+component HardwarePage inherits VerticalLayout {
+    spacing: M.big ? 8px : 6px;
+    for s in Cfg.hw: Section {
+        icon: s.icon;
+        title: s.title;
+        for r in s.rows: KvRow { key: r.key; value: r.value; }
+    }
+}
+
+component AboutPage inherits VerticalLayout {
+    spacing: M.big ? 8px : 6px;
+    Section {
+        icon: Icon.walkie;
+        title: "N8-WalkiTalki";
+        sub: "FRN-Funkgerät für ESP32";
+        KvRow { key: "Version"; value: Cfg.version; }
+        KvRow { key: "Projekt"; value: "github.com/dhartmann1979/N8-WalkiTalki"; }
+        KvRow { key: "Aussehen"; value: "wie der N8-Client"; }
+        KvRow { key: "Lizenz"; value: "GNU GPL v3"; }
+    }
+    Section {
+        icon: Icon.info;
+        title: "Lizenzen";
+        sub: "Fremde Bestandteile";
+        KvRow { key: "Slint 1.19"; value: "GNU GPL v3"; }
+        KvRow { key: "esp-idf-svc, ESP-IDF"; value: "MIT / Apache 2.0"; }
+        KvRow { key: "IBM Plex Sans, JetBrains Mono, DSEG7"; value: "SIL OFL 1.1"; }
+        KvRow { key: "Font Awesome Free 6"; value: "CC BY 4.0 / SIL OFL 1.1"; }
+        KvRow { key: "GSM 06.10 (nach libgsm 1.0.16)"; value: "TU Berlin (frei)"; }
+    }
+    // Impressum & Datenschutz (N8 Legal – gleiche Angaben wie in allen N8schicht-Systemen)
+    Section {
+        icon: Icon.info;
+        title: "Impressum";
+        sub: "Angaben nach § 5 DDG und § 18 Abs. 2 MStV";
+        KvRow { key: "Anbieter"; value: "Dennis Prohl · Die N8schicht"; }
+        KvRow { key: "E-Mail"; value: "info(at)auf-der-nachtschicht.de"; }
+        KvRow { key: "Verantwortlich"; value: "Dennis Prohl"; }
+        Para {
+            text: "Privates, nicht-kommerzielles Projekt. Für die FRN-Server, mit denen sich das Gerät verbindet, ist deren Betreiber verantwortlich – N8-Systeme zeigen dessen Angaben unter /impressum und /datenschutz.";
+            dim: true;
+        }
+    }
+    Section {
+        icon: Icon.info;
+        title: "Datenschutz";
+        sub: "Was das Gerät speichert und sendet";
+        Para { text: "WLAN-Zugang, FRN-Konto und Einstellungen bleiben auf dem Gerät (und in der Sicherung auf deiner SD-Karte). Keine Werbung, kein Tracking, keine Nutzungsdaten an den Entwickler."; }
+        Para {
+            text: "Verbindungen: zum FRN-Server, den du einträgst (er erhält IP-Adresse und Anmeldung: Rufzeichen, Name, Ort, Gerät; Rufzeichen und Sprechzeiten sind im Funkbetrieb öffentlich), zu Zeitservern (pool.ntp.org, time.google.com) und für Updates zu GitHub (GitHub Inc., USA). Sprache wird nicht gespeichert.";
+            dim: true;
+        }
+        Para {
+            text: "Rechte nach Art. 15–21 und 77 DSGVO: Auskunft über info(at)auf-der-nachtschicht.de. Löschen: Einstellungen zurücksetzen oder die Sicherung auf der Karte entfernen.";
+            dim: true;
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Rahmen
+
+export component Settings inherits Glass {
+    in-out property <int> cat: -1;        // -1 Übersicht, sonst Seite 0..8
+    in property <length> screen-width;
+    in-out property <length> scroll <=> flick.content-y;
+    property <bool> two: screen-width >= 400px;
+
+    changed cat => { flick.content-y = 0; }
+
+    flick := Flickable {
+        content-height: col.preferred-height;
+        col := VerticalLayout {
+            width: flick.width;
+            padding: M.big ? 10px : 6px;
+            spacing: M.big ? 8px : 6px;
+            alignment: start;
+            if cat < 0: Home { open(i) => { root.cat = i; } }
+            if cat >= 0: PageHeader { i: cat; back => { root.cat = -1; } }
+            if cat == 0: AccountPage { two: two; }
+            if cat == 1: NetPage { two: two; }
+            if cat == 2: AudioPage { }
+            if cat == 3: PttPage { }
+            if cat == 4: LookPage { dd-width: M.big ? 170px : (screen-width < 300px ? 112px : 130px); }
+            if cat == 5: UpdatePage { }
+            if cat == 6: DataPage { }
+            if cat == 7: HardwarePage { }
+            if cat == 8: AboutPage { }
+        }
+    }
+}
