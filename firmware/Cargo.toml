@@ -19,8 +19,16 @@ tdeck-plus = ["tdeck"]
 
 [profile.release]
 opt-level = "s"
-lto = "fat"
+# Kein LTO: sonst optimiert LLVM den Slint-Code doch wieder mit "s" (siehe unten)
+lto = false
 codegen-units = 1
+
+# Der von Slint erzeugte Oberflächen-Code ohne Optimierung: Der Xtensa-LLVM von Espressif
+# stürzt sonst bei Auswahl zwischen zwei Gleitkomma-Konstanten ab
+# ("Cannot select ... XtensaISD::PCREL_WRAPPER TargetConstantPool"). Das Zeichnen
+# (Slint-Renderer, generisch im Firmware-Crate) bleibt optimiert.
+[profile.release.package.n8-ui]
+opt-level = 0
 
 [profile.dev]
 debug = true
