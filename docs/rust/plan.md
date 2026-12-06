@@ -1,6 +1,6 @@
 # Umbau auf Rust – Plan
 
-Stand: 2026-12-06 (Oberfläche: komplett Rust) · Zweig `claude/project-thread-fl5cxm`
+Stand: 2026-12-06 (Oberfläche: komplett Rust, Slint läuft in der Firmware) · Zweig `claude/project-thread-fl5cxm`
 
 Ziel: Die Firmware von N8-WalkiTalki läuft in Rust statt in C/C++ mit Arduino. Geräte, Optik, Bedienung,
 Einstellungen und das automatische Update bleiben gleich. Wer schon eine C-Firmware hat, bekommt die
@@ -31,9 +31,9 @@ Das macht einen schrittweisen Umbau möglich.
    (Software-Renderer, zeichnet nur geänderte Bereiche, Zeile für Zeile, daher auch auf dem CYD ohne PSRAM).
    Slint ist unter GPLv3 nutzbar, passt also zur Lizenz des Projekts. Optik, Farbprofile, Funkgerät-Designs,
    Schriften und Symbole werden aus `src/ui` nachgebaut, das dynamische Layout (quer, hochkant, Streifen)
-   bleibt. Bis die Slint-Oberfläche fertig ist, läuft in der Rust-Firmware übergangsweise die bisherige
-   LVGL-Oberfläche (`firmware/components/n8ui`), damit Display, Tasten und Ton schon am Gerät geprüft werden
-   können.
+   bleibt. Die Slint-Oberfläche liegt in `crates/n8-ui` und läuft gleich im PC-Simulator (`n8-sim`,
+   Bildschirmfotos in `docs/rust/screenshots`) und auf dem Gerät. Die übergangsweise LVGL-Komponente ist
+   seit R2c wieder raus.
 4. **Gleiche Partitionstabellen und NVS-Schlüssel** wie die Arduino-Firmware (`default_16MB.csv`,
    `min_spiffs.csv`), damit das Update von C auf Rust die Einstellungen behält.
 5. **Gleiche Release-Dateien**: `n8-walkitalki-<gerät>.bin` (ab 0x0) und `n8-walkitalki-<gerät>-ota.bin`.
@@ -44,7 +44,8 @@ Das macht einen schrittweisen Umbau möglich.
 |---|---|---|
 | R1 | **Kern-Crate `n8-core`** (`no_std` + `alloc`): FRN-Protokoll und GSM 06.10 in Rust, gegen dieselben Testfälle und Referenzdaten wie heute (`test/fixtures`) | lokal und in CI (`cargo test`) |
 | R2 | **Firmware-Gerüst** (`firmware/`, ESP-IDF + Rust): Start, NVS, T-Deck/T-Deck Plus Display, Tastatur, Trackball, Touch; übergangsweise LVGL-Oberfläche. CI baut für ESP32-S3 | ✅ CI baut |
-| R2b | **Oberfläche in Rust (Slint)**: Funk-Ansicht, Kopfzeile, Stationen, Chat, Einstellungen, Farbprofile, Designs, Layouts; PC-Simulator mit Bildschirmfotos wie bisher | lokal (Simulator) + CI |
+| R2b | **Oberfläche in Rust (Slint)**: Funk-Ansicht, Kopfzeile, Stationen, Chat, Raumwahl, DTMF, Einstellungen (alle Seiten, Suche), Bildschirmtastatur, Farbprofile, Designs, Layouts; PC-Simulator mit Bildschirmfotos | ✅ Simulator + CI |
+| R2c | **Slint in der Firmware**: Display Zeile für Zeile per DMA (nur Geänderte Bereiche), Touch, Tastatur, Trackball (blättern, Seiten wechseln, Klick = PTT), Einstellungen wirken sofort und landen im NVS, Drehung | CI + Daniels T-Deck |
 | R3 | **FRN + Ton auf dem T-Deck**: Verbindung, Empfang, Senden, ES7210/I2S | CI + Daniels T-Deck |
 | R4 | **Update, SD, Einstellungen**: OTA über GitHub-Releases (HTTPS, eingebaute Wurzelzertifikate), SD-Sicherung, Datenbank | CI + T-Deck |
 | R5 | **Weitere Geräte**: T-Deck Pro (E-Paper), T-Embed (alt/CC1101), CYD 2,8"/3,5" (ESP32 klassisch, Xtensa) | CI |
