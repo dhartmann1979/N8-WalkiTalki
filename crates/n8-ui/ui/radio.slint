@@ -2,6 +2,7 @@
 // darunter die PTT-Fläche mit Betriebsart, Oszilloskop und PTT-Taste.
 
 import { Look, Pal, M, Fonts, Icon } from "theme.slint";
+import { DtmfPad } from "pages.slint";
 
 export struct RadioState {
     net: int,            // 0 getrennt, 1 verbinde, 2 verbunden, 3 Fehler
@@ -357,6 +358,7 @@ export component PttPanel inherits Body {
     in-out property <bool> dtmf;
     callback ptt(bool);
     callback mode-next();
+    callback dtmf-key(string);
 
     VerticalLayout {
         padding: M.big ? 10px : 6px;
@@ -372,9 +374,9 @@ export component PttPanel inherits Body {
                 Rectangle {
                     border-radius: 10px;
                     border-width: 1px;
-                    border-color: Look.accent.with-alpha(dtmf ? 1 : 0.43);
-                    background: Look.accent.with-alpha(dtmf ? 0.55 : 0.12);
-                    Text { text: "#"; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text; }
+                    border-color: Look.mono ? black : Look.accent.with-alpha(dtmf ? 1 : 0.43);
+                    background: Look.mono ? (dtmf ? black : white) : Look.accent.with-alpha(dtmf ? 0.55 : 0.12);
+                    Text { text: "#"; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.mono ? (dtmf ? white : black) : Look.text; }
                 }
             }
         }
@@ -384,7 +386,7 @@ export component PttPanel inherits Body {
                 curve: root.curve;
                 state: st.tx ? 2 : st.rx ? 1 : 0;
             }
-            if ptt-key == "": PttButton {
+            if ptt-key == "" && !dtmf: PttButton {
                 property <length> d: max(44px, min(180px, min(lcd.width * 0.7, lcd.height * 0.86)));
                 width: d;
                 height: d;
@@ -397,7 +399,8 @@ export component PttPanel inherits Body {
                     if (e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel) { root.ptt(false); }
                 }
             }
-            if ptt-key != "": Rectangle {
+            if dtmf: DtmfPad { key(k) => { root.dtmf-key(k); } }
+            if ptt-key != "" && !dtmf: Rectangle {
                 y: parent.height - self.height - 4px;
                 height: 20px;
                 width: hint.preferred-width;

@@ -12,8 +12,9 @@ import "../../../assets/fonts/fa-solid-900.ttf";
 
 import { Look, Pal, M, Fonts, Icon, Charset } from "theme.slint";
 import { Radio, RadioState, PttPanel } from "radio.slint";
+import { Chat, ChatLine, Stations, Station, RoomPopup, Toast } from "pages.slint";
 
-export { Look, M, RadioState, Charset }
+export { Look, M, RadioState, Charset, ChatLine, Station }
 
 component NavButton inherits TouchArea {
     in property <string> icon;
@@ -222,11 +223,21 @@ export component App inherits Window {
     in property <string> scope-curve;
     in-out property <int> page: 0;
     in-out property <bool> dtmf: false;
+    in property <[ChatLine]> chat;
+    in-out property <string> chat-draft;
+    in property <[Station]> stations;
+    in property <[string]> rooms;
+    in-out property <bool> rooms-open;
+    in-out property <string> toast;
+    in property <bool> toast-error;
 
     callback ptt(bool);
     callback mode-next();
     callback power();
     callback open-rooms();
+    callback send-text(string);
+    callback room-selected(string);
+    callback dtmf-key(string);
 
     // Layout: 0 Streifen (sehr flach), 1 hochkant, 2 quer
     property <int> layout: self.height < 200px ? 0 : self.height > self.width ? 1 : 2;
@@ -271,7 +282,7 @@ export component App inherits Window {
 
         if page == 0 && layout == 1: VerticalLayout {
             spacing: M.gap;
-            Radio { vertical-stretch: 0; fill: false; st: root.st; has-battery: root.has-battery; open-rooms => { root.open-rooms(); } }
+            Radio { vertical-stretch: 0; fill: false; st: root.st; has-battery: root.has-battery; open-rooms => { root.rooms-open = root.rooms.length > 0; root.open-rooms(); } }
             PttPanel {
                 vertical-stretch: 1;
                 st: root.st;
@@ -281,6 +292,7 @@ export component App inherits Window {
                 dtmf <=> root.dtmf;
                 ptt(on) => { root.ptt(on); }
                 mode-next => { root.mode-next(); }
+                dtmf-key(k) => { root.dtmf-key(k); }
             }
         }
         if page == 0 && layout != 1: HorizontalLayout {
@@ -289,7 +301,7 @@ export component App inherits Window {
                 width: show-ptt ? page-area.width * (page-area.width >= 400px ? 0.62 : 0.63) : page-area.width;
                 st: root.st;
                 has-battery: root.has-battery;
-                open-rooms => { root.open-rooms(); }
+                open-rooms => { root.rooms-open = root.rooms.length > 0; root.open-rooms(); }
             }
             if show-ptt: PttPanel {
                 horizontal-stretch: 1;
@@ -300,10 +312,35 @@ export component App inherits Window {
                 dtmf <=> root.dtmf;
                 ptt(on) => { root.ptt(on); }
                 mode-next => { root.mode-next(); }
+                dtmf-key(k) => { root.dtmf-key(k); }
             }
         }
-        if page == 1: Placeholder { title: "Chat"; }
-        if page == 2: Placeholder { title: "Stationen"; }
+        if page == 1: Chat {
+            lines: root.chat;
+            draft <=> root.chat-draft;
+            send(t) => { root.send-text(t); }
+        }
+        if page == 2: Stations { list: root.stations; }
         if page == 3: Placeholder { title: "Einstellungen"; }
+    }
+
+    if rooms-open: RoomPopup {
+        rooms: root.rooms;
+        current: root.st.room;
+        pick(r) => { root.rooms-open = false; root.room-selected(r); }
+        close => { root.rooms-open = false; }
+    }
+
+    // Kurze Meldung unter der Kopfzeile, verschwindet nach 3 s (Fehler 6 s)
+    if toast != "": Toast {
+        y: M.pad + M.header-h + 4px;
+        text: root.toast;
+        error: root.toast-error;
+        max-w: root.width - 24px;
+    }
+    Timer {
+        interval: root.toast-error ? 6s : 3s;
+        running: root.toast != "";
+        triggered => { root.toast = ""; }
     }
 }

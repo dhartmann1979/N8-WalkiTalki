@@ -1,0 +1,328 @@
+// Seiten neben der Funk-Ansicht: Chat, Stationen, Raumwahl, DTMF-Tastenfeld und kurze Meldungen.
+
+import { Look, Pal, M, Fonts, Icon } from "theme.slint";
+
+export struct ChatLine {
+    from: string,
+    time: string,
+    text: string,
+    own: bool,
+    system: bool,        // Meldung des Servers: mittig über die volle Breite
+}
+
+export struct Station {
+    callsign: string,
+    initials: string,    // die ersten beiden Zeichen
+    info: string,        // Name · Ort
+    talking: bool,
+    muted: bool,
+    away: bool,
+}
+
+// Glasfläche wie im N8-Client
+export component Glass inherits Rectangle {
+    border-radius: M.radius;
+    background: Look.mono ? transparent : Look.glass;
+    border-width: 1px;
+    border-color: Look.mono ? black : Look.glass-border;
+}
+
+component PageHead inherits HorizontalLayout {
+    in property <string> icon;
+    in property <string> title;
+    in property <string> value;
+    spacing: 6px;
+    alignment: start;
+    Text { text: icon; font-family: Fonts.icons; font-size: 14px; color: Look.text-dim; vertical-alignment: center; }
+    Text { text: title; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.text-dim; vertical-alignment: center; }
+    Text { text: value; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: Look.accent; vertical-alignment: center; }
+}
+
+// Knopf mit Symbol und Text (hervorgehoben: gefüllt in der Akzentfarbe)
+export component Button inherits TouchArea {
+    in property <string> icon;
+    in property <string> text;
+    in property <bool> primary;
+    in property <bool> stretch;
+    property <color> fg: Look.mono ? (primary ? white : black) : (primary ? #0B1224 : Look.accent);
+    height: M.big ? 34px : 28px;
+    min-width: row.preferred-width;
+    Rectangle {
+        border-radius: 14px;
+        background: Look.mono ? (primary ? black : white)
+            : Look.accent.with-alpha(primary ? (root.pressed ? 0.78 : 1) : (root.pressed ? 0.35 : 0.16));
+        border-width: 1px;
+        border-color: Look.mono ? black : Look.accent.with-alpha(0.47);
+    }
+    row := HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: stretch ? start : center;
+        if icon != "": Text { text: icon; font-family: Fonts.icons; font-size: 14px; color: fg; vertical-alignment: center; }
+        Text { text: root.text; font-family: Fonts.sans; font-weight: 700; font-size: M.f-bold; color: fg; vertical-alignment: center; overflow: elide; }
+    }
+}
+
+// ---------------------------------------------------------------- Chat
+
+component Bubble inherits Rectangle {
+    in property <ChatLine> line;
+    in property <length> avail;
+    property <length> maxw: avail * (line.system ? 1 : 0.88);
+    property <length> inner: min(maxw - 16px, max(msg.preferred-width, line.system ? 0px : head.preferred-width));
+    x: line.own ? avail - self.width : 0;
+    width: line.system ? avail : inner + 16px;
+    height: col.preferred-height;
+    border-radius: 12px;
+    background: Look.mono ? white : line.own ? Look.accent.with-alpha(0.18) : line.system ? Look.accent.with-alpha(0.1) : Look.glass;
+    border-width: 1px;
+    border-color: Look.mono ? black : line.system ? Look.accent.with-alpha(0.4) : Look.glass-border;
+    col := VerticalLayout {
+        padding-left: 8px;
+        padding-right: 8px;
+        padding-top: 5px;
+        padding-bottom: 5px;
+        spacing: line.system ? 0px : 2px;
+        head := HorizontalLayout {
+            height: line.system ? 0px : self.preferred-height;
+            spacing: 6px;
+            alignment: start;
+            Text { visible: !line.system; text: line.own ? "Ich" : line.from; font-family: Fonts.sans; font-weight: 700; font-size: 12px; color: line.own ? Look.text : Look.accent; }
+            Text { visible: !line.system; text: line.time; font-family: Fonts.mono; font-weight: 700; font-size: 12px; color: Look.text-dim; }
+        }
+        msg := Text {
+            text: line.text;
+            font-family: Fonts.sans;
+            font-size: M.f-body;
+            color: Look.text;
+            wrap: word-wrap;
+            width: root.inner;
+            horizontal-alignment: line.system ? center : left;
+        }
+    }
+}
+
+export component Chat inherits Glass {
+    in property <[ChatLine]> lines;
+    in-out property <string> draft;
+    callback send(string);
+    property <length> pad: M.big ? 8px : 5px;
+    property <length> list-w: root.width - 2 * pad;
+
+    // Nach neuen Nachrichten ans Ende scrollen
+    init => { flick.content-y = min(0px, flick.height - list.preferred-height); }
+    changed lines => { flick.content-y = min(0px, flick.height - list.preferred-height); }
+
+    VerticalLayout {
+        padding: pad;
+        spacing: M.gap;
+        PageHead { icon: Icon.chat; title: "CHAT"; }
+        flick := Flickable {
+            vertical-stretch: 1;
+            content-height: list.preferred-height;
+            list := VerticalLayout {
+                alignment: start;
+                spacing: M.gap;
+                for line in lines: Rectangle {
+                    width: list-w;
+                    height: b.height;
+                    b := Bubble { line: line; avail: list-w; }
+                }
+            }
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                height: input.preferred-height + (M.big ? 14px : 8px);
+                border-radius: 16px;
+                background: Look.mono ? white : Look.input;
+                border-width: 1px;
+                border-color: Look.mono ? black : input.has-focus ? Look.accent.with-alpha(0.55) : Look.glass-border;
+                input := TextInput {
+                    x: 10px;
+                    width: parent.width - 20px;
+                    text <=> root.draft;
+                    font-family: Fonts.sans;
+                    font-size: M.f-body;
+                    color: Look.text;
+                    single-line: true;
+                    vertical-alignment: center;
+                    accepted => { if (root.draft != "") { root.send(root.draft); root.draft = ""; } }
+                }
+                if root.draft == "": Text {
+                    x: 10px;
+                    text: "Nachricht an den Raum …";
+                    font-family: Fonts.sans;
+                    font-size: M.f-body;
+                    color: Look.text-faint;
+                }
+            }
+            TouchArea {
+                width: M.big ? 34px : 28px;
+                height: self.width;
+                y: (parent.height - self.height) / 2;
+                clicked => { if (root.draft != "") { root.send(root.draft); root.draft = ""; } }
+                Rectangle {
+                    border-radius: self.width / 2;
+                    background: Look.mono ? black : Look.accent;
+                    Text { text: Icon.send; font-family: Fonts.icons; font-size: 14px; color: Look.mono ? white : #0B1224; }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Stationen
+
+export component Stations inherits Glass {
+    in property <[Station]> list;
+    property <length> av: M.big ? 32px : 26px;
+    VerticalLayout {
+        padding: M.big ? 8px : 5px;
+        spacing: M.gap;
+        PageHead { icon: Icon.users; title: "STATIONEN"; value: list.length; }
+        Flickable {
+            vertical-stretch: 1;
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                alignment: start;
+                spacing: 4px;
+                for s in list: Rectangle {
+                    border-radius: 10px;
+                    background: Look.mono ? white : Look.glass;
+                    border-width: 1px;
+                    border-color: Look.mono ? black : s.talking ? Pal.rx.with-alpha(0.63) : Look.glass-border;
+                    HorizontalLayout {
+                        padding: M.big ? 6px : 4px;
+                        spacing: 8px;
+                        Rectangle {
+                            width: av;
+                            height: av;
+                            border-radius: av / 2;
+                            background: Look.mono ? black : @linear-gradient(180deg, #5AB0FF 0%, #1F5FD6 100%);
+                            Text {
+                                text: s.initials;
+                                font-family: Fonts.sans;
+                                font-weight: 700;
+                                font-size: 12px;
+                                color: white;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            Text { text: s.callsign; font-family: Fonts.mono; font-weight: 700; font-size: M.f-mono-s; color: Look.text; }
+                            Text { text: s.info; font-family: Fonts.sans; font-size: 12px; color: Look.text-dim; overflow: elide; }
+                        }
+                        Text {
+                            text: s.talking ? Icon.speaker : s.muted ? Icon.mute : Icon.circle;
+                            font-family: Fonts.icons;
+                            font-size: 14px;
+                            color: Look.mono ? black : s.talking ? Pal.rx : s.muted ? Pal.red : s.away ? Pal.amber : Pal.green;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Raumwahl
+
+export component RoomPopup inherits Rectangle {
+    in property <[string]> rooms;
+    in property <string> current;
+    callback pick(string);
+    callback close();
+    background: #00000078;
+    TouchArea { clicked => { root.close(); } }
+    panel := Rectangle {
+        width: root.width * 3 / 4;
+        height: min(root.height * 4 / 5, col.preferred-height);
+        border-radius: 14px;
+        background: Look.mono ? white : Look.popup;
+        border-width: 1px;
+        border-color: Look.mono ? black : Look.glass-border;
+        TouchArea { }  // Tippen auf die Fläche schließt nicht
+        Flickable {
+            content-height: col.preferred-height;
+            col := VerticalLayout {
+                padding: 6px;
+                spacing: 2px;
+                Text {
+                    text: "RAUM WÄHLEN";
+                    font-family: Fonts.sans;
+                    font-weight: 700;
+                    font-size: M.f-bold;
+                    color: Look.text-dim;
+                }
+                Rectangle { height: 4px; }
+                for r in rooms: Button {
+                    icon: r == current ? Icon.check : Icon.tower;
+                    text: r;
+                    primary: r == current;
+                    stretch: true;
+                    clicked => { root.pick(r); }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- DTMF
+
+export component DtmfPad inherits Rectangle {
+    callback key(string);
+    property <[[string]]> keys: [["1", "2", "3", "A"], ["4", "5", "6", "B"], ["7", "8", "9", "C"], ["*", "0", "#", "D"]];
+    property <length> gap: M.big ? 6px : 3px;
+    property <length> bw: (self.width - 5 * gap) / 4;
+    property <length> bh: (self.height - 5 * gap) / 4;
+    for r[i] in keys: Rectangle {
+        y: gap + i * (bh + gap);
+        height: bh;
+        for k[j] in r: TouchArea {
+            x: gap + j * (bw + gap);
+            width: bw;
+            height: bh;
+            clicked => { root.key(k); }
+            Rectangle {
+                border-radius: M.big ? 10px : 6px;
+                background: Look.mono ? white : parent.pressed ? Pal.tx : Look.body-bottom.with-alpha(0.59);
+                border-width: 1px;
+                border-color: Look.mono ? black : Look.accent.with-alpha(0.59);
+                Text {
+                    text: k;
+                    font-family: Fonts.sans;
+                    font-weight: 700;
+                    font-size: M.big ? 20px : 14px;
+                    color: Look.mono ? black : Look.body-strong;
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Meldung
+
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <bool> error;
+    in property <length> max-w;
+    width: min(max-w, msg.preferred-width + 24px);
+    height: msg.preferred-height + 12px;
+    border-radius: 12px;
+    background: Look.mono ? white : Look.popup.with-alpha(0.94);
+    border-width: 1px;
+    border-color: Look.mono ? black : error ? Pal.red : Look.accent;
+    msg := Text {
+        width: parent.width - 24px;
+        text: root.text;
+        font-family: Fonts.sans;
+        font-size: M.f-body;
+        color: Look.mono ? black : error ? #FF8A80 : Look.text;
+        wrap: word-wrap;
+        horizontal-alignment: center;
+    }
+}
