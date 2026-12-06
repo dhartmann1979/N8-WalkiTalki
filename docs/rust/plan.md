@@ -1,6 +1,6 @@
 # Umbau auf Rust – Plan
 
-Stand: 2026-12-06 · Zweig `claude/project-thread-fl5cxm`
+Stand: 2026-12-06 (Oberfläche: komplett Rust) · Zweig `claude/project-thread-fl5cxm`
 
 Ziel: Die Firmware von N8-WalkiTalki läuft in Rust statt in C/C++ mit Arduino. Geräte, Optik, Bedienung,
 Einstellungen und das automatische Update bleiben gleich. Wer schon eine C-Firmware hat, bekommt die
@@ -27,8 +27,13 @@ Das macht einen schrittweisen Umbau möglich.
    Arduino fällt weg.
 2. **Schrittweise statt alles auf einmal.** Jeder Schritt ergibt eine lauffähige Firmware, die per Update
    verteilt werden kann. Bis die Rust-Firmware alles kann, bleiben die Releases bei der C-Firmware.
-3. **Oberfläche: LVGL bleibt vorerst** (als C-Bibliothek, aus Rust angesprochen). So sieht alles exakt aus wie
-   heute und wie der N8-Client. Ein späterer Umstieg auf eine reine Rust-Oberfläche ist ein eigener Schritt.
+3. **Oberfläche komplett in Rust** (Entscheidung Daniel, 2026-12-06) mit [Slint](https://slint.dev)
+   (Software-Renderer, zeichnet nur geänderte Bereiche, Zeile für Zeile, daher auch auf dem CYD ohne PSRAM).
+   Slint ist unter GPLv3 nutzbar, passt also zur Lizenz des Projekts. Optik, Farbprofile, Funkgerät-Designs,
+   Schriften und Symbole werden aus `src/ui` nachgebaut, das dynamische Layout (quer, hochkant, Streifen)
+   bleibt. Bis die Slint-Oberfläche fertig ist, läuft in der Rust-Firmware übergangsweise die bisherige
+   LVGL-Oberfläche (`firmware/components/n8ui`), damit Display, Tasten und Ton schon am Gerät geprüft werden
+   können.
 4. **Gleiche Partitionstabellen und NVS-Schlüssel** wie die Arduino-Firmware (`default_16MB.csv`,
    `min_spiffs.csv`), damit das Update von C auf Rust die Einstellungen behält.
 5. **Gleiche Release-Dateien**: `n8-walkitalki-<gerät>.bin` (ab 0x0) und `n8-walkitalki-<gerät>-ota.bin`.
@@ -38,13 +43,14 @@ Das macht einen schrittweisen Umbau möglich.
 | # | Schritt | Bauen/Testen |
 |---|---|---|
 | R1 | **Kern-Crate `n8-core`** (`no_std` + `alloc`): FRN-Protokoll und GSM 06.10 in Rust, gegen dieselben Testfälle und Referenzdaten wie heute (`test/fixtures`) | lokal und in CI (`cargo test`) |
-| R2 | **Firmware-Gerüst** (`firmware/`, ESP-IDF + Rust): Start, NVS, WLAN, NTP, LVGL-Anbindung, T-Deck/T-Deck Plus Display, Tastatur, Trackball. CI baut für ESP32-S3 | CI |
+| R2 | **Firmware-Gerüst** (`firmware/`, ESP-IDF + Rust): Start, NVS, T-Deck/T-Deck Plus Display, Tastatur, Trackball, Touch; übergangsweise LVGL-Oberfläche. CI baut für ESP32-S3 | ✅ CI baut |
+| R2b | **Oberfläche in Rust (Slint)**: Funk-Ansicht, Kopfzeile, Stationen, Chat, Einstellungen, Farbprofile, Designs, Layouts; PC-Simulator mit Bildschirmfotos wie bisher | lokal (Simulator) + CI |
 | R3 | **FRN + Ton auf dem T-Deck**: Verbindung, Empfang, Senden, ES7210/I2S | CI + Daniels T-Deck |
 | R4 | **Update, SD, Einstellungen**: OTA über GitHub-Releases (HTTPS, eingebaute Wurzelzertifikate), SD-Sicherung, Datenbank | CI + T-Deck |
 | R5 | **Weitere Geräte**: T-Deck Pro (E-Paper), T-Embed (alt/CC1101), CYD 2,8"/3,5" (ESP32 klassisch, Xtensa) | CI |
 | R6 | **Umstellung**: Rust-Firmware wird die Release-Firmware, C-Code wandert in `legacy/`, Changelog, Doku, Anleitung, Handbuch, PDFs und Bildschirmfotos neu | Release |
 
-Nach R6 optional: **R7 Oberfläche in Rust** (z. B. Slint oder embedded-graphics), wenn gewünscht.
+LVGL und der C-Code fallen mit R6 ganz weg.
 
 ## Risiken
 
