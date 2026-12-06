@@ -10,10 +10,12 @@ publish = false
 [features]
 default = []
 # PC-Simulator: Bildschirmfotos als PNG (wie sim/ der C-Oberfläche)
-sim = ["dep:png"]
+sim = ["std", "dep:png"]
+# Volles std in Slint (Systemschriften usw.) – nur für den PC; auf ESP-IDF fehlt mmap
+std = ["slint/std"]
 
 [dependencies]
-slint = { version = "1.19", default-features = false, features = ["compat-1-2", "std", "renderer-software", "unsafe-single-threaded"] }
+slint = { version = "1.19", default-features = false, features = ["compat-1-2", "renderer-software", "software-renderer-path", "unsafe-single-threaded", "libm"] }
 png = { version = "0.17", optional = true }
 
 [build-dependencies]
