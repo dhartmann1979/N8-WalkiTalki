@@ -2,14 +2,14 @@
 title: "N8-WalkiTalki"
 subtitle: "Handbuch – FreeRadioNetwork als Handfunkgerät"
 lang: de
-version: "0.4.13"
+version: "0.5.0"
 ---
 
 <p align="center"><img src="../../../assets/brand/n8-client-256.png" width="120" alt="N8-Logo"></p>
 
 # N8-WalkiTalki – Handbuch
 
-Version 0.4.13 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
+Version 0.5.0 · für T-Deck, T-Deck Plus, T-Deck Pro, T-Embed und CYD 2,8"/3,5"
 
 Dieses Handbuch beschreibt alles von der Firmware bis zum ersten Durchgang. Wer nur schnell loslegen will,
 findet die Kurzfassung in der [Anleitung](../../anleitung/de/README.md). Als PDF liegt das Handbuch im Ordner
@@ -169,6 +169,37 @@ pip install platformio
 pio run -e tdeck -t upload    # tdeck-plus, tdeck-pro, tembed, cyd28, cyd28-mic, cyd35
 pio device monitor            # Ausgabe ansehen
 ```
+
+### 3.6 Vorschau: die neue Rust-Firmware
+
+Die Firmware wird gerade in **Rust** neu gebaut, mit einer neuen Oberfläche in **Slint**. Sie sieht aus wie
+gewohnt – gleiche Farbprofile, Funkgerät-Designs und Seiten –, ist aber von Grund auf neu geschrieben.
+Ab 0.5.0 liegt jedem Release eine **Vorschau für T-Deck und T-Deck Plus** bei:
+
+| Datei | Inhalt |
+|---|---|
+| `n8-walkitalki-rust-tdeck.bin` / `…-tdeck-plus.bin` | volles Image für **0x0** (löscht die Einstellungen) |
+| `n8-walkitalki-rust-tdeck-ota.bin` / `…-tdeck-plus-ota.bin` | nur das Programm für **0x10000** |
+
+<p align="center"><img src="../../rust/screenshots/tdeck-funk.png" alt="Rust-Vorschau: Funk-Ansicht"> <img src="../../rust/screenshots/tdeck-einstellungen.png" alt="Rust-Vorschau: Einstellungen"></p>
+
+**Was die Vorschau kann:** Funk-Ansicht in allen Designs, Chat, Stationen, Raumwahl, DTMF-Tasten, alle
+Einstellungsseiten mit Suche, Bildschirmtastatur, Touch, Tastatur und Trackball (hoch/runter blättert,
+links/rechts wechselt die Seite). Farbprofil, Design, Helligkeit, Drehung und PTT-Taste wirken sofort und
+werden gespeichert – an denselben Stellen wie bei der normalen Firmware, sie liest also deren Einstellungen.
+
+**Was noch fehlt:** WLAN, FRN-Verbindung, Ton, Autoupdate und SD-Karte. Zum Funken bleibt deshalb die normale
+Firmware die richtige. Die Vorschau holt sich **keine Updates**; zurück geht es von Hand:
+
+1. Am sichersten das volle Image der normalen Firmware an **0x0** (löscht die Einstellungen) oder
+2. das `n8-walkitalki-tdeck-ota.bin` der normalen Firmware an **0x10000**.
+
+> Das `…-ota.bin` an 0x10000 landet im ersten Programm-Bereich. Hat das Gerät zuletzt per Autoupdate in den
+> zweiten Bereich geschrieben, startet es weiter von dort und die neue Datei bleibt ungenutzt. Dann hilft nur das
+> volle Image an 0x0.
+
+Rückmeldungen zur Vorschau – vor allem, ob sich die Oberfläche flüssig anfühlt – bitte als
+[Issue](https://github.com/dhartmann1979/N8-WalkiTalki/issues).
 
 ---
 
@@ -752,6 +783,21 @@ Hintergrund. So wirkt die Anzeige flüssig wie 60 Bilder pro Sekunde. Beim E-Pap
 WLAN-Passwort und FRN-Passwort liegen **unverschlüsselt** im Flash des Geräts. Wer das Gerät in die Hand
 bekommt, kann sie auslesen. Vor dem Weitergeben deshalb **Erase Flash** ausführen (11.4).
 Dasselbe gilt für die Sicherung auf der SD-Karte (`n8-walkitalki/einstellungen.txt`).
+
+### 12.5 Umbau auf Rust
+
+Seit 0.5.0 entsteht die Firmware neu in Rust (Plan und Stand: `docs/rust/plan.md`):
+
+| Teil | Ort | Stand |
+|---|---|---|
+| FRN-Protokoll und GSM-Codec | `crates/n8-core` | fertig, bitgenau gegen dieselben Referenzdaten geprüft |
+| Oberfläche (Slint) | `crates/n8-ui` | fertig, mit PC-Simulator (`cargo run --features sim --bin n8-sim`) |
+| Firmware (ESP-IDF) | `firmware/` | Display, Touch, Tastatur, Trackball, Einstellungen – Vorschau für T-Deck |
+| WLAN, FRN, Ton | | folgt |
+| Autoupdate, SD-Karte, weitere Geräte | | folgt |
+
+Die Oberfläche zeichnet Zeile für Zeile direkt ins Display (per DMA) und nur die Bereiche, die sich geändert
+haben. Erst wenn alles wie bisher funktioniert, wird die Rust-Firmware zur normalen Firmware.
 
 ---
 

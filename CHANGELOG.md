@@ -1,5 +1,21 @@
 # Änderungen
 
+## 0.5.0 – 2026-12-07
+
+- **🦀 Vorschau: N8-WalkiTalki in Rust.** Die Firmware wird Schritt für Schritt in Rust neu gebaut, die Oberfläche
+  komplett neu mit [Slint](https://slint.dev) – gleiches Aussehen wie bisher: alle Farbprofile und Funkgerät-Designs,
+  Layout passt sich an das Display an, gezeichnet wird nur, was sich ändert. Dieses Release enthält dafür eine
+  **Vorschau für T-Deck und T-Deck Plus** (`n8-walkitalki-rust-tdeck.bin`, `n8-walkitalki-rust-tdeck-plus.bin`):
+  - Funk-Ansicht, Chat, Stationen, Raumwahl, DTMF, alle Einstellungsseiten mit Suche, Bildschirmtastatur.
+  - Touch, Tastatur und Trackball (blättern, Seiten wechseln); Farbprofil, Design, Helligkeit, Drehung und
+    PTT-Taste wirken sofort und werden wie bisher gespeichert (gleiche Einstellungen, nichts geht verloren).
+  - **Noch nicht drin:** WLAN, FRN-Verbindung, Ton, Autoupdate, SD-Karte – die folgen in den nächsten Schritten
+    (Plan: `docs/rust/plan.md`). Zum Funken also weiter die normale Firmware nehmen.
+- Die normale Firmware (C/LVGL) ist unverändert gegenüber 0.4.15 und bleibt die Firmware für das Autoupdate. Die
+  Rust-Vorschau wird **nicht** automatisch verteilt.
+- Handbuch 3.6 und 12.5, Anleitung; neue Bildschirmfotos der Rust-Oberfläche (`docs/rust/screenshots`,
+  im Release als `N8-WalkiTalki-Rust-Vorschau-Bilder.zip`).
+
 ## 0.4.15 – 2026-12-02
 
 - **🔒 Sicherheit verbessert – Updates nur über geprüfte Verbindung:** Das Gerät prüft beim Update jetzt das Zertifikat von GitHub

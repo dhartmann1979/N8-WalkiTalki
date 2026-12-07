@@ -116,6 +116,7 @@ jobs:
       matrix:
         include:
           - { env: tdeck-plus, chip: esp32s3, features: tdeck-plus, part: default_16MB.csv }
+          - { env: tdeck, chip: esp32s3, features: tdeck, part: default_16MB.csv }
     defaults:
       run:
         working-directory: firmware
@@ -195,7 +196,7 @@ jobs:
   release:
     name: Release
     if: startsWith(github.ref, 'refs/tags/v') || inputs.release != ''
-    needs: [firmware, simulator, handbuch]
+    needs: [firmware, firmware-rust, simulator, rust-ui, handbuch]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -210,6 +211,7 @@ jobs:
           cp dl/firmware-*/n8-walkitalki-*.bin out/
           cp dl/handbuch/*.pdf out/
           (cd dl/screenshots && zip -q ../../out/N8-WalkiTalki-Bilder.zip *.png)
+          (cd dl/screenshots-rust && zip -q ../../out/N8-WalkiTalki-Rust-Vorschau-Bilder.zip *.png)
           ls -la out
       - name: Version
         run: |
@@ -231,6 +233,8 @@ jobs:
           | `N8-WalkiTalki-Handbuch.pdf` | Handbuch |
           | `N8-WalkiTalki-Anleitung.pdf` | Kurzanleitung |
           | `N8-WalkiTalki-Bilder.zip` | Bildschirmfotos aller Geräte und Designs |
+          | `n8-walkitalki-rust-<gerät>.bin` / `…-ota.bin` | **Vorschau** der neuen Rust-Firmware (T-Deck, T-Deck Plus): nur Oberfläche, noch ohne FRN, Ton und Autoupdate – siehe Handbuch 3.6 |
+          | `N8-WalkiTalki-Rust-Vorschau-Bilder.zip` | Bildschirmfotos der neuen Oberfläche (Slint) |
 
           Noch nicht auf echter Hardware geprüft – Rückmeldungen bitte als Issue.
           TXT

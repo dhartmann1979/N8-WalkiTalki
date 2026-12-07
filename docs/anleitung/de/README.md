@@ -46,6 +46,16 @@ T-Deck Plus: `…-tdeck-plus-ota.bin`), im ESP Web Flasher verbinden, **kein** *
 **0x10000** eintragen, Datei wählen, *Program*. WLAN, FRN-Konto und alle Einstellungen bleiben erhalten.
 Wer ganz sicher gehen will, sichert vorher auf die SD-Karte (siehe *Einstellungen*).
 
+### Vorschau: neue Rust-Firmware
+
+Ab 0.5.0 liegt jedem Release eine **Vorschau der neuen Firmware in Rust** für T-Deck und T-Deck Plus bei
+(`n8-walkitalki-rust-tdeck….bin`). Sie zeigt die neu gebaute Oberfläche (gleiches Aussehen, alle Designs,
+Einstellungen, Tastatur, Trackball), kann aber **noch nicht funken**: WLAN, FRN, Ton, Autoupdate und SD-Karte
+fehlen. Sie liest dieselben Einstellungen wie die normale Firmware. Zurück geht es von Hand mit dem normalen
+Image (am sichersten das volle an 0x0). Mehr im Handbuch, Kapitel 3.6.
+
+<p align="center"><img src="../../rust/screenshots/tdeck-funk.png" alt="Rust-Vorschau"></p>
+
 ### Selbst bauen
 
 ```bash
@@ -315,6 +325,12 @@ build/sim/n8test test/fixtures   # Tests: GSM-Codec und FRN-Protokoll
 Die GSM-Tests vergleichen mit Referenzdaten aus dem N8-Client (`test/fixtures`).
 
 LVGL wird beim ersten Bauen automatisch geladen.
+
+Die neue Rust-Oberfläche hat einen eigenen Simulator (Rust und fontconfig nötig):
+
+```bash
+cd crates/n8-ui && cargo run --release --features sim --bin n8-sim -- ../../docs/rust/screenshots
+```
 
 ## 6. Wenn etwas nicht stimmt
 
